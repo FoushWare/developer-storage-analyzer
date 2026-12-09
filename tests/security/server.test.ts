@@ -213,7 +213,7 @@ describe('dashboard server security', () => {
 
   it('cross-origin pages cannot trigger scans or cleanup, even with a valid cookie', async () => {
     const body = JSON.stringify({ planId: 'p', planHash: 'h', dryRun: false });
-    const evil = [
+    const evil: Array<Record<string, string>> = [
       { origin: 'https://evil.example', 'content-type': 'application/json' },
       { origin: 'https://evil.example', 'content-type': 'text/plain' },
       { 'sec-fetch-site': 'cross-site', 'content-type': 'text/plain' },
