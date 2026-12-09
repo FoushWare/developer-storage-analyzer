@@ -33,7 +33,7 @@ export function RecoveryBreakdown({
       />
       <Stat
         label="Measured free-space change"
-        value={measured === null ? '—' : bytes(measured)}
+        value={measuredLabel(measured)}
         hint="From the disk itself; Trash, snapshots and other apps affect it"
       />
     </div>
@@ -47,4 +47,14 @@ export function recoverySummary(breakdown: Breakdown): string {
   const freed = breakdown.deletedBytes + breakdown.toolCleanedBytes;
   if (freed) parts.push(`${bytes(freed)} freed`);
   return parts.join(' · ') || '—';
+}
+
+/**
+ * Signed free-space change. A negative value means the disk had less free space afterwards
+ * (other apps, snapshots or the Trash itself), which is common when items only went to the Trash.
+ */
+export function measuredLabel(measured: number | null): string {
+  if (measured === null) return '—';
+  if (measured === 0) return '0 B';
+  return measured > 0 ? `+${bytes(measured)}` : `−${bytes(-measured)} (other disk activity)`;
 }

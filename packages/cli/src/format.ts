@@ -214,8 +214,17 @@ export function renderReport(r: ExecutionReport, d: Display): string {
       `Estimated space freed now: ${formatBytes(b.deletedBytes + b.toolCleanedBytes)} of ${formatBytes(r.estimatedBytes)} planned`,
     );
     if (r.disk)
-      lines.push(`Measured change in free space: ${formatBytes(r.disk.measuredRecoveredBytes)}`);
+      lines.push(
+        `Measured change in free space: ${formatSignedBytes(r.disk.measuredRecoveredBytes)}`,
+      );
   }
   for (const c of r.caveats) lines.push(s.dim(`  ${c}`));
   return lines.join('\n');
+}
+
+/** Signed free-space change; negative means other disk activity outweighed the cleanup. */
+export function formatSignedBytes(n: number | null): string {
+  if (n === null) return 'unknown';
+  if (n === 0) return '0 B';
+  return n > 0 ? `+${formatBytes(n)}` : `-${formatBytes(-n)} (other disk activity)`;
 }

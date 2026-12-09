@@ -176,7 +176,7 @@ Build cache, dangling images, stopped containers and volumes via the Docker CLI.
 - **Detection:** `docker system df --format {{json .}}` (machine-readable). Docker internal storage is never touched directly.
 - **Permissions:** Access to the Docker daemon socket (Docker Desktop running).
 - **Risk policy:** Build cache and dangling images low; stopped containers high; volumes protected.
-- **Cleanup:** Official docker prune commands only, each scoped narrowly. Volumes are never removed.
+- **Cleanup:** Official docker prune commands only, each scoped narrowly. Volumes are never removed. In the 0.1 beta, stopped containers are report-only (the command is shown for you to run).
 - **Regeneration:** Rebuild or pull images again.
 - **Cancellation:** Command is killed if the scan is cancelled (30 s timeout).
 - **Errors:** Missing CLI or stopped daemon marks the scanner unavailable; never an error for the whole scan.
@@ -188,7 +188,7 @@ Ollama models, Hugging Face cache, LM Studio models, and the footprint of AI cod
 - **Detection:** `ollama list`; Hugging Face hub cache directory names; known LM Studio and assistant directories. No file contents are read.
 - **Permissions:** Read access to the home directory; ollama CLI for per-model management.
 - **Risk policy:** Model weights are high risk and never preselected; assistant data (conversations, credentials) is protected.
-- **Cleanup:** `ollama rm <model>` for Ollama; move to Trash for Hugging Face cache entries; LM Studio and assistant data are report-only.
+- **Cleanup:** Ollama models are report-only in the 0.1 beta (run `ollama rm <model>` yourself); move to Trash for Hugging Face cache entries; LM Studio and assistant data are report-only.
 - **Regeneration:** Models can be downloaded again (network, possibly authentication).
 - **Cancellation:** Commands time out after 15 s and are killed on cancel.
 - **Errors:** Missing tools are skipped; tool errors become warnings.

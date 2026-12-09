@@ -6,7 +6,7 @@ Developer Storage Analyzer scans for `node_modules`, build outputs, package-mana
 
 **Scans are read-only.** Nothing is ever deleted unless you review and approve a cleanup plan, and the default action moves items to the Trash.
 
-> **Status: pre-release (0.1.0, not yet published).** macOS is the target platform but has not yet been verified on real Mac hardware; Linux support is experimental. See [compatibility](docs/compatibility.md).
+> **Status: public beta candidate (0.1.0-beta.1, not yet published).** macOS is the target platform but has not yet been verified on real Mac hardware; Linux support is experimental. See [compatibility](docs/compatibility.md) and the [known beta limitations](#beta-limitations).
 
 ![Overview page of the dashboard](docs/screenshots/overview-light.png)
 
@@ -18,21 +18,16 @@ Developer Storage Analyzer scans for `node_modules`, build outputs, package-mana
 
 ## Install and run
 
-Once published:
+Once the beta is published (it is tagged `beta`, so the `@beta` suffix is required):
 
 ```sh
-npx developer-storage-analyzer          # opens the dashboard
-npx developer-storage-analyzer scan     # terminal report
+npx developer-storage-analyzer@beta          # opens the dashboard
+npx developer-storage-analyzer@beta scan     # terminal report
 ```
 
-Or install globally: `npm install -g developer-storage-analyzer`, then use `developer-storage-analyzer` or the short alias `dsa`.
+Or install globally: `npm install -g developer-storage-analyzer@beta`, then use `developer-storage-analyzer` or the short alias `dsa`.
 
-From source:
-
-```sh
-pnpm install && pnpm build
-node dist/package/dist/cli.js --help
-```
+Before publication, build the tarball and run it locally: [Run the unpublished beta locally](docs/local-run.md).
 
 ## Quick start
 
@@ -61,7 +56,7 @@ Exit codes: `0` ok, `1` error, `2` usage error, `3` unsupported platform, `4` pa
 | AI                  | AI tools & models                                                        | Ollama models, Hugging Face cache, LM Studio (assistant data is report-only)            |
 | Runtimes            | SDKs & runtimes                                                          | nvm, fnm, pyenv, SDKMAN, rustup versions, with usage evidence                           |
 | Leftovers           | App leftovers                                                            | `~/Library` folders of apps that seem to be uninstalled, with evidence scores           |
-| Personal            | Device backups, Large files & archives (opt-in)                          | iPhone backups (report-only), old installers and archives                               |
+| Personal (opt-in)   | Device backups, Large files & archives                                   | iPhone backups (report-only), old installers and archives                               |
 
 Every scanner's detection method, permissions and risk policy: [scanner support matrix](docs/scanners/README.md).
 
@@ -90,6 +85,9 @@ Risk is a judgement about regeneration cost, not a promise. Nothing here is "alw
 - Every cleanup follows **select → immutable plan → approve → revalidate → execute → report**. Plans are hash-bound and expire after 15 minutes. ([cleanup safety guide](docs/guides/cleanup-safety.md))
 - Right before each action the target is checked again. If it is now a symlink, has a symlinked parent, or has a different inode or modification time, it is **skipped**.
 - The default is **move to Trash**. Permanent deletion needs its own confirmation. Personal files are Trash-only.
+- **Moved to Trash is not freed space.** Reports show what went to the Trash (still using disk until you empty it) separately from space actually freed and from the measured change in free space.
+- **Personal files are strictly opt-in.** Large files and device backups are only scanned when you turn those scanners on. They are listed on their own Personal files page, excluded from developer totals, never preselected and never selectable in bulk.
+- Personal files, device backups, app data, credentials and AI model weights are **never selected automatically**.
 - Tool-managed storage (npm, pnpm, Yarn, Homebrew, Go, uv, Xcode simulators, Docker, Ollama) is cleaned only through that tool's own command, from a fixed allowlist, without a shell.
 - Never needs or uses sudo, never follows symbolic links, never reads your source code or `.env` files.
 
@@ -101,11 +99,27 @@ Risk is a judgement about regeneration cost, not a promise. Nothing here is "alw
 
 ## Dashboard
 
-`dsa dashboard` starts a server bound to `127.0.0.1` and prints a one-time link. The dashboard has Overview, Scan, Explorer (with treemap), Projects, Cleanup, History and Settings pages, light and dark themes, and keyboard navigation. Requests from other websites, other hosts or without the session's CSRF token are rejected. See the [dashboard guide](docs/guides/dashboard.md) and [security audit](docs/security/dashboard-audit.md).
+`dsa dashboard` starts a server bound to `127.0.0.1` and prints a one-time link. The dashboard has Overview, Scan, Explorer (with treemap), Projects, Personal files, Cleanup, History and Settings pages, light and dark themes, and keyboard navigation. Requests from other websites, other hosts or without the session's CSRF token are rejected. See the [dashboard guide](docs/guides/dashboard.md) and [security audit](docs/security/dashboard-audit.md).
+
+## Beta limitations
+
+- Not yet verified on real macOS hardware. The [macOS acceptance test](docs/release/macos-acceptance.md) is the gate for that claim.
+- `docker container prune` (stopped containers can hold data) and `ollama rm` (model weights) are **disabled** in this beta. Those items are report-only and show the command for you to run yourself.
+- Runtime and app-leftover results are evidence-based estimates, not certainties.
+- The tool never empties the Trash; space from Trash cleanups is released only when you empty it.
+
+## Screenshots
+
+| Cleanup plan and result                       | Personal files (opt-in)                          | History                                  |
+| --------------------------------------------- | ------------------------------------------------ | ---------------------------------------- |
+| ![Cleanup](docs/screenshots/cleanup-plan.png) | ![Personal files](docs/screenshots/personal.png) | ![History](docs/screenshots/history.png) |
+
+Screenshots come from the automated test fixture on Linux, not from a real Mac.
 
 ## Documentation
 
 - [CLI guide](docs/guides/cli.md) · [Dashboard guide](docs/guides/dashboard.md) · [Cleanup safety](docs/guides/cleanup-safety.md) · [Advanced discovery](docs/guides/advanced-discovery.md)
+- [Run locally before publication](docs/local-run.md) · [macOS acceptance test](docs/release/macos-acceptance.md) · [Coverage matrix](docs/coverage-matrix.md)
 - [FAQ](docs/faq.md) · [Troubleshooting](docs/troubleshooting.md) · [Compatibility](docs/compatibility.md) · [Performance](docs/performance.md)
 - [Architecture](docs/architecture/README.md) · [Threat model](docs/security/threat-model.md) · [Writing a scanner](docs/guides/scanner-development.md) · [Testing](docs/testing.md)
 

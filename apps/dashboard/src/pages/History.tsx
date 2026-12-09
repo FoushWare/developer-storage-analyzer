@@ -3,7 +3,7 @@ import { api } from '../api';
 import { useStore } from '../store';
 import { bytes, duration, when } from '../format';
 import { Empty, Modal, Notice, Section } from '../components/ui';
-import { recoverySummary } from '../components/Recovery';
+import { measuredLabel, recoverySummary } from '../components/Recovery';
 
 export function HistoryPage() {
   const { history, refreshHistory, refresh } = useStore();
@@ -79,9 +79,7 @@ export function HistoryPage() {
                     </details>
                   </td>
                   <td>{c.dryRun ? '—' : recoverySummary(c.breakdown)}</td>
-                  <td>
-                    {c.measuredRecoveredBytes === null ? '—' : bytes(c.measuredRecoveredBytes)}
-                  </td>
+                  <td>{measuredLabel(c.measuredRecoveredBytes)}</td>
                 </tr>
               ))}
             </tbody>

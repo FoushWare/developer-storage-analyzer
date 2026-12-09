@@ -516,4 +516,15 @@ export const EXIT_CODES = {
 } as const;
 
 /** Ollama model references: name[:tag], optionally namespaced; no leading dash or shell metacharacters. */
+/**
+ * Native cleanup adapters that are disabled in the 0.1 beta because their effect cannot be
+ * verified safely without real macOS acceptance testing: stopped Docker containers can hold
+ * data, and removing an Ollama model deletes AI model weights. Items using them are
+ * report-only; the command is shown so people can run it themselves after reviewing.
+ */
+export const BETA_DISABLED_NATIVE_ADAPTERS: readonly string[] = Object.freeze([
+  'docker-container-prune',
+  'ollama-rm',
+]);
+
 export const OLLAMA_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\-/]*(:[A-Za-z0-9._-]+)?$/;

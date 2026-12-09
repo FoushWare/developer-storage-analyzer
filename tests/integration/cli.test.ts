@@ -132,6 +132,9 @@ describe('CLI', () => {
     expect(r.stdout).toMatch(/Estimated space freed now: 0 B/);
     const report = await cli(['report', '--json']);
     expect(JSON.parse(report.stdout).history.cleanups).toHaveLength(1);
+    const redacted = await cli(['report', '--json', '--redact']);
+    expect(redacted.stdout).not.toContain(fx.home);
+    expect(redacted.stdout).toContain('~/');
   });
 
   it('personal files are listed separately and only cleaned with --include-personal and --select', async () => {
@@ -261,6 +264,25 @@ describe('CLI', () => {
     expect(r.code).toBe(130);
     expect(r.stderr).toMatch(/Select items to clean/);
     expect(await exists(path.join(fx.projects, 'rusty', 'target'))).toBe(true);
+  });
+
+  it('interactive selection never picks personal files through ranges or "a"', async () => {
+    await fs.mkdir(path.join(fx.home, 'Downloads'), { recursive: true });
+    for (const n of ['A.dmg', 'B.zip']) {
+      const fh = await fs.open(path.join(fx.home, 'Downloads', n), 'w');
+      await fh.truncate(150 * 1024 * 1024);
+      await fh.close();
+    }
+    const args = ['clean', '--path', fx.projects, '--scanner', 'large-files', '--include-personal'];
+    const bulk = await cli(args, { tty: true, input: 'a\n1-2\n\n' });
+    expect(bulk.stderr).toMatch(/Personal files are selected one at a time; skipped 1, 2/);
+    expect(bulk.stderr).toMatch(/No items selected/);
+    const one = await cli(args, { tty: true, input: '1\n\nno\n' });
+    expect(one.stderr).toMatch(/Selected 1 item/);
+    expect(one.stderr).toMatch(/HIGH-risk/); // declining the acknowledgement changes nothing
+    expect(one.code).toBe(5);
+    expect(await exists(path.join(fx.home, 'Downloads', 'A.dmg'))).toBe(true);
+    expect(await exists(path.join(fx.home, 'Downloads', 'B.zip'))).toBe(true);
   });
 
   it('refuses to clean as root', async () => {

@@ -2,13 +2,13 @@
 
 ## Goals
 
-Confirm on real Macs that scans are accurate, permission behaviour matches the docs, and cleanup never touches anything unexpected, before publishing 0.1.0.
+Confirm on real Macs that scans are accurate, permission behaviour matches the docs, and cleanup never touches anything unexpected, before publishing 0.1.0-beta.1 (see [macos-acceptance.md](macos-acceptance.md)).
 
 ## Cohort
 
 - 5–15 volunteers who opt in explicitly (no automatic enrolment), across Apple Silicon and Intel and at least two macOS versions.
 - Mix of stacks: JavaScript, iOS/Xcode, Python, Docker, AI models.
-- Participants install from a tarball produced by the **Release dry run** workflow (`npm install -g ./developer-storage-analyzer-0.1.0.tgz`).
+- Participants install from a tarball produced by the **Release dry run** workflow (`npm install -g ./developer-storage-analyzer-0.1.0-beta.1.tgz`).
 
 ## What participants do
 

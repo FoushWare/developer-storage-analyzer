@@ -4,9 +4,28 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
-## [0.1.0] - unreleased
+## [0.1.0-beta.1] - unreleased
 
-First pre-release candidate. Not yet published to npm.
+First public beta. Published with the npm `beta` dist-tag (not `latest`) once approved.
+
+### Beta safety changes
+
+- Personal-file discovery is strictly opt-in: the large-files **and** device-backups scanners are off by default. Their results appear only on a separate Personal files page (dashboard) or with `clean --include-personal` (CLI), are excluded from developer totals, are never preselected, cannot be selected in bulk and are Trash-only.
+- Personal files, device backups, app leftovers, AI model weights and runtimes are never selected automatically, whatever the risk preference.
+- Cleanup reports separate "moved to Trash (not freed yet)", "deleted permanently" and "cleaned by tools" from the measured change in free space. This applies to the CLI, the dashboard result, Overview and History.
+- `docker container prune` and `ollama rm` are disabled in this beta (report-only, the command is shown) because their effect cannot be verified safely before macOS acceptance testing.
+
+### Fixed
+
+- `report --json --redact` now redacts home paths inside the cleanup history too.
+
+### Added
+
+- `scripts/macos-acceptance.mjs` and the [macOS acceptance procedure](docs/release/macos-acceptance.md), [local run guide](docs/local-run.md) and [coverage matrix](docs/coverage-matrix.md).
+
+## [0.1.0] - not released
+
+Internal release candidate, superseded by 0.1.0-beta.1.
 
 ### Added
 

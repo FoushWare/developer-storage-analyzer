@@ -204,7 +204,7 @@ export const dockerScanner: ScannerDefinition = {
   permissions: 'Access to the Docker daemon socket (Docker Desktop running).',
   riskPolicy: 'Build cache and dangling images low; stopped containers high; volumes protected.',
   cleanupStrategy:
-    'Official docker prune commands only, each scoped narrowly. Volumes are never removed.',
+    'Official docker prune commands only, each scoped narrowly. Volumes are never removed. In the 0.1 beta, stopped containers are report-only (the command is shown for you to run).',
   regeneration: 'Rebuild or pull images again.',
   cancellation: 'Command is killed if the scan is cancelled (30 s timeout).',
   errorHandling:

@@ -85,6 +85,43 @@ describe('safety classification', () => {
     expect(d.risk).toBe('high');
     expect(d.eligible).toBe(false);
   });
+  it('beta-disabled native adapters are report-only and explain the manual command', () => {
+    for (const [adapterId, params, preview] of [
+      ['docker-container-prune', [], 'docker container prune --force'],
+      ['ollama-rm', ['llama3.2:latest'], 'ollama rm llama3.2:latest'],
+    ] as const) {
+      const d = policy.classify(
+        raw({
+          kind: 'native',
+          path: null,
+          method: 'native',
+          proposedRisk: 'medium',
+          native: { adapterId, params: [...params], preview, description: preview },
+        }),
+        ctx,
+      );
+      expect(d.eligible).toBe(false);
+      expect(d.selectedByDefault).toBe(false);
+      expect(d.safetyNotes.join(' ')).toContain(`Disabled in this beta`);
+      expect(d.safetyNotes.join(' ')).toContain(preview);
+    }
+    const npm = policy.classify(
+      raw({
+        kind: 'native',
+        path: null,
+        method: 'native',
+        proposedRisk: 'low',
+        native: {
+          adapterId: 'npm-cache-clean',
+          params: [],
+          preview: 'npm cache clean --force',
+          description: 'npm cache',
+        },
+      }),
+      ctx,
+    );
+    expect(npm.eligible).toBe(true);
+  });
   it('unknown sizes cannot stay low', () => {
     const d = policy.classify(
       raw({

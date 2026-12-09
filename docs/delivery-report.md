@@ -1,6 +1,6 @@
 # Final delivery report
 
-Date: 2026-12-09 · Version: 0.1.0 (unpublished) · Status: **implemented and verified in CI; awaiting maintainer review and approvals**
+Date: 2026-12-09 · Version: 0.1.0-beta.1 (unpublished) · Status: **release candidate; see [release/readiness-report.md](release/readiness-report.md) for the current state**
 
 ## 1. Summary
 
