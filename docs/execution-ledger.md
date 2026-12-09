@@ -24,7 +24,7 @@ Stacked milestone branches, each with a PR targeting the previous milestone bran
 | M05       | `claude/m05-advanced-discovery` | #46          | In review |
 | M06       | `claude/m06-testing-security`   | #47          | In review |
 | M07       | `claude/m07-release-docs`       | #48          | In review |
-| M08       | `claude/m08-acceptance`         | (see GitHub) | In review |
+| M08       | `claude/m08-acceptance`         | #49          | In review |
 
 ## Current state
 
