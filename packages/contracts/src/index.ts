@@ -461,3 +461,6 @@ export const EXIT_CODES = {
   cancelled: 130,
   refused: 5,
 } as const;
+
+/** Ollama model references: name[:tag], optionally namespaced; no leading dash or shell metacharacters. */
+export const OLLAMA_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\-/]*(:[A-Za-z0-9._-]+)?$/;

@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@dsa/contracts": "workspace:*",
-    "@dsa/core": "workspace:*"
+    "@dsa/core": "workspace:*",
+    "@dsa/safety": "workspace:*"
   }
 }

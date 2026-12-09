@@ -3,7 +3,8 @@ import path from 'node:path';
 import type { RawCandidate, ScanContext, ScannerDefinition } from '@dsa/core';
 import { parseHumanSize } from '@dsa/core';
 
-export const OLLAMA_MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._\-/]*(:[A-Za-z0-9._-]+)?$/;
+export { OLLAMA_NAME_PATTERN as OLLAMA_MODEL_NAME } from '@dsa/contracts';
+import { OLLAMA_NAME_PATTERN as OLLAMA_MODEL_NAME } from '@dsa/contracts';
 
 export function parseOllamaList(
   stdout: string,
