@@ -15,16 +15,16 @@ Persistent, resumable record of implementation progress. Update this file in eve
 
 Stacked milestone branches, each with a PR targeting the previous milestone branch (first targets `master`). Nothing is merged without the maintainer.
 
-| Milestone | Branch                          | PR           | Status    |
-| --------- | ------------------------------- | ------------ | --------- |
-| M00 + M01 | `claude/project-thread-lj3omk`  | #42          | In review |
-| M02       | `claude/m02-safety-cleanup`     | #43          | In review |
-| M03       | `claude/m03-cli`                | #44          | In review |
-| M04       | `claude/m04-dashboard`          | #45          | In review |
-| M05       | `claude/m05-advanced-discovery` | #46          | In review |
-| M06       | `claude/m06-testing-security`   | #47          | In review |
-| M07       | `claude/m07-release-docs`       | #48          | In review |
-| M08       | `claude/m08-acceptance`         | #49          | In review |
+| Milestone | Branch                          | PR  | Status    |
+| --------- | ------------------------------- | --- | --------- |
+| M00 + M01 | `claude/project-thread-lj3omk`  | #42 | In review |
+| M02       | `claude/m02-safety-cleanup`     | #43 | In review |
+| M03       | `claude/m03-cli`                | #44 | In review |
+| M04       | `claude/m04-dashboard`          | #45 | In review |
+| M05       | `claude/m05-advanced-discovery` | #46 | In review |
+| M06       | `claude/m06-testing-security`   | #47 | In review |
+| M07       | `claude/m07-release-docs`       | #48 | In review |
+| M08       | `claude/m08-acceptance`         | #49 | In review |
 
 ## Current state
 
