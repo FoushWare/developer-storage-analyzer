@@ -51,6 +51,22 @@ test('scan can be cancelled', async ({ page }) => {
   const cancel = page.getByRole('button', { name: 'Cancel scan' });
   if (await cancel.isVisible().catch(() => false)) await cancel.click().catch(() => undefined);
   await expect(page.getByText(/Last scan (completed|cancelled)/)).toBeVisible({ timeout: 30_000 });
+  // A cancelled scan leaves partial results; later tests need a complete one.
+  await page.getByRole('button', { name: 'Start scan' }).click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const { csrfToken } = await (await fetch('/api/session')).json();
+          const headers = { 'X-DSA-CSRF': csrfToken };
+          const { active } = await (await fetch('/api/scans/active', { headers })).json();
+          if (active) return 'running';
+          const latest = await fetch('/api/scans/latest', { headers });
+          return latest.ok ? (await latest.json()).status : 'none';
+        }),
+      { timeout: 30_000 },
+    )
+    .toBe('completed');
 });
 
 test('explorer filters, sorts, groups and shows details accessibly', async ({ page }) => {
