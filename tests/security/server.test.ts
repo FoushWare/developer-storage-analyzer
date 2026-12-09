@@ -211,6 +211,45 @@ describe('dashboard server security', () => {
     expect(runner.calls.filter((c) => c.file.endsWith('open'))).toHaveLength(0);
   });
 
+  it('cross-origin pages cannot trigger scans or cleanup, even with a valid cookie', async () => {
+    const body = JSON.stringify({ planId: 'p', planHash: 'h', dryRun: false });
+    const evil = [
+      { origin: 'https://evil.example', 'content-type': 'application/json' },
+      { origin: 'https://evil.example', 'content-type': 'text/plain' },
+      { 'sec-fetch-site': 'cross-site', 'content-type': 'text/plain' },
+    ];
+    for (const h of evil) {
+      // Simple (CORS-preflight-free) form/fetch requests carry the cookie but not the CSRF header.
+      const r1 = await req(server.port, '/api/executions', {
+        method: 'POST',
+        headers: { cookie, ...h },
+        body,
+      });
+      expect(r1.status).toBeGreaterThanOrEqual(400);
+      expect(r1.status).toBeLessThan(500);
+      const r2 = await req(server.port, '/api/scans', {
+        method: 'POST',
+        headers: { cookie, ...h },
+        body: '{}',
+      });
+      expect([401, 403, 415, 421]).toContain(r2.status);
+    }
+    // same-site requests without the CSRF header are refused too
+    const r3 = await req(server.port, '/api/executions', {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body,
+    });
+    expect(r3.status).toBe(403);
+    // preflight: no CORS approval is ever given
+    const pre = await req(server.port, '/api/executions', {
+      method: 'OPTIONS',
+      headers: { origin: 'https://evil.example', 'access-control-request-method': 'POST' },
+    });
+    expect(pre.status).toBe(403);
+    expect(pre.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
   it('refuses to execute a plan that was never created', async () => {
     const r = await req(server.port, '/api/executions', {
       method: 'POST',

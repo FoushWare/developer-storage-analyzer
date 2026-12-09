@@ -156,6 +156,25 @@ test('settings can be changed and persisted', async ({ page }) => {
   await shot(page, 'settings');
 });
 
+test('privacy: the dashboard only talks to the local server', async ({ page }) => {
+  const external: string[] = [];
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (!['127.0.0.1', 'localhost'].includes(u.hostname) && u.protocol !== 'data:')
+      external.push(r.url());
+  });
+  for (const p of ['overview', 'scan', 'explorer', 'projects', 'cleanup', 'history', 'settings']) {
+    await page.goto(`/#/${p}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  }
+  expect(external).toEqual([]);
+  const cookies = await page.context().cookies();
+  const session = cookies.find((c) => c.name === 'dsa_session');
+  expect(session?.httpOnly).toBe(true);
+  expect(session?.sameSite).toBe('Strict');
+  expect(await page.evaluate(() => document.cookie)).not.toContain('dsa_session');
+});
+
 test('dark theme', async ({ page }) => {
   await page.goto('/#/overview');
   await page.getByRole('button', { name: 'Switch to dark theme' }).click();

@@ -50,10 +50,12 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm test:coverage
+      - name: Dependency audit (high severity fails the build)
+        run: pnpm audit --audit-level high
       - name: Permission tests as an unprivileged user
         run: |
-          if [ "$(id -u)" = "0" ]; then echo "running as root; skipping"; else pnpm vitest run tests/integration; fi
+          if [ "$(id -u)" = "0" ]; then echo "running as root; skipping"; else pnpm vitest run tests/integration tests/security; fi
 
   macos:
     if: github.event_name == 'workflow_dispatch' && inputs.macos
