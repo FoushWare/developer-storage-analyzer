@@ -48,7 +48,8 @@ export function FileBrowser({ onDetails }: { onDetails: (c: Candidate) => void }
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'size', desc: true });
   const [measured, setMeasured] = useState<Record<string, number | null>>({});
   const [measuring, setMeasuring] = useState<Set<string>>(new Set());
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
+  const say = (ok: boolean, text: string) => setToast({ ok, text });
   const reqId = useRef(0);
 
   const load = useCallback(
@@ -246,7 +247,7 @@ export function FileBrowser({ onDetails }: { onDetails: (c: Candidate) => void }
               className="btn btn-sm"
               onClick={() =>
                 copyText(data.path).then((ok) =>
-                  setToast(ok ? 'Folder path copied' : 'Could not copy'),
+                  say(ok, ok ? 'Folder path copied' : 'Could not copy'),
                 )
               }
             >
@@ -314,7 +315,7 @@ export function FileBrowser({ onDetails }: { onDetails: (c: Candidate) => void }
       <div aria-live="polite" className="sr-only">
         {loading ? 'Loading folder' : data ? `${data.entries.length} items` : ''}
       </div>
-      {toast && <Notice tone="success">{toast}</Notice>}
+      {toast && <Notice tone={toast.ok ? 'success' : 'warning'}>{toast.text}</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
       {data?.error === 'permission-denied' && (
         <Notice tone="warning">
@@ -334,7 +335,7 @@ export function FileBrowser({ onDetails }: { onDetails: (c: Candidate) => void }
       )}
 
       {data && !data.error && (
-        <div className="grid gap-3 lg:grid-cols-[1fr_260px]">
+        <div className="grid gap-3 2xl:grid-cols-[1fr_260px]">
           <section className="card relative min-w-0 overflow-x-auto" aria-label="Folder contents">
             <div
               className="muted flex flex-wrap gap-x-4 border-b px-4 py-2 text-xs"
@@ -473,7 +474,7 @@ export function FileBrowser({ onDetails }: { onDetails: (c: Candidate) => void }
                             <RowMenu
                               entry={e}
                               reveal={Boolean(session?.revealSupported)}
-                              onToast={setToast}
+                              onToast={say}
                             />
                           </div>
                         </td>
@@ -546,7 +547,7 @@ function RowMenu({
 }: {
   entry: BrowseEntry;
   reveal: boolean;
-  onToast: (m: string) => void;
+  onToast: (ok: boolean, m: string) => void;
 }) {
   return (
     <>
@@ -555,7 +556,7 @@ function RowMenu({
         aria-label={`Copy path of ${entry.name}`}
         title="Copy the full local path"
         onClick={() =>
-          copyText(entry.path).then((ok) => onToast(ok ? 'Path copied' : 'Could not copy'))
+          copyText(entry.path).then((ok) => onToast(ok, ok ? 'Path copied' : 'Could not copy'))
         }
       >
         Copy
@@ -567,8 +568,8 @@ function RowMenu({
           onClick={() =>
             api
               .reveal(entry.path)
-              .then(() => onToast('Revealed in Finder'))
-              .catch((err) => onToast((err as Error).message))
+              .then(() => onToast(true, 'Revealed in Finder'))
+              .catch((err) => onToast(false, (err as Error).message))
           }
         >
           Reveal

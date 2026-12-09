@@ -98,6 +98,7 @@ test('explorer filters, sorts, groups and shows details accessibly', async ({ pa
   await expect(page.getByRole('checkbox', { name: 'Select Xcode Archives' })).not.toBeChecked();
   await page.getByRole('button', { name: 'Treemap' }).click();
   await expect(page.getByRole('img', { name: /Treemap/ })).toBeVisible();
+  await shot(page, 'treemap');
 });
 
 test('advanced discovery shows evidence scores and protects personal data', async ({ page }) => {

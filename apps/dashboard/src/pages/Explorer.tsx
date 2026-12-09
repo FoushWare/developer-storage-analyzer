@@ -392,7 +392,7 @@ export function CandidateDetails({
 }) {
   const { session, toggle, selection } = useStore();
   const dp = useDisplayPath();
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ tone: 'success' | 'warning'; text: string } | null>(null);
   return (
     <Modal
       open={Boolean(c)}
@@ -410,8 +410,8 @@ export function CandidateDetails({
                 onClick={() =>
                   api
                     .reveal(c.path!)
-                    .then(() => setMsg('Revealed in Finder'))
-                    .catch((e) => setMsg(e.message))
+                    .then(() => setMsg({ tone: 'success', text: 'Revealed in Finder' }))
+                    .catch((e) => setMsg({ tone: 'warning', text: e.message }))
                 }
               >
                 Reveal in Finder
@@ -428,7 +428,7 @@ export function CandidateDetails({
     >
       {c && (
         <div className="flex flex-col gap-3">
-          {msg && <Notice tone="info">{msg}</Notice>}
+          {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
           <div className="flex flex-wrap gap-2">
             <RiskBadge risk={c.risk} />
             <span className="muted text-xs">{CATEGORY_LABELS[c.category]}</span>
@@ -455,7 +455,11 @@ export function CandidateDetails({
                   className="linklike text-xs"
                   onClick={() =>
                     copyText(c.path!).then((ok) =>
-                      setMsg(ok ? 'Full path copied to the clipboard' : 'Could not copy'),
+                      setMsg(
+                        ok
+                          ? { tone: 'success', text: 'Full path copied to the clipboard' }
+                          : { tone: 'warning', text: 'Could not copy' },
+                      ),
                     )
                   }
                 >

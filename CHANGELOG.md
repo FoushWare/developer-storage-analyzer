@@ -18,9 +18,16 @@ First public beta. Published with the npm `beta` dist-tag (not `latest`) once ap
 ### Fixed
 
 - `report --json --redact` now redacts home paths inside the cleanup history too.
+- **Native cleanup isolation (release blocker F1):** with an isolated home (`DSA_HOME_DIR`, tests and fixture demos) native tools used to run against the real user's caches. Every subprocess now sees the isolated `HOME`; native adapters redirect their state into it and must prove, by asking the tool where it will act, that the location is inside it. Tools that act on shared state (`brew cleanup`, `xcrun simctl`, Docker, Ollama) are refused there. Fails closed.
+- **Stale selection after cleanup (F3):** cleaned items leave the scan, the selection, totals, project summaries and the Cleanup badge. Failed, skipped and cancelled items stay selected for review. The executed plan is cleared.
+- **Treemap readability (F2):** colour by storage family in a fixed, colour-blind-checked order with light and dark steps; legend, zoom, label pills with proper contrast, report-only hatching and richer tooltips.
+- **Path privacy (F4):** paths are shown as `~/…`; a privacy (presentation) mode masks the home folder, user names and e-mail addresses everywhere; `--redact` and the new redacted history export use the same rules.
 
 ### Added
 
+- **Files & folders explorer:** a read-only browser of regular and hidden files inside home and the scan roots, with breadcrumbs, Up, sorting, filtering, on-demand folder sizes, largest items, kind and modification date, Copy path, Reveal in Finder, and clear permission-denied, privacy-protected, credential, symlink and other-volume states. Only verified cleanup candidates can be selected.
+- Privacy mode toggle (sidebar and Settings), redacted report export in History, "Browse files" and item details from Projects.
+- `macos-acceptance.mjs --isolation-test`: proves native cleanup stays inside a throw-away home and that the real caches are unchanged.
 - `scripts/macos-acceptance.mjs` and the [macOS acceptance procedure](docs/release/macos-acceptance.md), [local run guide](docs/local-run.md) and [coverage matrix](docs/coverage-matrix.md).
 
 ## [0.1.0] - not released

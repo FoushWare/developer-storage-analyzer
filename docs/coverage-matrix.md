@@ -96,3 +96,13 @@ Status key: **Done** · **Partial** (work remaining is listed) · **Maintainer**
 | macOS checklist and smoke script                                          | [release/macos-acceptance.md](release/macos-acceptance.md), `scripts/macos-acceptance.mjs`                                                         |
 | Tarball verified outside the workspace                                    | `pnpm test:pack` and the acceptance script install into a temp prefix                                                                              |
 | Local run commands before publication                                     | [local-run.md](local-run.md)                                                                                                                       |
+
+## Pre-release remediation (PR on top of #49)
+
+| Finding / requirement                             | Evidence                                                                                                                                            |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1 native cleanup isolation (release blocker)     | `packages/cleanup/src/native.ts`, `PlatformAdapter.isolatedHome`, `withIsolatedHome`; `tests/security/native-isolation.test.ts`; `--isolation-test` |
+| F2 treemap colours, contrast, themes, legend      | `apps/dashboard/src/components/StorageTreemap.tsx`, `FAMILIES` in `format.ts`; screenshots                                                          |
+| F3 stale selection after cleanup                  | `reconcileScanAfterCleanup` (core), `App.reconcileLastScan`, `applyExecution` (dashboard); `selection-sync.test.ts`, E2E                            |
+| F4 path privacy                                   | `redactPath` (contracts), `Settings.privacyMode`, `useDisplayPath`, redacted export; `path-privacy.test.ts`, `server.test.ts`, E2E                  |
+| File explorer (directories, hidden files, states) | `packages/app/src/browse.ts`, `packages/safety/src/browse.ts`, `/api/fs/*`, `FileBrowser.tsx`; `explorer.test.ts`, E2E                              |
