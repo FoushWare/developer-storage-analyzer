@@ -29,6 +29,7 @@
     "@dsa/core": "workspace:*",
     "@dsa/safety": "workspace:*",
     "@dsa/scanners": "workspace:*",
+    "@dsa/server": "workspace:*",
     "@eslint/js": "10",
     "@playwright/test": "1.63.0",
     "@types/node": "^22.20.7",

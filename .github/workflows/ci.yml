@@ -6,10 +6,25 @@ on:
     branches: [master]
   workflow_dispatch:
     inputs:
-      macos:
-        description: 'Also run the macOS job (uses 10x Actions minutes on private repos)'
-        type: boolean
-        default: false
+      e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test:pack
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+
+  macos:
+    description: 'Also run the macOS job (uses 10x Actions minutes on private repos)'
+    type: boolean
+    default: false
 
 permissions:
   contents: read

@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import net from 'node:net';
 import { createInterface } from 'node:readline/promises';
-import { Command, CommanderError } from 'commander';
+import { Command, CommanderError, InvalidArgumentError } from 'commander';
 import { App, AppError } from '@dsa/app';
 import {
   CATEGORIES,
@@ -118,9 +118,7 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
         `limit to a category (repeatable): ${CATEGORIES.join(', ')}`,
         (v: string, prev: string[] = []) => {
           if (!(CATEGORIES as readonly string[]).includes(v))
-            throw new CommanderError(
-              EXIT_CODES.usage,
-              'invalid-category',
+            throw new InvalidArgumentError(
               `Unknown category "${v}". Choose from: ${CATEGORIES.join(', ')}`,
             );
           return [...prev, v];
@@ -432,11 +430,9 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
     .description('Start the local dashboard (127.0.0.1 only) and open it in your browser')
     .option('--port <port>', 'port to listen on (default from settings, 4874)', (v) => {
       const n = Number(v);
-      if (!Number.isInteger(n) || n < 1024 || n > 65535)
-        throw new CommanderError(
-          EXIT_CODES.usage,
-          'invalid-port',
-          'Port must be an integer between 1024 and 65535',
+      if (!Number.isInteger(n) || (n !== 0 && (n < 1024 || n > 65535)))
+        throw new InvalidArgumentError(
+          'Port must be 0 (any free port) or an integer between 1024 and 65535',
         );
       return n;
     })

@@ -1,0 +1,395 @@
+import fs from 'node:fs/promises';
+import http, { type IncomingMessage, type ServerResponse } from 'node:http';
+import path from 'node:path';
+import type { AddressInfo } from 'node:net';
+import { z } from 'zod';
+import { App, AppError } from '@dsa/app';
+import { Approval, PlanRequest, ScanRequest, SettingsPatch } from '@dsa/contracts';
+import { createCommandRunner, normalizeAbsolute, type CommandRunner } from '@dsa/core';
+import {
+  checkRequestOrigin,
+  CSRF_HEADER,
+  parseCookies,
+  RateLimiter,
+  safeEqual,
+  SECURITY_HEADERS,
+  SESSION_COOKIE,
+  token,
+} from './security.ts';
+
+const MAX_BODY = 256 * 1024;
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.json': 'application/json',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+export interface ServerOptions {
+  app: App;
+  port: number;
+  /** Directory containing the built dashboard (index.html). */
+  assetsDir: string | null;
+  /** For tests / reveal-in-Finder. */
+  runner?: CommandRunner;
+  /** Fall back to nearby / random ports when the requested port is busy. */
+  portFallback?: boolean;
+}
+
+export interface RunningServer {
+  url: string;
+  port: number;
+  /** Creates a new single-use launch URL. */
+  createLaunchUrl(): string;
+  close(): Promise<void>;
+}
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  const type = req.headers['content-type'] ?? '';
+  if (!type.toLowerCase().startsWith('application/json'))
+    throw new HttpError(415, 'unsupported-media-type', 'Expected application/json');
+  const declared = Number(req.headers['content-length'] ?? '0');
+  if (declared > MAX_BODY) throw new HttpError(413, 'payload-too-large', 'Request body too large');
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_BODY) throw new HttpError(413, 'payload-too-large', 'Request body too large');
+    chunks.push(chunk as Buffer);
+  }
+  if (size === 0) return {};
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new HttpError(400, 'invalid-json', 'Malformed JSON');
+  }
+}
+
+function parse<T>(schema: z.ZodType<T>, value: unknown): T {
+  const r = schema.safeParse(value);
+  if (!r.success)
+    throw new HttpError(
+      400,
+      'invalid-request',
+      r.error.issues
+        .map((i) => `${i.path.join('.') || 'body'}: ${i.message}`)
+        .join('; ')
+        .slice(0, 500),
+    );
+  return r.data;
+}
+
+export async function startServer(opts: ServerOptions): Promise<RunningServer> {
+  const { app } = opts;
+  const runner = opts.runner ?? createCommandRunner();
+  const launchTokens = new Set<string>();
+  const sessions = new Map<string, { csrf: string; createdAt: number }>();
+  const sseClients = new Set<ServerResponse>();
+  const limiter = new RateLimiter(600, 10_000);
+  let port = opts.port;
+  let executionController: AbortController | null = null;
+
+  const broadcast = (event: string, data: unknown) => {
+    const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+    for (const res of sseClients) res.write(payload);
+  };
+  const onScan = (e: unknown) => broadcast('scan', e);
+  const onCleanup = (e: unknown) => broadcast('cleanup', e);
+  app.events.on('scan', onScan);
+  app.events.on('cleanup', onCleanup);
+
+  const send = (
+    res: ServerResponse,
+    status: number,
+    body: unknown,
+    headers: Record<string, string> = {},
+  ) => {
+    const json = JSON.stringify(body);
+    res.writeHead(status, {
+      ...SECURITY_HEADERS,
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      ...headers,
+    });
+    res.end(json);
+  };
+  const fail = (res: ServerResponse, status: number, code: string, message: string) =>
+    send(res, status, { error: { code, message } });
+
+  const sessionOf = (req: IncomingMessage) => {
+    const sid = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+    return sid ? sessions.get(sid) : undefined;
+  };
+
+  async function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
+    if (!opts.assetsDir)
+      return fail(res, 404, 'no-dashboard', 'Dashboard assets are not available in this build');
+    const rel = pathname === '/' ? 'index.html' : decodeURIComponent(pathname.slice(1));
+    if (rel.includes('\0') || rel.split('/').some((s) => s === '..'))
+      return fail(res, 400, 'invalid-path', 'Invalid path');
+    let file = path.join(opts.assetsDir, rel);
+    if (
+      !file.startsWith(opts.assetsDir + path.sep) &&
+      file !== path.join(opts.assetsDir, 'index.html')
+    )
+      return fail(res, 400, 'invalid-path', 'Invalid path');
+    let data: Buffer;
+    try {
+      const st = await fs.lstat(file);
+      if (!st.isFile()) throw new Error('not a file');
+      data = await fs.readFile(file);
+    } catch {
+      if (path.extname(rel)) return fail(res, 404, 'not-found', 'Not found');
+      file = path.join(opts.assetsDir, 'index.html'); // SPA fallback
+      data = await fs.readFile(file);
+    }
+    const ext = path.extname(file);
+    res.writeHead(200, {
+      ...SECURITY_HEADERS,
+      'Content-Type': MIME[ext] ?? 'application/octet-stream',
+      'Cache-Control': rel.startsWith('assets/')
+        ? 'public, max-age=31536000, immutable'
+        : 'no-store',
+    });
+    res.end(req.method === 'HEAD' ? undefined : data);
+  }
+
+  async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
+    const session = sessionOf(req);
+    if (!session)
+      return fail(res, 401, 'unauthorized', 'Open the dashboard from the link printed by the CLI');
+    const route = `${req.method} ${url.pathname}`;
+
+    if (route === 'GET /api/session') {
+      return send(res, 200, {
+        csrfToken: session.csrf,
+        version: app.toolVersion,
+        platform: app.platform.platform,
+        supportLevel: app.platform.supportLevel,
+        homeDir: app.platform.homeDir,
+        trashSupported: Boolean(app.platform.trashDir),
+        revealSupported: app.platform.platform === 'darwin',
+      });
+    }
+
+    // All other API routes need the CSRF header (custom header => no simple cross-site requests).
+    const csrf =
+      url.pathname === '/api/events'
+        ? url.searchParams.get('csrf')
+        : (req.headers[CSRF_HEADER] as string | undefined);
+    if (!safeEqual(csrf, session.csrf))
+      return fail(res, 403, 'csrf', 'Missing or invalid CSRF token');
+
+    switch (route) {
+      case 'GET /api/events': {
+        res.writeHead(200, {
+          ...SECURITY_HEADERS,
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-store',
+          Connection: 'keep-alive',
+        });
+        res.write(`event: hello\ndata: ${JSON.stringify({ activeScan: app.activeScan })}\n\n`);
+        sseClients.add(res);
+        const ping = setInterval(() => res.write(': ping\n\n'), 15_000);
+        req.on('close', () => {
+          clearInterval(ping);
+          sseClients.delete(res);
+        });
+        return;
+      }
+      case 'GET /api/settings':
+        return send(res, 200, await app.getSettings());
+      case 'PUT /api/settings':
+        return send(res, 200, await app.updateSettings(parse(SettingsPatch, await readJson(req))));
+      case 'GET /api/scanners':
+        return send(res, 200, app.listScanners(await app.getSettings()));
+      case 'GET /api/disk':
+        return send(res, 200, await app.platform.diskUsage(app.platform.homeDir));
+      case 'GET /api/scans/default-roots':
+        return send(res, 200, { roots: await app.defaultRoots() });
+      case 'GET /api/scans/active':
+        return send(res, 200, { active: app.activeScan });
+      case 'POST /api/scans': {
+        const body = parse(ScanRequest, await readJson(req));
+        const { scanId, done } = await app.startScan(body);
+        done.catch(() => undefined);
+        return send(res, 202, { scanId });
+      }
+      case 'POST /api/scans/cancel':
+        return send(res, 200, { cancelled: app.cancelScan() });
+      case 'GET /api/scans/latest': {
+        const scan = await app.getLastScan();
+        return scan ? send(res, 200, scan) : fail(res, 404, 'no-scan', 'No scan yet');
+      }
+      case 'POST /api/plans':
+        return send(res, 201, await app.createPlan(parse(PlanRequest, await readJson(req))));
+      case 'POST /api/executions': {
+        const approval = parse(Approval, await readJson(req));
+        executionController = new AbortController();
+        try {
+          return send(
+            res,
+            200,
+            await app.executePlan(approval, { signal: executionController.signal }),
+          );
+        } finally {
+          executionController = null;
+        }
+      }
+      case 'POST /api/executions/cancel': {
+        const had = Boolean(executionController);
+        executionController?.abort();
+        return send(res, 200, { cancelled: had });
+      }
+      case 'GET /api/history':
+        return send(res, 200, await app.getHistory());
+      case 'DELETE /api/history':
+        await app.clearHistory();
+        return send(res, 200, { cleared: true });
+      case 'GET /api/history/export': {
+        const body = {
+          exportedAt: new Date().toISOString(),
+          version: app.toolVersion,
+          history: await app.getHistory(),
+          lastScan: await app.getLastScan(),
+        };
+        return send(res, 200, body, {
+          'Content-Disposition': `attachment; filename="dsa-report-${new Date().toISOString().slice(0, 10)}.json"`,
+        });
+      }
+      case 'POST /api/reveal': {
+        const { path: p } = parse(
+          z.object({ path: z.string().min(1).max(4096) }),
+          await readJson(req),
+        );
+        if (app.platform.platform !== 'darwin')
+          return fail(res, 400, 'unsupported', 'Reveal in Finder is only available on macOS');
+        let target: string;
+        try {
+          target = normalizeAbsolute(p);
+        } catch {
+          return fail(res, 400, 'invalid-path', 'Invalid path');
+        }
+        if (!(await app.isKnownCandidatePath(target)))
+          return fail(res, 403, 'unknown-path', 'Only paths from the latest scan can be revealed');
+        const r = await runner.run('/usr/bin/open', ['-R', target], { timeoutMs: 10_000 });
+        return r.exitCode === 0
+          ? send(res, 200, { revealed: true })
+          : fail(res, 500, 'reveal-failed', 'Could not reveal in Finder');
+      }
+      default:
+        return fail(res, 404, 'not-found', 'Unknown API route');
+    }
+  }
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      const verdict = checkRequestOrigin(req, port);
+      if (!verdict.ok) return fail(res, verdict.status, verdict.code, 'Request rejected');
+      if (!limiter.take()) return fail(res, 429, 'rate-limited', 'Too many requests');
+      const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
+
+      if (url.pathname.startsWith('/auth/') && req.method === 'GET') {
+        const t = url.pathname.slice('/auth/'.length);
+        if (!launchTokens.has(t))
+          return fail(
+            res,
+            403,
+            'invalid-token',
+            'This launch link was already used or is invalid. Run the dashboard command again.',
+          );
+        launchTokens.delete(t);
+        const sid = token();
+        sessions.set(sid, { csrf: token(), createdAt: Date.now() });
+        res.writeHead(302, {
+          ...SECURITY_HEADERS,
+          Location: '/',
+          'Set-Cookie': `${SESSION_COOKIE}=${sid}; HttpOnly; SameSite=Strict; Path=/`,
+          'Cache-Control': 'no-store',
+        });
+        return res.end();
+      }
+      if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
+      if (req.method !== 'GET' && req.method !== 'HEAD')
+        return fail(res, 405, 'method-not-allowed', 'Method not allowed');
+      return await serveStatic(req, res, url.pathname);
+    } catch (err) {
+      if (res.headersSent) return res.end();
+      if (err instanceof HttpError) return fail(res, err.status, err.code, err.message);
+      if (err instanceof AppError) return fail(res, err.status, err.code, err.message);
+      return fail(res, 500, 'internal', 'Internal error'); // never leak stack traces or paths
+    }
+  });
+  server.headersTimeout = 15_000;
+  server.requestTimeout = 120_000;
+
+  const listen = (p: number) =>
+    new Promise<number>((resolve, reject) => {
+      const onError = (e: NodeJS.ErrnoException) => {
+        server.off('listening', onListening);
+        reject(e);
+      };
+      const onListening = () => {
+        server.off('error', onError);
+        resolve((server.address() as AddressInfo).port);
+      };
+      server.once('error', onError);
+      server.once('listening', onListening);
+      server.listen(p, '127.0.0.1');
+    });
+
+  const candidates =
+    opts.portFallback === false || opts.port === 0
+      ? [opts.port]
+      : [opts.port, ...Array.from({ length: 10 }, (_, i) => opts.port + i + 1), 0];
+  let lastErr: unknown;
+  for (const p of candidates) {
+    try {
+      port = await listen(p);
+      lastErr = null;
+      break;
+    } catch (e) {
+      lastErr = e;
+      if ((e as NodeJS.ErrnoException).code !== 'EADDRINUSE') break;
+    }
+  }
+  if (lastErr) throw lastErr;
+
+  const base = `http://127.0.0.1:${port}`;
+  return {
+    url: base,
+    port,
+    createLaunchUrl() {
+      const t = token();
+      launchTokens.add(t);
+      return `${base}/auth/${t}`;
+    },
+    async close() {
+      app.events.off('scan', onScan);
+      app.events.off('cleanup', onCleanup);
+      app.cancelScan();
+      executionController?.abort();
+      for (const c of sseClients) c.end();
+      sseClients.clear();
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections?.();
+      });
+    },
+  };
+}

@@ -1,0 +1,87 @@
+import type {
+  Approval,
+  CleanupPlan,
+  ExecutionReport,
+  History,
+  PlanRequest,
+  ScannerInfo,
+  ScanRequest,
+  ScanResult,
+  Settings,
+  SettingsPatch,
+  DiskUsage,
+} from '@dsa/contracts';
+
+export interface SessionInfo {
+  csrfToken: string;
+  version: string;
+  platform: string;
+  supportLevel: 'supported' | 'experimental' | 'unsupported';
+  homeDir: string;
+  trashSupported: boolean;
+  revealSupported: boolean;
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+let csrf = '';
+
+async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method,
+    credentials: 'same-origin',
+    headers: {
+      ...(csrf ? { 'X-DSA-CSRF': csrf } : {}),
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!res.ok)
+    throw new ApiError(
+      res.status,
+      data?.error?.code ?? 'error',
+      data?.error?.message ?? res.statusText,
+    );
+  return data as T;
+}
+
+export const api = {
+  async session(): Promise<SessionInfo> {
+    const s = await request<SessionInfo>('GET', '/api/session');
+    csrf = s.csrfToken;
+    return s;
+  },
+  csrf: () => csrf,
+  settings: () => request<Settings>('GET', '/api/settings'),
+  saveSettings: (patch: SettingsPatch) => request<Settings>('PUT', '/api/settings', patch),
+  scanners: () => request<ScannerInfo[]>('GET', '/api/scanners'),
+  disk: () => request<DiskUsage | null>('GET', '/api/disk'),
+  defaultRoots: () => request<{ roots: string[] }>('GET', '/api/scans/default-roots'),
+  startScan: (req: ScanRequest) => request<{ scanId: string }>('POST', '/api/scans', req),
+  cancelScan: () => request<{ cancelled: boolean }>('POST', '/api/scans/cancel', {}),
+  latestScan: async () => {
+    try {
+      return await request<ScanResult>('GET', '/api/scans/latest');
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null;
+      throw e;
+    }
+  },
+  createPlan: (req: PlanRequest) => request<CleanupPlan>('POST', '/api/plans', req),
+  execute: (approval: Approval) => request<ExecutionReport>('POST', '/api/executions', approval),
+  cancelExecution: () => request<{ cancelled: boolean }>('POST', '/api/executions/cancel', {}),
+  history: () => request<History>('GET', '/api/history'),
+  clearHistory: () => request<{ cleared: boolean }>('DELETE', '/api/history'),
+  exportHistory: () => request<unknown>('GET', '/api/history/export'),
+  reveal: (path: string) => request<{ revealed: boolean }>('POST', '/api/reveal', { path }),
+};

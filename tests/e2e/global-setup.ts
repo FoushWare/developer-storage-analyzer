@@ -1,0 +1,58 @@
+import { spawn } from 'node:child_process';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { request } from '@playwright/test';
+import { createFixture, populateStandardFixture } from '../helpers/fixtures.ts';
+
+const STATE = path.resolve('tests/e2e/.state');
+
+export default async function globalSetup() {
+  await fs.mkdir(STATE, { recursive: true });
+  const fx = await createFixture();
+  await populateStandardFixture(fx);
+  const cli = path.resolve('dist/package/dist/cli.js');
+  const child = spawn(process.execPath, [cli, 'dashboard', '--no-open', '--port', '0'], {
+    env: {
+      ...process.env,
+      DSA_HOME_DIR: fx.home,
+      DSA_DATA_DIR: fx.data,
+      DSA_PLATFORM_OVERRIDE: 'darwin',
+      NO_COLOR: '1',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const launch = await new Promise<string>((resolve, reject) => {
+    let buf = '';
+    const t = setTimeout(() => reject(new Error(`dashboard did not start: ${buf}`)), 20_000);
+    const on = (d: Buffer) => {
+      buf += d.toString();
+      const m = /(http:\/\/127\.0\.0\.1:\d+\/auth\/[A-Za-z0-9_-]+)/.exec(buf);
+      if (m) {
+        clearTimeout(t);
+        resolve(m[1]!);
+      }
+    };
+    child.stdout.on('data', on);
+    child.stderr.on('data', on);
+    child.on('exit', (code) => reject(new Error(`dashboard exited ${code}: ${buf}`)));
+  });
+  const base = new URL(launch).origin;
+  const ctx = await request.newContext({ baseURL: base });
+  const res = await ctx.get(new URL(launch).pathname, { maxRedirects: 0 });
+  if (res.status() !== 302) throw new Error(`auth failed: ${res.status()}`);
+  await ctx.storageState({ path: path.join(STATE, 'storage.json') });
+  await ctx.dispose();
+  await fs.writeFile(
+    path.join(STATE, 'env.json'),
+    JSON.stringify({
+      base,
+      pid: child.pid,
+      fixture: fx.root,
+      home: fx.home,
+      projects: fx.projects,
+      data: fx.data,
+    }),
+  );
+  process.env.DSA_E2E_URL = base;
+  child.unref();
+}
