@@ -1,0 +1,13 @@
+{
+  "name": "@dsa/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@dsa/contracts": "workspace:*",
+    "zod": "4.6.7"
+  }
+}
