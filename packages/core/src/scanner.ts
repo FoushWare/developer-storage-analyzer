@@ -37,6 +37,11 @@ export interface RawCandidate {
   modifiedAt?: string | null;
   /** For project artifacts: what kind of storage this is, used for project aggregation. */
   artifactKind?: 'dependencies' | 'build' | 'cache';
+  /** Personal files: Trash only, never preselected or bulk-selected. */
+  personalData?: boolean;
+  confidence?: { score: number; label: 'low' | 'medium' | 'high' } | null;
+  /** Scanner-private metadata passed from `scan` to `refine`; never exported. */
+  meta?: Record<string, string | number | boolean | null>;
 }
 
 export interface ScanContext {
@@ -105,6 +110,17 @@ export interface ScannerDefinition {
   scan?(ctx: ScanContext): Promise<RawCandidate[]>;
   /** Rules evaluated during the shared project traversal. */
   projectRules?: readonly ArtifactRule[];
+  /** Off unless the user enables it in settings or names it explicitly (personal folders). */
+  optIn?: boolean;
+  /**
+   * Runs after project discovery with this scanner's own candidates and the detected
+   * project roots, so it can add usage evidence (e.g. runtime version pins).
+   */
+  refine?(own: RawCandidate[], ctx: RefineContext): Promise<RawCandidate[]>;
+}
+
+export interface RefineContext extends ScanContext {
+  projectRoots: readonly string[];
 }
 
 export class ScannerRegistry {

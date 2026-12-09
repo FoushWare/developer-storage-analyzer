@@ -3,7 +3,10 @@ import { aiScanner } from './ai.ts';
 import { dockerScanner } from './docker.ts';
 import { goScanner, jvmScanner, pythonScanner, rubyScanner, rustScanner } from './ecosystems.ts';
 import { androidScanner, homebrewScanner, ideScanner, xcodeScanner } from './macos.ts';
+import { leftoversScanner } from './leftovers.ts';
 import { jsBuildScanner, nodeCachesScanner, nodeProjectScanner } from './node.ts';
+import { backupsScanner, largeFilesScanner } from './personal.ts';
+import { runtimesScanner } from './runtimes.ts';
 
 export const ALL_SCANNERS = [
   nodeProjectScanner,
@@ -20,6 +23,10 @@ export const ALL_SCANNERS = [
   androidScanner,
   dockerScanner,
   aiScanner,
+  runtimesScanner,
+  leftoversScanner,
+  backupsScanner,
+  largeFilesScanner,
 ];
 
 export function createDefaultRegistry(): ScannerRegistry {
@@ -32,5 +39,8 @@ export * from './ai.ts';
 export * from './docker.ts';
 export * from './ecosystems.ts';
 export * from './helpers.ts';
+export * from './leftovers.ts';
 export * from './macos.ts';
 export * from './node.ts';
+export * from './personal.ts';
+export * from './runtimes.ts';

@@ -2,7 +2,11 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { request } from '@playwright/test';
-import { createFixture, populateStandardFixture } from '../helpers/fixtures.ts';
+import {
+  createFixture,
+  populateDiscoveryFixture,
+  populateStandardFixture,
+} from '../helpers/fixtures.ts';
 
 const STATE = path.resolve('tests/e2e/.state');
 
@@ -10,6 +14,7 @@ export default async function globalSetup() {
   await fs.mkdir(STATE, { recursive: true });
   const fx = await createFixture();
   await populateStandardFixture(fx);
+  await populateDiscoveryFixture(fx);
   const cli = path.resolve('dist/package/dist/cli.js');
   const child = spawn(process.execPath, [cli, 'dashboard', '--no-open', '--port', '0'], {
     env: {
@@ -17,6 +22,7 @@ export default async function globalSetup() {
       DSA_HOME_DIR: fx.home,
       DSA_DATA_DIR: fx.data,
       DSA_PLATFORM_OVERRIDE: 'darwin',
+      DSA_APPLICATIONS_DIRS: path.join(fx.root, 'Applications'),
       NO_COLOR: '1',
     },
     stdio: ['ignore', 'pipe', 'pipe'],

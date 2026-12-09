@@ -329,7 +329,17 @@ export function Explorer({ go }: { go: (p: string) => void }) {
                       />
                     </td>
                     <td className="max-w-[420px]">
-                      <div className="font-medium">{c.displayName}</div>
+                      <div className="font-medium">
+                        {c.displayName}
+                        {c.personalData && (
+                          <span
+                            className="ml-2 rounded border px-1 text-xs font-normal"
+                            style={{ borderColor: 'var(--hair)' }}
+                          >
+                            Personal
+                          </span>
+                        )}
+                      </div>
                       <div className="muted truncate text-xs" title={c.path ?? c.resourceId ?? ''}>
                         {c.path ? tildify(c.path, home) : c.resourceId}
                       </div>
@@ -482,6 +492,12 @@ export function CandidateDetails({
               </span>
             )}
           </div>
+          {c.personalData && (
+            <Notice tone="info">
+              Personal data: review this item on its own. It can only be moved to the Trash, never
+              deleted permanently, and is never selected automatically.
+            </Notice>
+          )}
           <dl className="grid grid-cols-[140px_1fr] gap-x-3 gap-y-2">
             <dt className="muted">Location</dt>
             <dd className="break-all font-mono text-xs">{c.path ?? c.resourceId}</dd>
@@ -518,6 +534,17 @@ export function CandidateDetails({
             )}
             <dt className="muted">Why</dt>
             <dd>{c.reason}</dd>
+            {c.confidence && (
+              <>
+                <dt className="muted">Confidence</dt>
+                <dd>
+                  {c.confidence.label} ({c.confidence.score}/100){' '}
+                  <span className="muted text-xs">
+                    heuristic estimate that this is unused; never a certainty
+                  </span>
+                </dd>
+              </>
+            )}
             <dt className="muted">Evidence</dt>
             <dd>
               <ul className="list-disc pl-4">

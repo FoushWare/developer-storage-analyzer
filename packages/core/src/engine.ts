@@ -39,6 +39,8 @@ export interface ScanOptions {
   categories?: Category[];
   scannerIds?: string[];
   disabledScanners?: string[];
+  /** Opt-in scanners the user enabled. */
+  enabledScanners?: string[];
   concurrency?: number;
   maxDepth?: number;
   signal?: AbortSignal;
@@ -96,6 +98,18 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
         ...base,
         status: 'unsupported',
         message: `Not supported on ${opts.platform.platform}`,
+      });
+      continue;
+    }
+    if (
+      def.optIn &&
+      !opts.enabledScanners?.includes(def.id) &&
+      !opts.scannerIds?.includes(def.id)
+    ) {
+      statuses.set(def.id, {
+        ...base,
+        status: 'disabled',
+        message: 'Opt-in scanner: enable it in Settings or select it explicitly',
       });
       continue;
     }
@@ -252,6 +266,29 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
       }
     }
 
+    // ---- phase 2b: refinement with project context (e.g. runtime version pins)
+    const projectRootList = projects.map((p) => p.root);
+    for (const def of selected) {
+      if (!def.refine) continue;
+      throwIfAborted(signal);
+      const own = raws.filter((r) => r.scannerId === def.id);
+      if (own.length === 0) continue;
+      try {
+        const refined = await def.refine(own, { ...ctxFor(def), projectRoots: projectRootList });
+        const rest = raws.filter((r) => r.scannerId !== def.id);
+        raws.length = 0;
+        raws.push(...rest, ...refined.map((r) => ({ ...r, scannerId: def.id })));
+      } catch (err) {
+        if (isCancelled(err)) throw err;
+        warn({
+          code: 'other',
+          message: `Scanner refinement failed: ${err instanceof Error ? err.message : String(err)}`,
+          path: null,
+          scannerId: def.id,
+        });
+      }
+    }
+
     // ---- phase 3: sizing + classification (global locations first, so shared stores claim inodes)
     phase('sizing');
     const ordered = dedupe(raws, warn);
@@ -340,7 +377,9 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
         modifiedAt,
         cleanup: { method: decision.eligible ? raw.method : 'none', native: raw.native ?? null },
         regeneration: raw.regeneration,
-        selectedByDefault: decision.selectedByDefault,
+        selectedByDefault: decision.selectedByDefault && !raw.personalData,
+        personalData: Boolean(raw.personalData),
+        confidence: raw.confidence ?? null,
       };
     }
     phase('done');

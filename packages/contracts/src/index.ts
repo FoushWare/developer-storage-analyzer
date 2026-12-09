@@ -28,6 +28,10 @@ export const CATEGORIES = [
   'go',
   'ruby',
   'ai',
+  'runtimes',
+  'app-leftovers',
+  'large-files',
+  'backups',
   'other',
 ] as const;
 export const Category = z.enum(CATEGORIES);
@@ -48,6 +52,10 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   go: 'Go',
   ruby: 'Ruby',
   ai: 'AI tools & models',
+  runtimes: 'SDKs & runtimes',
+  'app-leftovers': 'App leftovers',
+  'large-files': 'Large files & archives',
+  backups: 'Device backups',
   other: 'Other',
 };
 
@@ -112,6 +120,13 @@ export const Candidate = z.object({
   cleanup: z.object({ method: CleanupMethod, native: NativeCommand.nullable() }),
   regeneration: z.string(),
   selectedByDefault: z.boolean(),
+  /** Personal files (downloads, archives, backups): Trash only, never bulk-selected. */
+  personalData: z.boolean().default(false),
+  /** Heuristic confidence (0–100) with its explanation, for evidence-scored items. */
+  confidence: z
+    .object({ score: z.number().int().min(0).max(100), label: z.enum(['low', 'medium', 'high']) })
+    .nullable()
+    .default(null),
 });
 export type Candidate = z.infer<typeof Candidate>;
 
@@ -376,6 +391,8 @@ export const Settings = z.object({
   scanRoots: z.array(z.string().min(1)).max(64).default([]),
   exclusions: z.array(z.string().min(1)).max(256).default([]),
   disabledScanners: z.array(z.string()).default([]),
+  /** Opt-in scanners (e.g. personal large files) that the user turned on. */
+  enabledScanners: z.array(z.string()).default([]),
   riskPreference: z.enum(['conservative', 'balanced']).default('conservative'),
   concurrency: z.number().int().min(1).max(32).default(8),
   theme: z.enum(['system', 'light', 'dark']).default('system'),
@@ -444,6 +461,7 @@ export const ScannerInfo = z.object({
   platforms: z.array(Platform),
   supported: z.boolean(),
   enabled: z.boolean(),
+  optIn: z.boolean().default(false),
   detection: z.string(),
   permissions: z.string(),
   riskPolicy: z.string(),

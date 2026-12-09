@@ -171,7 +171,10 @@ export class App {
       description: s.description,
       platforms: [...s.platforms],
       supported: s.platforms.includes(this.platform.platform),
-      enabled: !settings.disabledScanners.includes(s.id),
+      enabled: s.optIn
+        ? settings.enabledScanners.includes(s.id)
+        : !settings.disabledScanners.includes(s.id),
+      optIn: Boolean(s.optIn),
       detection: s.detection,
       permissions: s.permissions,
       riskPolicy: s.riskPolicy,
@@ -216,6 +219,7 @@ export class App {
       categories: req.categories,
       scannerIds: req.scanners,
       disabledScanners: settings.disabledScanners,
+      enabledScanners: settings.enabledScanners,
       concurrency: settings.concurrency,
       signal: controller.signal,
       onEvent: (e) => {
