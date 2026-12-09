@@ -4,7 +4,14 @@ import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { z } from 'zod';
 import { App, AppError } from '@dsa/app';
-import { Approval, PlanRequest, ScanRequest, SettingsPatch } from '@dsa/contracts';
+import {
+  Approval,
+  BrowseRequest,
+  PlanRequest,
+  redactPath,
+  ScanRequest,
+  SettingsPatch,
+} from '@dsa/contracts';
 import { createCommandRunner, normalizeAbsolute, type CommandRunner } from '@dsa/core';
 import {
   checkRequestOrigin,
@@ -256,18 +263,39 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         executionController?.abort();
         return send(res, 200, { cancelled: had });
       }
+      case 'GET /api/fs/list': {
+        const req2 = parse(BrowseRequest, {
+          path: url.searchParams.get('path') ?? undefined,
+          showHidden: url.searchParams.get('hidden') === '1',
+        });
+        return send(res, 200, await app.browse(req2.path, req2.showHidden));
+      }
+      case 'POST /api/fs/measure': {
+        const { path: p } = parse(
+          z.object({ path: z.string().min(1).max(4096) }),
+          await readJson(req),
+        );
+        return send(res, 200, await app.measure(p));
+      }
       case 'GET /api/history':
         return send(res, 200, await app.getHistory());
       case 'DELETE /api/history':
         await app.clearHistory();
         return send(res, 200, { cleared: true });
       case 'GET /api/history/export': {
-        const body = {
+        const raw = {
           exportedAt: new Date().toISOString(),
           version: app.toolVersion,
+          redacted: url.searchParams.get('redact') === '1',
           history: await app.getHistory(),
           lastScan: await app.getLastScan(),
         };
+        // Redacted exports mask the home folder, user names and e-mail addresses.
+        const body = raw.redacted
+          ? JSON.parse(JSON.stringify(raw), (_k, v) =>
+              typeof v === 'string' ? redactPath(v, app.platform.homeDir) : v,
+            )
+          : raw;
         return send(res, 200, body, {
           'Content-Disposition': `attachment; filename="dsa-report-${new Date().toISOString().slice(0, 10)}.json"`,
         });
@@ -285,8 +313,13 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         } catch {
           return fail(res, 400, 'invalid-path', 'Invalid path');
         }
-        if (!(await app.isKnownCandidatePath(target)))
-          return fail(res, 403, 'unknown-path', 'Only paths from the latest scan can be revealed');
+        if (!(await app.isRevealablePath(target)))
+          return fail(
+            res,
+            403,
+            'unknown-path',
+            'Only scan results and folders the explorer may open can be revealed',
+          );
         const r = await runner.run('/usr/bin/open', ['-R', target], { timeoutMs: 10_000 });
         return r.exitCode === 0
           ? send(res, 200, { revealed: true })

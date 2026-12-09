@@ -429,6 +429,12 @@ export const Settings = z.object({
   autoOpenBrowser: z.boolean().default(true),
   port: z.number().int().min(1024).max(65535).default(4874),
   defaultCleanupMode: CleanupMode.default('trash'),
+  /**
+   * Privacy (presentation) mode: the dashboard masks the home directory, user names
+   * and e-mail-like path segments everywhere it shows a path. Intended for screen
+   * sharing and recordings. Full paths stay available locally via Copy path.
+   */
+  privacyMode: z.boolean().default(false),
 });
 export type Settings = z.infer<typeof Settings>;
 
@@ -530,3 +536,101 @@ export const BETA_DISABLED_NATIVE_ADAPTERS: readonly string[] = Object.freeze([
 ]);
 
 export const OLLAMA_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\-/]*(:[A-Za-z0-9._-]+)?$/;
+
+// ---------------------------------------------------------------- privacy
+
+const USER_DIR = /(^|[\\/])(Users|home)([\\/])([^\\/]+)/g;
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+
+/**
+ * Mask personal information in a path or free text: the home directory becomes `~`,
+ * any other `/Users/<name>` or `/home/<name>` segment becomes `/Users/<user>`, and
+ * e-mail addresses become `<email>`. Pure, so the CLI, server and dashboard share it.
+ */
+export function redactPath(text: string, home?: string | null): string {
+  let out = text;
+  if (home && home.length > 1) {
+    const h = home.replace(/[\\/]+$/, '');
+    out = out
+      .split(h + '/')
+      .join('~/')
+      .split(h + '\\')
+      .join('~\\');
+    if (out === h) out = '~';
+    out = out.replace(new RegExp(`${escapeRegExp(h)}(?=$|[\\s"',)])`, 'g'), '~');
+  }
+  return out.replace(USER_DIR, '$1$2$3<user>').replace(EMAIL, '<email>');
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// ---------------------------------------------------------------- file browser
+
+/** One entry of a read-only directory listing. */
+export const BrowseEntry = z.object({
+  name: z.string(),
+  path: z.string(),
+  kind: z.enum(['directory', 'file', 'symlink', 'other']),
+  hidden: z.boolean(),
+  /** Allocated bytes: files from stat; directories only when known from the scan or measured. */
+  sizeBytes: z.number().nonnegative().nullable(),
+  sizeSource: z.enum(['stat', 'scan', 'none']),
+  modifiedAt: z.string().nullable(),
+  /** Human file type, e.g. "Folder", "TypeScript", "Symbolic link". */
+  type: z.string(),
+  /** Symlink target as stored in the link (never followed). */
+  linkTarget: z.string().nullable(),
+  /** Directory can be opened by this browser. */
+  browsable: z.boolean(),
+  /** Why it cannot be opened: permission denied, privacy exclusion, outside roots, … */
+  restriction: z
+    .enum(['permission-denied', 'privacy-excluded', 'symlink', 'other-filesystem', 'protected'])
+    .nullable(),
+  /** A verified cleanup candidate at exactly this path (from the latest scan). */
+  candidate: z
+    .object({
+      id: z.string(),
+      displayName: z.string(),
+      risk: RiskLevel,
+      eligible: z.boolean(),
+      category: Category,
+      reclaimableBytes: z.number().nullable(),
+    })
+    .nullable(),
+  /** Verified candidates found inside this directory. */
+  candidatesInside: z.number().int().nonnegative(),
+});
+export type BrowseEntry = z.infer<typeof BrowseEntry>;
+
+export const BrowseResult = z.object({
+  path: z.string(),
+  /** Allowed root this path belongs to (home or a scan root). */
+  root: z.string(),
+  /** Parent path when it is still inside an allowed root, else null. */
+  parent: z.string().nullable(),
+  breadcrumbs: z.array(z.object({ name: z.string(), path: z.string() })),
+  entries: z.array(BrowseEntry),
+  hiddenCount: z.number().int().nonnegative(),
+  truncated: z.boolean(),
+  /** The directory itself could not be listed. */
+  error: z.enum(['permission-denied', 'not-found', 'not-a-directory']).nullable(),
+  roots: z.array(z.string()),
+});
+export type BrowseResult = z.infer<typeof BrowseResult>;
+
+export const BrowseRequest = z.object({
+  path: z.string().min(1).max(4096).optional(),
+  showHidden: z.boolean().default(false),
+});
+export type BrowseRequest = z.infer<typeof BrowseRequest>;
+
+export const MeasureResult = z.object({
+  path: z.string(),
+  allocatedBytes: z.number().nullable(),
+  fileCount: z.number().nullable(),
+  accuracy: z.enum(['exact', 'estimated', 'partial', 'unknown']),
+  unreadableEntries: z.number(),
+});
+export type MeasureResult = z.infer<typeof MeasureResult>;

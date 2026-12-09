@@ -3,6 +3,8 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs/promises';
 import {
   Approval,
+  type BrowseResult,
+  type MeasureResult,
   type CleanupEvent,
   type CleanupHistoryEntry,
   type CleanupPlan,
@@ -18,6 +20,13 @@ import {
   type SettingsPatch,
 } from '@dsa/contracts';
 import { createPlan, executePlan } from '@dsa/cleanup';
+import {
+  BrowseError,
+  browseDirectory,
+  isBrowsablePath,
+  measureDirectory,
+  type BrowseDeps,
+} from './browse.ts';
 import {
   createCommandRunner,
   createPlatformAdapter,
@@ -423,4 +432,43 @@ export class App {
       scan.candidates.some((c) => c.path === p) || scan.projects.some((x) => x.root === p);
     return known && [this.platform.homeDir, ...scan.roots].some((r) => isWithin(p, r));
   }
+
+  // ------------------------------------------------------------ file explorer (read-only)
+
+  private async browseDeps(): Promise<BrowseDeps> {
+    const scan = await this.getLastScan();
+    const settings = await this.getSettings();
+    const roots: string[] = [];
+    for (const r of [this.platform.homeDir, ...(scan?.roots ?? []), ...settings.scanRoots])
+      if (!roots.includes(r)) roots.push(r);
+    return { platform: this.platform, roots, candidates: scan?.candidates ?? [] };
+  }
+
+  /** List one directory. Browsing never changes cleanup eligibility. */
+  async browse(p: string | undefined, showHidden: boolean): Promise<BrowseResult> {
+    const deps = await this.browseDeps();
+    const start = p ?? (await this.getLastScan())?.roots[0] ?? this.platform.homeDir;
+    try {
+      return await browseDirectory(start, showHidden, deps);
+    } catch (err) {
+      if (err instanceof BrowseError) throw new AppError(err.code, err.message, 403);
+      throw err;
+    }
+  }
+
+  async measure(p: string): Promise<MeasureResult> {
+    try {
+      return await measureDirectory(p, await this.browseDeps());
+    } catch (err) {
+      if (err instanceof BrowseError) throw new AppError(err.code, err.message, 403);
+      throw err;
+    }
+  }
+
+  /** Reveal in Finder is allowed for scan results and anything the explorer may list. */
+  async isRevealablePath(p: string): Promise<boolean> {
+    return (await this.isKnownCandidatePath(p)) || isBrowsablePath(p, await this.browseDeps());
+  }
 }
+
+export { BROWSE_MAX_ENTRIES } from './browse.ts';
