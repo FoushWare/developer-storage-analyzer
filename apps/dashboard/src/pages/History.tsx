@@ -11,16 +11,18 @@ export function HistoryPage() {
   const [msg, setMsg] = useState<string | null>(null);
   if (!history) return <Empty title="Loading history…" />;
 
-  const exportReport = async () => {
-    const data = await api.exportHistory();
+  const exportReport = async (redact: boolean) => {
+    const data = await api.exportHistory(redact);
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `developer-storage-report-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `developer-storage-report-${new Date().toISOString().slice(0, 10)}${redact ? '-redacted' : ''}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
     setMsg(
-      'Report exported to your downloads folder. It contains local paths — review before sharing.',
+      redact
+        ? 'Redacted report exported: home folder, user names and e-mail addresses are masked.'
+        : 'Report exported to your downloads folder. It contains full local paths; use the redacted export for sharing.',
     );
   };
 
@@ -28,8 +30,11 @@ export function HistoryPage() {
     <div className="flex flex-col gap-4">
       {msg && <Notice tone="success">{msg}</Notice>}
       <div className="flex flex-wrap gap-2">
-        <button className="btn" onClick={exportReport}>
+        <button className="btn" onClick={() => exportReport(false)}>
           Export report (JSON)
+        </button>
+        <button className="btn" onClick={() => exportReport(true)}>
+          Export redacted report
         </button>
         <button
           className="btn btn-danger"
@@ -41,7 +46,7 @@ export function HistoryPage() {
       </div>
       <Section
         title="Cleanups"
-        description="Estimated vs. measured recovery for each run. Stored only on this Mac."
+        description="Estimated vs. measured recovery for each run. Stored only on this computer."
       >
         {history.cleanups.length === 0 ? (
           <p className="muted text-sm">No cleanups yet.</p>
@@ -66,7 +71,9 @@ export function HistoryPage() {
                   <td>
                     <details>
                       <summary className="cursor-pointer">
-                        {c.succeeded} ok · {c.failed} failed · {c.skipped} skipped
+                        {c.dryRun
+                          ? `${c.actionCount} checked · nothing changed`
+                          : `${c.succeeded} ok · ${c.failed} failed · ${c.skipped} skipped`}
                       </summary>
                       <ul className="muted mt-1 text-xs">
                         {c.results.map((r) => (

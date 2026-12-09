@@ -98,7 +98,8 @@ async function authorise(
   } catch {
     throw new BrowseError('invalid-path', 'Invalid path');
   }
-  const root = deps.roots.filter((r) => isWithin(target, r)).sort((a, b) => b.length - a.length)[0];
+  // Outermost root, so breadcrumbs and Up lead from a project folder back to home.
+  const root = deps.roots.filter((r) => isWithin(target, r)).sort((a, b) => a.length - b.length)[0];
   if (!root) throw new BrowseError('outside-roots', 'Outside the folders this tool may browse');
   const restriction = browseRestriction(target, deps.platform);
   if (restriction)

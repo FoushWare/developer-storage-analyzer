@@ -20,6 +20,15 @@
   --critical: #dc3c3d;
   --protected: #8a8a8a;
   --series-1: #257de0;
+  /* Categorical storage families (fixed order, validated for CVD; see format.ts). */
+  --cat-1: #257de0;
+  --cat-2: #f47230;
+  --cat-3: #00b894;
+  --cat-4: #f2a600;
+  --cat-5: #ee7fac;
+  --cat-6: #008a17;
+  --cat-7: #6a4ce2;
+  --cat-other: #8a8a8a;
   --focus: #257de0;
 }
 [data-theme='dark'] {
@@ -40,6 +49,14 @@
   --critical: #dc3c3d;
   --protected: #8a8a8a;
   --series-1: #338ced;
+  --cat-1: #338ced;
+  --cat-2: #e76624;
+  --cat-3: #00a888;
+  --cat-4: #d28e05;
+  --cat-5: #e24d8b;
+  --cat-6: #0aac23;
+  --cat-7: #9887ef;
+  --cat-other: #6f6f6f;
   --focus: #84b9f3;
 }
 
@@ -84,6 +101,10 @@ body {
   border: 1px solid var(--hair);
   background: var(--surface);
   color: var(--ink);
+}
+.btn-sm {
+  padding: 0.2rem 0.55rem;
+  font-size: 0.8125rem;
 }
 .btn:hover:not(:disabled) {
   background: var(--surface-2);
@@ -167,4 +188,47 @@ dialog::backdrop {
   * {
     transition: none !important;
   }
+}
+
+/* Segmented control (view switches) */
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.seg > button {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink-2);
+  background: var(--surface);
+}
+.seg > button + button {
+  border-left: 1px solid var(--hair);
+}
+.seg > button[aria-pressed='true'],
+.seg > button[aria-selected='true'] {
+  background: var(--surface-2);
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.linklike {
+  color: var(--accent-ink);
+  text-align: left;
+}
+.linklike:hover {
+  text-decoration: underline;
 }

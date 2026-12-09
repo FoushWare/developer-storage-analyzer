@@ -63,6 +63,7 @@ interface Store {
   /** Record a finished execution: drop cleaned items and refresh totals and history. */
   applyExecution(r: ExecutionReport): Promise<void>;
   saveSettings(s: Partial<Settings>): Promise<void>;
+  setPrivacyMode(on: boolean): Promise<void>;
   refreshHistory(): Promise<void>;
 }
 
@@ -243,6 +244,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setDisk(d);
         const present = new Set(latest?.candidates.map((c) => c.id) ?? []);
         setSel((s) => new Set([...s].filter((id) => !cleaned.has(id) && present.has(id))));
+      },
+      async setPrivacyMode(on) {
+        setSettings(await api.saveSettings({ privacyMode: on }));
       },
       async saveSettings(s) {
         setSettings(await api.saveSettings(s));

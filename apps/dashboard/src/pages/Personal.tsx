@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { Candidate } from '@dsa/contracts';
 import { useStore } from '../store';
-import { bytes, CATEGORY_LABELS, sizeLabel, tildify, when } from '../format';
+import { useDisplayPath } from '../privacy';
+import { bytes, CATEGORY_LABELS, sizeLabel, when } from '../format';
 import { Empty, Notice, RiskBadge, Section } from '../components/ui';
 import { CandidateDetails } from './Explorer';
 
@@ -10,12 +11,12 @@ import { CandidateDetails } from './Explorer';
  * bulk selection, and items can only be moved to the Trash one by one.
  */
 export function Personal({ go }: { go: (p: string) => void }) {
-  const { scan, scanners, selection, toggle, session } = useStore();
+  const { scan, scanners, selection, toggle } = useStore();
   const [detail, setDetail] = useState<Candidate | null>(null);
   const optIn = scanners.filter((s) => s.optIn);
   const enabled = optIn.filter((s) => s.enabled && s.supported);
   const items = (scan?.candidates ?? []).filter((c) => c.personalData);
-  const home = session?.homeDir ?? '';
+  const dp = useDisplayPath();
 
   return (
     <div className="flex flex-col gap-4">
@@ -100,8 +101,8 @@ export function Personal({ go }: { go: (p: string) => void }) {
                   </td>
                   <td className="max-w-[420px]">
                     <div className="font-medium">{c.displayName}</div>
-                    <div className="muted truncate text-xs" title={c.path ?? ''}>
-                      {c.path ? tildify(c.path, home) : ''}
+                    <div className="muted truncate text-xs" title={dp(c.path ?? '')}>
+                      {c.path ? dp(c.path) : ''}
                     </div>
                     <div className="muted text-xs">{c.reason}</div>
                   </td>

@@ -36,6 +36,7 @@ const npmIsolation: NativeIsolation = {
   env: (home) => ({
     npm_config_cache: path.join(home, '.npm'),
     npm_config_userconfig: path.join(home, '.npmrc'),
+    npm_config_update_notifier: 'false',
   }),
   probes: [['config', 'get', 'cache']],
 };

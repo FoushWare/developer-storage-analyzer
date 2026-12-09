@@ -10,6 +10,8 @@ import type {
   Settings,
   SettingsPatch,
   DiskUsage,
+  BrowseResult,
+  MeasureResult,
 } from '@dsa/contracts';
 
 export interface SessionInfo {
@@ -82,6 +84,16 @@ export const api = {
   cancelExecution: () => request<{ cancelled: boolean }>('POST', '/api/executions/cancel', {}),
   history: () => request<History>('GET', '/api/history'),
   clearHistory: () => request<{ cleared: boolean }>('DELETE', '/api/history'),
-  exportHistory: () => request<unknown>('GET', '/api/history/export'),
+  exportHistory: (redact = false) =>
+    request<unknown>('GET', `/api/history/export${redact ? '?redact=1' : ''}`),
+  browse: (path: string | null, showHidden: boolean) =>
+    request<BrowseResult>(
+      'GET',
+      `/api/fs/list?${new URLSearchParams({
+        ...(path ? { path } : {}),
+        ...(showHidden ? { hidden: '1' } : {}),
+      })}`,
+    ),
+  measure: (path: string) => request<MeasureResult>('POST', '/api/fs/measure', { path }),
   reveal: (path: string) => request<{ revealed: boolean }>('POST', '/api/reveal', { path }),
 };

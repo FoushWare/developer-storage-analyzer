@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useStore } from '../store';
-import { DEVELOPER_CATEGORIES, bytes, CATEGORY_LABELS, duration, tildify } from '../format';
+import { useDisplayPath } from '../privacy';
+import { DEVELOPER_CATEGORIES, bytes, CATEGORY_LABELS, duration } from '../format';
 import { Notice, ProgressBar, Section } from '../components/ui';
 
 const PHASES: Record<string, string> = {
@@ -15,12 +16,12 @@ const PHASES: Record<string, string> = {
 };
 
 export function Scan() {
-  const { live, startScan, cancelScan, scan, session, error, settings } = useStore();
+  const { live, startScan, cancelScan, scan, error, settings } = useStore();
   const [roots, setRoots] = useState<string[]>([]);
   const [newRoot, setNewRoot] = useState('');
   const [cats, setCats] = useState<string[]>([]);
   const [now, setNow] = useState(Date.now());
-  const home = session?.homeDir ?? '';
+  const dp = useDisplayPath();
 
   useEffect(() => {
     api.defaultRoots().then((r) => setRoots(r.roots));
@@ -47,7 +48,7 @@ export function Scan() {
               className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"
               style={{ borderColor: 'var(--hair)' }}
             >
-              <code className="truncate">{tildify(r, home)}</code>
+              <code className="truncate">{dp(r)}</code>
               <button
                 className="btn"
                 disabled={running}
@@ -158,8 +159,8 @@ export function Scan() {
               </div>
             </dl>
             {live.currentPath && (
-              <p className="muted truncate text-xs" title={live.currentPath}>
-                {tildify(live.currentPath, home)}
+              <p className="muted truncate text-xs" title={dp(live.currentPath)}>
+                {dp(live.currentPath)}
               </p>
             )}
             {live.recent.length > 0 && (
@@ -182,7 +183,7 @@ export function Scan() {
                 <ul className="muted mt-1 text-xs">
                   {live.warnings.slice(0, 50).map((w, i) => (
                     <li key={i}>
-                      [{w.code}] {tildify(w.path, home)} {w.message}
+                      [{w.code}] {dp(w.path)} {dp(w.message)}
                     </li>
                   ))}
                 </ul>
@@ -200,9 +201,9 @@ export function Scan() {
 }
 
 function ScanOutcome() {
-  const { scan, session } = useStore();
+  const { scan } = useStore();
   if (!scan) return null;
-  const home = session?.homeDir ?? '';
+  const dp = useDisplayPath();
   const permission = scan.warnings.filter((w) => w.code === 'permission-denied');
   const errors = scan.scanners.filter((s) => s.status === 'error');
   return (
@@ -220,7 +221,7 @@ function ScanOutcome() {
           privileges.
           <ul className="muted mt-1 text-xs">
             {permission.slice(0, 10).map((w, i) => (
-              <li key={i}>{tildify(w.path, home)}</li>
+              <li key={i}>{dp(w.path)}</li>
             ))}
           </ul>
         </Notice>

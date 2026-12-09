@@ -72,3 +72,51 @@ export function duration(ms: number): string {
 
 export const tildify = (p: string | null, home: string) =>
   p && home && (p === home || p.startsWith(home + '/')) ? '~' + p.slice(home.length) : (p ?? '');
+
+/**
+ * Storage families for colour: eight fixed slots (seven hues + neutral "other"),
+ * assigned by meaning and never by rank, so a category keeps its colour whatever
+ * the filter. The hue order is the validated categorical order (CVD-checked in both
+ * themes); labels and the table view carry identity, never colour alone.
+ */
+export const FAMILIES = [
+  { id: 'js', label: 'JavaScript', color: 'var(--cat-1)', categories: ['node'] },
+  {
+    id: 'caches',
+    label: 'Package caches',
+    color: 'var(--cat-2)',
+    categories: ['package-cache', 'homebrew'],
+  },
+  { id: 'build', label: 'Build output', color: 'var(--cat-3)', categories: ['build-artifacts'] },
+  {
+    id: 'mobile',
+    label: 'Apple & Android',
+    color: 'var(--cat-4)',
+    categories: ['xcode', 'android'],
+  },
+  { id: 'ai', label: 'AI & containers', color: 'var(--cat-5)', categories: ['ai', 'docker'] },
+  {
+    id: 'lang',
+    label: 'Language toolchains',
+    color: 'var(--cat-6)',
+    categories: ['python', 'jvm', 'rust', 'go', 'ruby', 'runtimes'],
+  },
+  { id: 'tools', label: 'Editors & tools', color: 'var(--cat-7)', categories: ['ide'] },
+  {
+    id: 'other',
+    label: 'Other',
+    color: 'var(--cat-other)',
+    categories: ['app-leftovers', 'large-files', 'backups', 'other'],
+  },
+] as const satisfies ReadonlyArray<{
+  id: string;
+  label: string;
+  color: string;
+  categories: readonly Category[];
+}>;
+
+export type FamilyId = (typeof FAMILIES)[number]['id'];
+
+export function familyOf(c: Category): (typeof FAMILIES)[number] {
+  return FAMILIES.find((f) => (f.categories as readonly Category[]).includes(c)) ?? FAMILIES[7];
+}

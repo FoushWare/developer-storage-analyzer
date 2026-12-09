@@ -1,13 +1,17 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../store';
-import { ago, bytes, tildify } from '../format';
-import { Empty, Section } from '../components/ui';
+import { useDisplayPath } from '../privacy';
+import { ago, bytes } from '../format';
+import type { Candidate } from '@dsa/contracts';
+import { Empty, RiskBadge, Section } from '../components/ui';
+import { CandidateDetails } from './Explorer';
 
 export function Projects({ go }: { go: (p: string) => void }) {
-  const { scan, session, selection, setSelection } = useStore();
+  const { scan, selection, setSelection } = useStore();
+  const [detail, setDetail] = useState<Candidate | null>(null);
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<'reclaimable' | 'name' | 'modified'>('reclaimable');
-  const home = session?.homeDir ?? '';
+  const dp = useDisplayPath();
   const projects = useMemo(() => {
     const list = (scan?.projects ?? []).filter(
       (p) =>
@@ -90,8 +94,8 @@ export function Projects({ go }: { go: (p: string) => void }) {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <h3 className="font-semibold">{p.name}</h3>
-                  <div className="muted truncate text-xs" title={p.root}>
-                    {tildify(p.root, home)}
+                  <div className="muted truncate text-xs" title={dp(p.root)}>
+                    {dp(p.root)}
                   </div>
                 </div>
                 <div className="text-right">
@@ -143,10 +147,17 @@ export function Projects({ go }: { go: (p: string) => void }) {
               {cands.length > 0 ? (
                 <ul className="text-sm">
                   {cands.map((c) => (
-                    <li key={c.id} className="flex justify-between gap-2">
-                      <span className="truncate">{c.displayName.replace(`${p.name}/`, '')}</span>
-                      <span className="tabular muted whitespace-nowrap">
-                        {bytes(c.sizes.allocatedBytes)} · {c.risk}
+                    <li key={c.id} className="flex items-center justify-between gap-2">
+                      <button
+                        className="linklike truncate"
+                        onClick={() => setDetail(c)}
+                        aria-label={`Details for ${c.displayName}`}
+                      >
+                        {c.displayName.replace(`${p.name}/`, '')}
+                      </button>
+                      <span className="tabular flex items-center gap-2 whitespace-nowrap">
+                        <span className="muted">{bytes(c.sizes.allocatedBytes)}</span>
+                        <RiskBadge risk={c.risk} />
                       </span>
                     </li>
                   ))}
@@ -155,16 +166,28 @@ export function Projects({ go }: { go: (p: string) => void }) {
                 <p className="muted text-sm">No generated folders found.</p>
               )}
               {p.regeneration.length > 0 && (
-                <p className="text-xs">
-                  <span className="muted">Regenerate with: </span>
-                  {p.regeneration.slice(0, 3).map((r) => (
-                    <code key={r} className="mr-2">
-                      {r}
-                    </code>
-                  ))}
-                </p>
+                <div className="text-xs">
+                  <span className="muted">Regenerate with:</span>
+                  <ul className="mt-1 flex flex-col gap-0.5">
+                    {p.regeneration.slice(0, 3).map((r) => (
+                      <li key={r}>
+                        <code>{r}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  className="btn"
+                  onClick={() => {
+                    sessionStorage.setItem('dsa-browse-path', p.root);
+                    localStorage.setItem('dsa-explorer-tab', 'files');
+                    go('explorer');
+                  }}
+                >
+                  Browse files
+                </button>
                 <button
                   className="btn"
                   disabled={eligible.length === 0}
@@ -188,6 +211,7 @@ export function Projects({ go }: { go: (p: string) => void }) {
           );
         })}
       </div>
+      <CandidateDetails candidate={detail} onClose={() => setDetail(null)} />
     </div>
   );
 }

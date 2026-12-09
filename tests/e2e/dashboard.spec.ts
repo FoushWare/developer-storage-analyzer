@@ -185,6 +185,67 @@ test('projects view lists detected projects', async ({ page }) => {
   await shot(page, 'projects');
 });
 
+test('file explorer browses folders and hidden files read-only', async ({ page }) => {
+  const web = path.join(env().projects, 'web-app');
+  await page.goto('/#/explorer');
+  await page.getByRole('tab', { name: /Files/ }).click();
+  const fb = page.getByTestId('file-browser');
+  await expect(fb.getByRole('button', { name: 'Open folder web-app' })).toBeVisible();
+  await fb.getByRole('button', { name: 'Open folder web-app' }).click();
+  await expect(fb.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('web-app');
+  const list = fb.getByRole('region', { name: 'Folder contents' });
+  await expect(list.getByText('.gitignore')).toHaveCount(0);
+  await fb.getByRole('switch', { name: 'Show hidden files' }).check();
+  await expect(list.getByText('.gitignore')).toBeVisible();
+  // node_modules is a verified candidate; src is just discovered and cannot be selected.
+  const nmRow = list.getByRole('row').filter({ hasText: 'node_modules' });
+  await expect(nmRow).toContainText('Cleanup candidate');
+  await expect(nmRow.getByRole('checkbox', { name: /Select/ })).toBeVisible();
+  const srcRow = list
+    .getByRole('row')
+    .filter({ has: page.getByRole('button', { name: 'Open folder src' }) });
+  await expect(srcRow).toContainText('Discovered');
+  await expect(srcRow.getByRole('checkbox')).toHaveCount(0);
+  await srcRow.getByRole('button', { name: 'Measure src' }).click();
+  await expect(srcRow).toContainText(/\d+(\.\d)? KB/);
+  await shot(page, 'files');
+  // Sorting, filtering, parent navigation
+  await fb.getByRole('button', { name: /^Name/ }).click();
+  await fb.getByLabel('Filter this folder').fill('package');
+  await expect(list.getByRole('row')).toHaveCount(2);
+  await fb.getByLabel('Filter this folder').fill('');
+  await fb.getByRole('button', { name: 'Parent folder' }).click();
+  await expect(fb.getByRole('button', { name: 'Open folder web-app' })).toBeVisible();
+  // Credential and privacy folders are listed but never opened.
+  await fb.getByRole('button', { name: 'Parent folder' }).click();
+  await expect(fb.getByRole('row').filter({ hasText: '.ssh' })).toContainText('Credential store');
+  await expect(fb.getByRole('row').filter({ hasText: 'Documents' })).toContainText(
+    'Privacy-protected',
+  );
+  await expect(fb.getByRole('button', { name: 'Open folder Documents' })).toHaveCount(0);
+  // Browsing changed nothing on disk.
+  expect(await exists(path.join(web, 'node_modules'))).toBe(true);
+});
+
+test('privacy mode masks the home folder in every path', async ({ page }) => {
+  const home = env().home;
+  await page.goto('/#/explorer');
+  await page.getByRole('tab', { name: 'Cleanup candidates' }).click();
+  await page.getByRole('button', { name: /^Privacy/ }).click();
+  await expect(page.getByRole('button', { name: /^Privacy on/ })).toBeVisible();
+  for (const r of ['explorer', 'projects', 'scan', 'cleanup']) {
+    await page.goto(`/#/${r}`);
+    await page.waitForTimeout(300);
+    expect(await page.locator('main').innerText()).not.toContain(home);
+  }
+  await page.goto('/#/explorer');
+  await page.getByRole('button', { name: 'Details for Xcode Archives' }).click();
+  await expect(page.getByTestId('detail-location')).toHaveText(/^~\//);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Privacy on/ }).click();
+  await expect(page.getByRole('button', { name: /^Privacy$/ })).toBeVisible();
+});
+
 test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page }) => {
   const nm = path.join(env().projects, 'web-app', 'node_modules');
   await page.goto('/#/explorer');
@@ -205,6 +266,14 @@ test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page
   await confirm.getByRole('button', { name: 'Move to Trash' }).click();
   await expect(page.getByRole('heading', { name: /Result: completed/ })).toBeVisible();
   expect(await exists(nm)).toBe(false);
+  // F3: the cleaned item leaves the selection, the badge and the scan totals.
+  await expect(page.getByTestId('selection-sync')).toContainText('removed from your selection');
+  await expect(page.getByRole('heading', { name: '3. Review plan' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^Cleanup/ })).toHaveText('Cleanup');
+  await page.goto('/#/explorer');
+  await page.getByLabel('Search', { exact: true }).fill('web-app/node_modules');
+  await expect(page.getByText('No items match these filters')).toBeVisible();
+  await page.goto('/#/cleanup');
   expect(await exists(path.join(env().projects, 'web-app', 'src', 'main.ts'))).toBe(true);
   await shot(page, 'cleanup-result');
 });

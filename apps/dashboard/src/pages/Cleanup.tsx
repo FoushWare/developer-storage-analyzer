@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import type { CleanupMode, ExecutionReport } from '@dsa/contracts';
 import { api } from '../api';
 import { useStore } from '../store';
-import { bytes, tildify } from '../format';
+import { useDisplayPath } from '../privacy';
+import { bytes } from '../format';
 import { RecoveryBreakdown } from '../components/Recovery';
 import { Empty, Modal, Notice, RiskBadge, Section } from '../components/ui';
 
@@ -26,7 +27,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
   const [busy, setBusy] = useState<null | 'plan' | 'dry' | 'run'>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const home = session?.homeDir ?? '';
+  const dp = useDisplayPath();
   const selected = useMemo(
     () => scan?.candidates.filter((c) => selection.has(c.id)) ?? [],
     [scan, selection],
@@ -133,9 +134,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
                   <tr key={c.id}>
                     <td>
                       <div className="font-medium">{c.displayName}</div>
-                      <div className="muted text-xs">
-                        {c.path ? tildify(c.path, home) : c.resourceId}
-                      </div>
+                      <div className="muted text-xs">{c.path ? dp(c.path) : c.resourceId}</div>
                       <div className="muted text-xs">Regenerate: {c.regeneration}</div>
                     </td>
                     <td>{bytes(c.sizes.reclaimableBytes)}</td>
@@ -266,7 +265,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
                   ) : (
                     'Move to Trash'
                   )}{' '}
-                  {a.path && `· ${tildify(a.path, home)}`}
+                  {a.path && `· ${dp(a.path)}`}
                 </div>
                 <ul className="mt-1 list-disc pl-5 text-xs">
                   {a.consequences.map((c, i) => (
