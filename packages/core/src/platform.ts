@@ -1,0 +1,205 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import type { DiskUsage, Platform } from '@dsa/contracts';
+
+export type SupportLevel = 'supported' | 'experimental' | 'unsupported';
+
+/** Platform adapter: everything OS-specific the engine needs lives behind this interface. */
+export interface PlatformAdapter {
+  readonly platform: Platform;
+  readonly supportLevel: SupportLevel;
+  readonly homeDir: string;
+  /** Directory for settings/history (created with 0700). */
+  readonly dataDir: string;
+  /** Directory where "move to Trash" places items, or null when unsupported. */
+  readonly trashDir: string | null;
+  diskUsage(p: string): Promise<DiskUsage | null>;
+  /** Directories that must never be cleanup targets (absolute). */
+  protectedPaths(): string[];
+  /** Default exclusions when scanning the home directory (privacy-sensitive / TCC-protected). */
+  defaultExclusions(): string[];
+  /** Conventional developer project directories to scan by default. */
+  conventionalProjectRoots(): string[];
+}
+
+export function currentPlatform(): Platform {
+  const p = process.platform;
+  return p === 'darwin' || p === 'linux' || p === 'win32' ? p : 'linux';
+}
+
+export interface AdapterOptions {
+  platform?: Platform;
+  homeDir?: string;
+  dataDir?: string;
+}
+
+export function createPlatformAdapter(opts: AdapterOptions = {}): PlatformAdapter {
+  const platform = opts.platform ?? currentPlatform();
+  const homeDir = path.resolve(opts.homeDir ?? process.env.DSA_HOME_DIR ?? os.homedir());
+  const dataDir =
+    opts.dataDir ??
+    process.env.DSA_DATA_DIR ??
+    (platform === 'darwin'
+      ? path.join(homeDir, 'Library', 'Application Support', 'developer-storage-analyzer')
+      : platform === 'win32'
+        ? path.join(
+            process.env.APPDATA ?? path.join(homeDir, 'AppData', 'Roaming'),
+            'developer-storage-analyzer',
+          )
+        : path.join(
+            process.env.XDG_DATA_HOME ?? path.join(homeDir, '.local', 'share'),
+            'developer-storage-analyzer',
+          ));
+
+  const h = (...s: string[]) => path.join(homeDir, ...s);
+  const supportLevel: SupportLevel =
+    platform === 'darwin' ? 'supported' : platform === 'linux' ? 'experimental' : 'unsupported';
+
+  return {
+    platform,
+    supportLevel,
+    homeDir,
+    dataDir,
+    trashDir:
+      platform === 'darwin'
+        ? h('.Trash')
+        : platform === 'linux'
+          ? h('.local', 'share', 'Trash', 'files')
+          : null,
+    async diskUsage(p: string) {
+      try {
+        const s = await fs.statfs(p);
+        const total = s.blocks * s.bsize;
+        const free = s.bavail * s.bsize;
+        return {
+          totalBytes: total,
+          freeBytes: free,
+          usedBytes: Math.max(0, total - s.bfree * s.bsize),
+          mount: p,
+        };
+      } catch {
+        return null;
+      }
+    },
+    protectedPaths() {
+      const system =
+        platform === 'darwin'
+          ? [
+              '/',
+              '/System',
+              '/Library',
+              '/Applications',
+              '/Users',
+              '/usr',
+              '/bin',
+              '/sbin',
+              '/etc',
+              '/var',
+              '/private',
+              '/opt',
+              '/Volumes',
+              '/cores',
+            ]
+          : [
+              '/',
+              '/bin',
+              '/boot',
+              '/dev',
+              '/etc',
+              '/home',
+              '/lib',
+              '/lib64',
+              '/opt',
+              '/proc',
+              '/root',
+              '/sbin',
+              '/srv',
+              '/sys',
+              '/usr',
+              '/var',
+              '/mnt',
+              '/media',
+              '/tmp',
+            ];
+      const personal = [
+        homeDir,
+        h('Desktop'),
+        h('Documents'),
+        h('Downloads'),
+        h('Pictures'),
+        h('Movies'),
+        h('Music'),
+        h('Public'),
+        h('Applications'),
+        h('Library'),
+        h('Library', 'Application Support'),
+        h('Library', 'Caches'),
+        h('Library', 'Developer'),
+        h('Library', 'Keychains'),
+        h('Library', 'Mail'),
+        h('Library', 'Messages'),
+        h('Library', 'Mobile Documents'),
+        h('Library', 'Photos'),
+        h('Library', 'Preferences'),
+        h('Library', 'Containers'),
+        h('Library', 'Group Containers'),
+        h('.ssh'),
+        h('.gnupg'),
+        h('.aws'),
+        h('.azure'),
+        h('.kube'),
+        h('.docker'),
+        h('.config'),
+        h('.cache'),
+        h('.local'),
+        h('.Trash'),
+        h('.npm'),
+        h('.cargo'),
+        h('.rustup'),
+        h('.gradle'),
+        h('.m2'),
+        h('go'),
+        h('.nvm'),
+        h('.ollama'),
+        h('.claude'),
+        h('.codex'),
+      ];
+      return [...system, ...personal];
+    },
+    defaultExclusions() {
+      return [
+        h('Library'),
+        h('Desktop'),
+        h('Documents'),
+        h('Downloads'),
+        h('Pictures'),
+        h('Movies'),
+        h('Music'),
+        h('Public'),
+        h('Applications'),
+        h('.Trash'),
+        h('iCloud Drive (Archive)'),
+      ];
+    },
+    conventionalProjectRoots() {
+      return [
+        'Projects',
+        'projects',
+        'Developer',
+        'dev',
+        'Dev',
+        'code',
+        'Code',
+        'src',
+        'repos',
+        'git',
+        'GitHub',
+        'workspace',
+        'Workspace',
+        'work',
+        'Sites',
+      ].map((d) => h(d));
+    },
+  };
+}
