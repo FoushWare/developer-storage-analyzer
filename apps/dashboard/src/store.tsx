@@ -60,6 +60,8 @@ interface Store {
   setSelection(ids: Iterable<string>): void;
   setPlan(p: CleanupPlan | null): void;
   setReport(r: ExecutionReport | null): void;
+  /** Record a finished execution: drop cleaned items and refresh totals and history. */
+  applyExecution(r: ExecutionReport): Promise<void>;
   saveSettings(s: Partial<Settings>): Promise<void>;
   refreshHistory(): Promise<void>;
 }
@@ -223,6 +225,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       setPlan,
       setReport,
+      async applyExecution(r) {
+        setReport(r);
+        if (r.dryRun) {
+          setHistory(await api.history());
+          return;
+        }
+        // The executed plan cannot run again; cleaned items leave the selection.
+        // Failed, skipped and cancelled items stay selected so they can be reviewed.
+        const cleaned = new Set(
+          r.results.filter((x) => x.status === 'succeeded').map((x) => x.candidateId),
+        );
+        setPlan(null);
+        const [latest, h, d] = await Promise.all([api.latestScan(), api.history(), api.disk()]);
+        setScan(latest);
+        setHistory(h);
+        setDisk(d);
+        const present = new Set(latest?.candidates.map((c) => c.id) ?? []);
+        setSel((s) => new Set([...s].filter((id) => !cleaned.has(id) && present.has(id))));
+      },
       async saveSettings(s) {
         setSettings(await api.saveSettings(s));
         setScanners(await api.scanners());

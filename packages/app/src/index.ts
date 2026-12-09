@@ -27,6 +27,7 @@ import {
   JsonStore,
   normalizeAbsolute,
   randomId,
+  reconcileScanAfterCleanup,
   runScan,
   withIsolatedHome,
   type CommandRunner,
@@ -316,6 +317,7 @@ export class App {
         },
       });
       await this.recordCleanup(report, settings).catch(() => undefined);
+      if (!report.dryRun) await this.reconcileLastScan(report).catch(() => undefined);
       return report;
     } catch (err) {
       if (err instanceof Error && err.name === 'ApprovalError')
@@ -324,6 +326,22 @@ export class App {
     } finally {
       this.executing = false;
     }
+  }
+
+  /**
+   * Remove successfully cleaned candidates from the latest scan so selection,
+   * totals, project summaries and badges never count items that are gone.
+   */
+  private async reconcileLastScan(report: ExecutionReport): Promise<void> {
+    const scan = await this.getLastScan();
+    if (!scan || scan.scanId !== report.scanId) return;
+    const done = new Set(
+      report.results.filter((r) => r.status === 'succeeded').map((r) => r.candidateId),
+    );
+    const next = reconcileScanAfterCleanup(scan, done);
+    if (next === scan) return;
+    this.lastScan = next;
+    await this.lastScanStore.save(next);
   }
 
   // ------------------------------------------------------------ history

@@ -142,6 +142,8 @@ export const Candidate = z.object({
     .object({ score: z.number().int().min(0).max(100), label: z.enum(['low', 'medium', 'high']) })
     .nullable()
     .default(null),
+  /** Project artifact kind, used to keep project totals in sync after cleanup. */
+  artifactKind: z.enum(['dependencies', 'build', 'cache']).nullable().default(null),
 });
 export type Candidate = z.infer<typeof Candidate>;
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { CleanupMode } from '@dsa/contracts';
+import type { CleanupMode, ExecutionReport } from '@dsa/contracts';
 import { api } from '../api';
 import { useStore } from '../store';
 import { bytes, tildify } from '../format';
@@ -17,7 +17,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
     setReport,
     session,
     settings,
-    refreshHistory,
+    applyExecution,
     live,
   } = useStore();
   const [mode, setMode] = useState<CleanupMode>(settings?.defaultCleanupMode ?? 'trash');
@@ -80,8 +80,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
         acknowledgeHighRisk: ackHigh,
         acknowledgePermanent: ackPermanent.trim().toLowerCase() === 'delete',
       });
-      setReport(r);
-      await refreshHistory();
+      await applyExecution(r);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -394,6 +393,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
               />
             )}
           </div>
+          {!report.dryRun && <SelectionSync report={report} />}
           <ul className="muted mt-2 list-disc pl-5 text-xs">
             {report.caveats.map((c) => (
               <li key={c}>{c}</li>
@@ -443,5 +443,19 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
         )}
       </Modal>
     </div>
+  );
+}
+
+function SelectionSync({ report }: { report: ExecutionReport }) {
+  const n = (s: string) => report.results.filter((r) => r.status === s).length;
+  const cleaned = n('succeeded');
+  const remaining = n('failed') + n('skipped') + n('cancelled');
+  return (
+    <p className="mt-2 text-sm" data-testid="selection-sync">
+      {cleaned > 0 &&
+        `${cleaned} cleaned item(s) were removed from your selection and from the scan totals. `}
+      {remaining > 0 &&
+        `${remaining} item(s) that failed, were skipped or were cancelled stay selected so you can review them.`}
+    </p>
   );
 }
