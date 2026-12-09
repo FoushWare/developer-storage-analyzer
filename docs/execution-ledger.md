@@ -27,13 +27,13 @@ Stacked milestone branches, each with a PR targeting the previous milestone bran
 
 ## Current state
 
-- **Current milestone:** M03 (CLI Experience).
-- **Completed issues (implementation done, awaiting review/merge):** #2–#10 (PR #42); #11–#15 (M02 PR).
+- **Current milestone:** M04 (Local Dashboard).
+- **Completed issues (implementation done, awaiting review/merge):** #2–#10 (PR #42); #11–#15 (PR #43); #17–#20 (M03 PR; dashboard packaging check completes in M04).
 - **Awaiting maintainer:** #16 requires a recorded manual approval before destructive commands are considered enabled for release; the code keeps read-only default and dry-run everywhere.
 - **Partially blocked:** #1 (legacy script not supplied; category audit done).
 - **Verification:** `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test` — see PR for output.
 - **Blockers:** none for implementation. Approval needed later for: npm publish, release tags, real cleanup on the maintainer's Mac, macOS hardware verification.
-- **Next action:** M03 CLI on `claude/m03-cli`.
+- **Next action:** M04 dashboard + secure server on `claude/m04-dashboard`.
 
 ## Decisions log
 
