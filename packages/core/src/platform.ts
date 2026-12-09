@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,6 +11,12 @@ export interface PlatformAdapter {
   readonly platform: Platform;
   readonly supportLevel: SupportLevel;
   readonly homeDir: string;
+  /**
+   * True when `homeDir` is not the real user's home (DSA_HOME_DIR or an explicit
+   * override, as in tests and fixture demos). Native tools that act on global state
+   * must then be confined to `homeDir` or refused.
+   */
+  readonly isolatedHome: boolean;
   /** Directory for settings/history (created with 0700). */
   readonly dataDir: string;
   /** Directory where "move to Trash" places items, or null when unsupported. */
@@ -46,6 +53,7 @@ export function createPlatformAdapter(opts: AdapterOptions = {}): PlatformAdapte
   const platform =
     opts.platform ?? (override === 'darwin' || override === 'linux' ? override : currentPlatform());
   const homeDir = path.resolve(opts.homeDir ?? process.env.DSA_HOME_DIR ?? os.homedir());
+  const isolatedHome = !samePath(homeDir, os.homedir());
   const dataDir =
     opts.dataDir ??
     process.env.DSA_DATA_DIR ??
@@ -87,6 +95,7 @@ export function createPlatformAdapter(opts: AdapterOptions = {}): PlatformAdapte
     platform,
     supportLevel,
     homeDir,
+    isolatedHome,
     dataDir,
     receiptsDir,
     applicationDirs() {
@@ -233,4 +242,17 @@ export function createPlatformAdapter(opts: AdapterOptions = {}): PlatformAdapte
       ].map((d) => h(d));
     },
   };
+}
+
+function samePath(a: string, b: string): boolean {
+  const norm = (p: string) => {
+    let r = path.resolve(p);
+    try {
+      r = realpathSync(r);
+    } catch {
+      /* keep the resolved path */
+    }
+    return process.platform === 'darwin' || process.platform === 'win32' ? r.toLowerCase() : r;
+  };
+  return norm(a) === norm(b);
 }

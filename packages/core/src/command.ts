@@ -16,7 +16,13 @@ export interface CommandRunner {
   run(
     file: string,
     args: readonly string[],
-    opts?: { timeoutMs?: number; signal?: AbortSignal; maxBuffer?: number },
+    opts?: {
+      timeoutMs?: number;
+      signal?: AbortSignal;
+      maxBuffer?: number;
+      /** Extra environment variables layered over the runner's base environment. */
+      env?: Readonly<Record<string, string>>;
+    },
   ): Promise<CommandResult>;
 }
 
@@ -66,7 +72,7 @@ export function createCommandRunner(env: NodeJS.ProcessEnv = process.env): Comma
             timeout: opts.timeoutMs ?? 60_000,
             signal: opts.signal,
             maxBuffer: opts.maxBuffer ?? 16 * 1024 * 1024,
-            env: { ...env, NO_COLOR: '1', CLICOLOR: '0' },
+            env: { ...env, ...opts.env, NO_COLOR: '1', CLICOLOR: '0' },
             windowsHide: true,
           },
           (error, stdout, stderr) => {
@@ -82,5 +88,19 @@ export function createCommandRunner(env: NodeJS.ProcessEnv = process.env): Comma
         );
       });
     },
+  };
+}
+
+/**
+ * Wrap a runner so every subprocess sees `home` as its home directory. Used when the
+ * platform runs against an isolated (test or fixture) home, so tools that resolve
+ * paths from HOME never fall back to the real user's directories.
+ */
+export function withIsolatedHome(runner: CommandRunner, home: string): CommandRunner {
+  const homeEnv = { HOME: home, USERPROFILE: home };
+  return {
+    which: (tool) => runner.which(tool),
+    run: (file, args, opts = {}) =>
+      runner.run(file, args, { ...opts, env: { ...opts.env, ...homeEnv } }),
   };
 }

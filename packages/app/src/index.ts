@@ -28,6 +28,7 @@ import {
   normalizeAbsolute,
   randomId,
   runScan,
+  withIsolatedHome,
   type CommandRunner,
   type PlatformAdapter,
   type ScannerRegistry,
@@ -86,7 +87,11 @@ export class App {
 
   constructor(opts: AppOptions) {
     this.platform = opts.platform ?? createPlatformAdapter();
-    this.runner = opts.runner ?? createCommandRunner();
+    const runner = opts.runner ?? createCommandRunner();
+    // In an isolated home every subprocess sees that home, never the real user's.
+    this.runner = this.platform.isolatedHome
+      ? withIsolatedHome(runner, this.platform.homeDir)
+      : runner;
     this.registry = opts.registry ?? createDefaultRegistry();
     this.toolVersion = opts.toolVersion;
     this.now = opts.now ?? (() => new Date());

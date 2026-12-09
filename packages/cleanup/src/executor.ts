@@ -148,9 +148,12 @@ export async function executePlan(
           deps.runner,
           action.native.adapterId,
           action.native.params,
-          deps.signal,
+          {
+            signal: deps.signal,
+            isolatedHome: deps.platform.isolatedHome ? deps.platform.homeDir : null,
+          },
         );
-        finish(r.ok ? 'succeeded' : 'failed', r.reason);
+        finish(r.ok ? 'succeeded' : r.refused ? 'skipped' : 'failed', r.reason);
         continue;
       }
 

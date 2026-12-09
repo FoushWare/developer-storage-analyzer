@@ -138,15 +138,21 @@ export async function populateStandardFixture(fx: Fixture): Promise<void> {
 /** Scripted command runner: no real processes are executed in tests. */
 export function fakeRunner(
   tools: Record<string, (args: readonly string[]) => Partial<CommandResult>>,
-): CommandRunner & { calls: Array<{ file: string; args: string[] }> } {
+): CommandRunner & {
+  calls: Array<{ file: string; args: string[] }>;
+  envs: Array<Readonly<Record<string, string>> | undefined>;
+} {
   const calls: Array<{ file: string; args: string[] }> = [];
+  const envs: Array<Readonly<Record<string, string>> | undefined> = [];
   return {
     calls,
+    envs,
     async which(tool) {
       return tools[tool] ? `/fake/bin/${tool}` : null;
     },
-    async run(file, args) {
+    async run(file, args, opts) {
       calls.push({ file, args: [...args] });
+      envs.push(opts?.env);
       const tool = path.basename(file);
       const impl = tools[tool];
       if (!impl) return { exitCode: 127, stdout: '', stderr: 'not found', timedOut: false };
