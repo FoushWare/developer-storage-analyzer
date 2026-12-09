@@ -31,6 +31,19 @@ try {
   );
   const files = info.files.map((f) => f.path);
   check('contains CLI bundle', files.includes('dist/cli.js'));
+  check(
+    'contains LICENSE, README, CHANGELOG and THIRD_PARTY_NOTICES',
+    ['LICENSE', 'README.md', 'CHANGELOG.md', 'THIRD_PARTY_NOTICES.md'].every((f) =>
+      files.includes(f),
+    ),
+  );
+  const notices = await fs.readFile(path.join(pkgDir, 'THIRD_PARTY_NOTICES.md'), 'utf8');
+  check(
+    'third-party notices cover bundled runtime libraries',
+    ['commander@', 'zod@', 'react@', 'react-dom@', 'recharts@'].every((n) =>
+      notices.includes(`## ${n}`),
+    ),
+  );
   const hasDashboard = files.includes('dist/dashboard/index.html');
   check(
     'contains production dashboard assets',

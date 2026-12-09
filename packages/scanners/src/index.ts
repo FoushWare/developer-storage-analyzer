@@ -40,6 +40,7 @@ export * from './docker.ts';
 export * from './ecosystems.ts';
 export * from './helpers.ts';
 export * from './leftovers.ts';
+export * from './matrix.ts';
 export * from './macos.ts';
 export * from './node.ts';
 export * from './personal.ts';
