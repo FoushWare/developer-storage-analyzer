@@ -1,0 +1,398 @@
+import path from 'node:path';
+import { EventEmitter } from 'node:events';
+import fs from 'node:fs/promises';
+import {
+  Approval,
+  type CleanupEvent,
+  type CleanupHistoryEntry,
+  type CleanupPlan,
+  type ExecutionReport,
+  History,
+  type PlanRequest,
+  type ScanEvent,
+  type ScanHistoryEntry,
+  type ScannerInfo,
+  type ScanRequest,
+  ScanResult,
+  Settings,
+  type SettingsPatch,
+} from '@dsa/contracts';
+import { createPlan, executePlan } from '@dsa/cleanup';
+import {
+  createCommandRunner,
+  createPlatformAdapter,
+  ensurePrivateDir,
+  expandHome,
+  isWithin,
+  JsonStore,
+  normalizeAbsolute,
+  randomId,
+  runScan,
+  type CommandRunner,
+  type PlatformAdapter,
+  type ScannerRegistry,
+} from '@dsa/core';
+import { createSafetyPolicy, type PolicyOptions } from '@dsa/safety';
+import { createDefaultRegistry } from '@dsa/scanners';
+
+export interface AppOptions {
+  platform?: PlatformAdapter;
+  runner?: CommandRunner;
+  registry?: ScannerRegistry;
+  toolVersion: string;
+  now?: () => Date;
+}
+
+export class AppError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly status = 400,
+  ) {
+    super(message);
+    this.name = 'AppError';
+  }
+}
+
+interface ActiveScan {
+  scanId: string;
+  controller: AbortController;
+  startedAt: string;
+  events: ScanEvent[];
+  done: Promise<ScanResult>;
+}
+
+/**
+ * Application service: the single composition root shared by the CLI and the
+ * dashboard server. All business logic lives below this layer.
+ */
+export class App {
+  readonly platform: PlatformAdapter;
+  readonly runner: CommandRunner;
+  readonly registry: ScannerRegistry;
+  readonly toolVersion: string;
+  readonly events = new EventEmitter();
+  private readonly settingsStore: JsonStore<typeof Settings>;
+  private readonly historyStore: JsonStore<typeof History>;
+  private readonly lastScanStore: JsonStore<typeof ScanResult>;
+  private readonly plans = new Map<string, CleanupPlan>();
+  private readonly executedPlans = new Set<string>();
+  private active: ActiveScan | null = null;
+  private lastScan: ScanResult | null = null;
+  private executing = false;
+  private readonly now: () => Date;
+  /** Recovery notices (e.g. corrupted settings moved aside). */
+  readonly notices: string[] = [];
+
+  constructor(opts: AppOptions) {
+    this.platform = opts.platform ?? createPlatformAdapter();
+    this.runner = opts.runner ?? createCommandRunner();
+    this.registry = opts.registry ?? createDefaultRegistry();
+    this.toolVersion = opts.toolVersion;
+    this.now = opts.now ?? (() => new Date());
+    this.events.setMaxListeners(50);
+    const d = this.platform.dataDir;
+    this.settingsStore = new JsonStore(path.join(d, 'settings.json'), Settings, () =>
+      Settings.parse({}),
+    );
+    this.historyStore = new JsonStore(path.join(d, 'history.json'), History, () =>
+      History.parse({}),
+    );
+    this.lastScanStore = new JsonStore(
+      path.join(d, 'last-scan.json'),
+      ScanResult,
+      () => null as unknown as ScanResult,
+    );
+  }
+
+  // ------------------------------------------------------------ settings
+
+  async getSettings(): Promise<Settings> {
+    const { value, recoveredFrom } = await this.settingsStore.load();
+    if (recoveredFrom)
+      this.notices.push(
+        `Settings file was corrupted and has been reset (backup: ${recoveredFrom})`,
+      );
+    return value;
+  }
+
+  async updateSettings(patch: SettingsPatch): Promise<Settings> {
+    const current = await this.getSettings();
+    const next = Settings.parse({ ...current, ...patch });
+    next.scanRoots = next.scanRoots.map((r) => this.resolveUserPath(r));
+    next.exclusions = next.exclusions.map((r) => this.resolveUserPath(r));
+    await this.settingsStore.save(next);
+    return next;
+  }
+
+  /** Expand `~` and validate an absolute path supplied by the user. */
+  resolveUserPath(p: string): string {
+    try {
+      return normalizeAbsolute(path.resolve(expandHome(p.trim(), this.platform.homeDir)));
+    } catch (err) {
+      throw new AppError('invalid-path', (err as Error).message);
+    }
+  }
+
+  /** Scan roots: explicit > settings > conventional project folders that exist > home. */
+  async defaultRoots(settings?: Settings): Promise<string[]> {
+    const s = settings ?? (await this.getSettings());
+    if (s.scanRoots.length) return s.scanRoots;
+    const found: string[] = [];
+    for (const r of this.platform.conventionalProjectRoots()) {
+      try {
+        const st = await fs.lstat(r);
+        if (
+          st.isDirectory() &&
+          !st.isSymbolicLink() &&
+          !found.some((f) => f.toLowerCase() === r.toLowerCase())
+        )
+          found.push(r);
+      } catch {
+        /* not present */
+      }
+    }
+    return found.length ? found : [this.platform.homeDir];
+  }
+
+  policyOptions(settings: Settings, roots: string[]): PolicyOptions {
+    return {
+      platform: this.platform,
+      allowedRoots: roots,
+      riskPreference: settings.riskPreference,
+    };
+  }
+
+  listScanners(settings: Settings): ScannerInfo[] {
+    return this.registry.list().map((s) => ({
+      id: s.id,
+      name: s.name,
+      category: s.category,
+      description: s.description,
+      platforms: [...s.platforms],
+      supported: s.platforms.includes(this.platform.platform),
+      enabled: !settings.disabledScanners.includes(s.id),
+      detection: s.detection,
+      permissions: s.permissions,
+      riskPolicy: s.riskPolicy,
+      cleanupStrategy: s.cleanupStrategy,
+      regeneration: s.regeneration,
+    }));
+  }
+
+  // ------------------------------------------------------------ scanning
+
+  get activeScan(): { scanId: string; startedAt: string; events: readonly ScanEvent[] } | null {
+    return this.active
+      ? { scanId: this.active.scanId, startedAt: this.active.startedAt, events: this.active.events }
+      : null;
+  }
+
+  async startScan(
+    req: ScanRequest = {},
+    opts: { signal?: AbortSignal; onEvent?: (e: ScanEvent) => void } = {},
+  ): Promise<{ scanId: string; done: Promise<ScanResult> }> {
+    if (this.active) throw new AppError('scan-in-progress', 'A scan is already running', 409);
+    const settings = await this.getSettings();
+    const roots = req.roots?.length
+      ? req.roots.map((r) => this.resolveUserPath(r))
+      : await this.defaultRoots(settings);
+    for (const s of req.scanners ?? [])
+      if (!this.registry.has(s)) throw new AppError('unknown-scanner', `Unknown scanner: ${s}`);
+    const controller = new AbortController();
+    opts.signal?.addEventListener('abort', () => controller.abort(), { once: true });
+    const scanId = randomId('scan');
+    const events: ScanEvent[] = [];
+    const exclusions = [...this.platform.defaultExclusions(), ...settings.exclusions];
+    const done = runScan({
+      scanId,
+      registry: this.registry,
+      policy: createSafetyPolicy(this.policyOptions(settings, roots)),
+      platform: this.platform,
+      runner: this.runner,
+      toolVersion: this.toolVersion,
+      roots,
+      exclusions,
+      categories: req.categories,
+      scannerIds: req.scanners,
+      disabledScanners: settings.disabledScanners,
+      concurrency: settings.concurrency,
+      signal: controller.signal,
+      onEvent: (e) => {
+        if (e.type !== 'candidate') events.push(e);
+        if (events.length > 2000) events.splice(0, events.length - 2000);
+        opts.onEvent?.(e);
+        this.events.emit('scan', e);
+      },
+    })
+      .then(async (result) => {
+        this.lastScan = result;
+        await this.lastScanStore.save(result).catch(() => undefined);
+        await this.recordScan(result, settings).catch(() => undefined);
+        return result;
+      })
+      .finally(() => {
+        this.active = null;
+      });
+    this.active = { scanId, controller, startedAt: this.now().toISOString(), events, done };
+    return { scanId, done };
+  }
+
+  cancelScan(): boolean {
+    if (!this.active) return false;
+    this.active.controller.abort();
+    return true;
+  }
+
+  async getLastScan(): Promise<ScanResult | null> {
+    if (this.lastScan) return this.lastScan;
+    const { value } = await this.lastScanStore.load();
+    this.lastScan = value ?? null;
+    return this.lastScan;
+  }
+
+  // ------------------------------------------------------------ cleanup
+
+  async createPlan(req: PlanRequest): Promise<CleanupPlan> {
+    const scan = await this.getLastScan();
+    if (!scan || scan.scanId !== req.scanId)
+      throw new AppError(
+        'stale-scan',
+        'The plan must be based on the latest scan; rescan and try again',
+        409,
+      );
+    const settings = await this.getSettings();
+    const plan = await createPlan({
+      scan,
+      candidateIds: req.candidateIds,
+      mode: req.mode,
+      policy: this.policyOptions(settings, scan.roots),
+      now: this.now(),
+    });
+    this.plans.set(plan.planId, plan);
+    if (this.plans.size > 50) this.plans.delete(this.plans.keys().next().value!);
+    return plan;
+  }
+
+  getPlan(planId: string): CleanupPlan | undefined {
+    return this.plans.get(planId);
+  }
+
+  async executePlan(
+    approvalInput: Approval,
+    opts: { signal?: AbortSignal; onEvent?: (e: CleanupEvent) => void } = {},
+  ): Promise<ExecutionReport> {
+    const approval = Approval.parse(approvalInput);
+    const plan = this.plans.get(approval.planId);
+    if (!plan) throw new AppError('unknown-plan', 'Unknown or expired plan', 404);
+    if (this.executing)
+      throw new AppError('execution-in-progress', 'Another cleanup is running', 409);
+    if (this.active)
+      throw new AppError('scan-in-progress', 'Wait for the running scan to finish', 409);
+    const scan = await this.getLastScan();
+    const settings = await this.getSettings();
+    this.executing = true;
+    try {
+      const report = await executePlan(plan, approval, {
+        platform: this.platform,
+        runner: this.runner,
+        policy: this.policyOptions(settings, scan?.roots ?? []),
+        projectRoots: new Set(scan?.projects.map((p) => p.root) ?? []),
+        executedPlans: this.executedPlans,
+        signal: opts.signal,
+        now: this.now,
+        onEvent: (e) => {
+          opts.onEvent?.(e);
+          this.events.emit('cleanup', e);
+        },
+      });
+      await this.recordCleanup(report, settings).catch(() => undefined);
+      return report;
+    } catch (err) {
+      if (err instanceof Error && err.name === 'ApprovalError')
+        throw new AppError((err as Error & { code: string }).code, err.message, 409);
+      throw err;
+    } finally {
+      this.executing = false;
+    }
+  }
+
+  // ------------------------------------------------------------ history
+
+  async getHistory(): Promise<History> {
+    const { value, recoveredFrom } = await this.historyStore.load();
+    if (recoveredFrom)
+      this.notices.push(`History file was corrupted and has been reset (backup: ${recoveredFrom})`);
+    return value;
+  }
+
+  async clearHistory(): Promise<void> {
+    await this.historyStore.save(History.parse({}));
+    await this.lastScanStore.delete();
+    this.lastScan = null;
+  }
+
+  private prune(h: History, settings: Settings): History {
+    const cutoff = this.now().getTime() - settings.historyRetentionDays * 86_400_000;
+    return {
+      ...h,
+      scans: h.scans.filter((s) => Date.parse(s.startedAt) >= cutoff).slice(-200),
+      cleanups: h.cleanups.filter((c) => Date.parse(c.startedAt) >= cutoff).slice(-200),
+    };
+  }
+
+  private async recordScan(r: ScanResult, settings: Settings): Promise<void> {
+    const entry: ScanHistoryEntry = {
+      scanId: r.scanId,
+      startedAt: r.startedAt,
+      durationMs: r.durationMs,
+      status: r.status,
+      partial: r.partial,
+      roots: r.roots,
+      candidateCount: r.totals.candidateCount,
+      allocatedBytes: r.totals.allocatedBytes,
+      reclaimableBytes: r.totals.reclaimableBytes,
+      projectCount: r.projects.length,
+      warningCount: r.warningCount,
+    };
+    const h = await this.getHistory();
+    await this.historyStore.save(this.prune({ ...h, scans: [...h.scans, entry] }, settings));
+  }
+
+  private async recordCleanup(r: ExecutionReport, settings: Settings): Promise<void> {
+    const count = (s: string) => r.results.filter((x) => x.status === s).length;
+    const entry: CleanupHistoryEntry = {
+      executionId: r.executionId,
+      planId: r.planId,
+      scanId: r.scanId,
+      startedAt: r.startedAt,
+      finishedAt: r.finishedAt,
+      mode: r.mode,
+      dryRun: r.dryRun,
+      status: r.status,
+      actionCount: r.results.length,
+      succeeded: count('succeeded'),
+      failed: count('failed'),
+      skipped: count('skipped') + count('cancelled'),
+      estimatedBytes: r.estimatedBytes,
+      estimatedSucceededBytes: r.estimatedSucceededBytes,
+      measuredRecoveredBytes: r.disk?.measuredRecoveredBytes ?? null,
+      results: r.results,
+    };
+    const h = await this.getHistory();
+    await this.historyStore.save(this.prune({ ...h, cleanups: [...h.cleanups, entry] }, settings));
+  }
+
+  async ensureDataDir(): Promise<void> {
+    await ensurePrivateDir(this.platform.dataDir);
+  }
+
+  /** True if `p` is inside any configured root or the home directory (for reveal-in-Finder). */
+  async isKnownCandidatePath(p: string): Promise<boolean> {
+    const scan = await this.getLastScan();
+    if (!scan) return false;
+    const known =
+      scan.candidates.some((c) => c.path === p) || scan.projects.some((x) => x.root === p);
+    return known && [this.platform.homeDir, ...scan.roots].some((r) => isWithin(p, r));
+  }
+}
