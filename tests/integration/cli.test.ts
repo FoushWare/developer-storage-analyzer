@@ -128,8 +128,94 @@ describe('CLI', () => {
     ); // high
     expect(await exists(path.join(fx.projects, 'web-app', 'src', 'main.ts'))).toBe(true);
     expect((await fs.readdir(fx.platform.trashDir!)).length).toBeGreaterThan(0);
+    expect(r.stdout).toMatch(/Moved to Trash: .*not freed yet/);
+    expect(r.stdout).toMatch(/Estimated space freed now: 0 B/);
     const report = await cli(['report', '--json']);
     expect(JSON.parse(report.stdout).history.cleanups).toHaveLength(1);
+  });
+
+  it('personal files are listed separately and only cleaned with --include-personal and --select', async () => {
+    await fs.mkdir(path.join(fx.home, 'Downloads'), { recursive: true });
+    const dmg = path.join(fx.home, 'Downloads', 'Old.dmg');
+    const fh = await fs.open(dmg, 'w');
+    await fh.truncate(150 * 1024 * 1024);
+    await fh.close();
+    const text = await cli([
+      'scan',
+      '--path',
+      fx.projects,
+      '--scanner',
+      'large-files',
+      '--scanner',
+      'node-projects',
+    ]);
+    expect(text.stdout).toMatch(/Personal files \(opt-in, reviewed separately\)/);
+    const scan = ScanResult.parse(
+      JSON.parse(
+        (
+          await cli([
+            'scan',
+            '--json',
+            '--path',
+            fx.projects,
+            '--scanner',
+            'large-files',
+            '--scanner',
+            'node-projects',
+          ])
+        ).stdout,
+      ),
+    );
+    const item = scan.candidates.find((c) => c.displayName === 'Old.dmg')!;
+    expect(item.personalData).toBe(true);
+    const common = [
+      '--path',
+      fx.projects,
+      '--scanner',
+      'large-files',
+      '--scanner',
+      'node-projects',
+    ];
+    // not offered without --include-personal, even with --select
+    const r1 = await cli([
+      'clean',
+      '--yes',
+      '--acknowledge-high-risk',
+      '--select',
+      item.id,
+      ...common,
+    ]);
+    expect(r1.stderr).toMatch(/not eligible/);
+    expect(await exists(dmg)).toBe(true);
+    // default selection never includes it, even with --include-personal and --include-medium
+    await cli(['clean', '--yes', '--include-personal', '--include-medium', ...common]);
+    expect(await exists(dmg)).toBe(true);
+    // permanent mode is refused for it
+    await cli([
+      'clean',
+      '--yes',
+      '--include-personal',
+      '--permanent',
+      '--acknowledge-permanent',
+      '--acknowledge-high-risk',
+      '--select',
+      item.id,
+      ...common,
+    ]);
+    expect(await exists(dmg)).toBe(true);
+    // explicit, individual, Trash only
+    const r2 = await cli([
+      'clean',
+      '--yes',
+      '--include-personal',
+      '--acknowledge-high-risk',
+      '--select',
+      item.id,
+      ...common,
+    ]);
+    expect(r2.code).toBe(0);
+    expect(await exists(dmg)).toBe(false);
+    expect((await fs.readdir(fx.platform.trashDir!)).some((n) => n.startsWith('Old'))).toBe(true);
   });
 
   it('high-risk and permanent require their own acknowledgement flags', async () => {

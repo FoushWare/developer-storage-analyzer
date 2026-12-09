@@ -231,7 +231,7 @@ export const backupsScanner: ScannerDefinition = {
   id: 'device-backups',
   name: 'Device backups',
   category: 'backups',
-  description: 'Local iPhone/iPad backups (report-only) and downloaded device firmware.',
+  description: 'Opt-in: local iPhone/iPad backups (report-only) and downloaded device firmware.',
   platforms: ['darwin'],
   detection:
     'Lists ~/Library/Application Support/MobileSync/Backup and the iTunes software-update folders. Backup contents and device names are never read.',
@@ -243,5 +243,6 @@ export const backupsScanner: ScannerDefinition = {
   regeneration: 'Backups cannot be regenerated; firmware is downloaded again on demand.',
   cancellation: 'Abort checked between locations.',
   errorHandling: 'Permission denied becomes a single explanatory warning.',
+  optIn: true,
   scan: scanBackups,
 };

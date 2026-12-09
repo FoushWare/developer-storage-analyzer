@@ -6,6 +6,7 @@ import { App, AppError } from '@dsa/app';
 import {
   CATEGORIES,
   EXIT_CODES,
+  NEVER_AUTO_SELECT_CATEGORIES,
   type Candidate,
   type Category,
   type CleanupMode,
@@ -167,7 +168,11 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
       'candidate id to select (repeatable; ids are shown by `scan --json`)',
       collect,
     )
-    .option('--include-medium', 'also preselect medium-risk items')
+    .option('--include-medium', 'also preselect medium-risk developer items')
+    .option(
+      '--include-personal',
+      'offer personal files (opt-in scanners) for individual selection; never preselected, Trash only',
+    )
     .option(
       '-y, --yes',
       'non-interactive: approve the plan without prompting (high risk and permanent still need their own flags)',
@@ -184,7 +189,10 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
       const d: Display = { home: getApp().platform.homeDir, redact: Boolean(opts.redact), style };
       const result = await doScan(opts);
       if (result.status === 'cancelled') throw new ExitError(EXIT_CODES.cancelled);
-      const eligible = result.candidates.filter((c) => c.eligible);
+      // Personal files are a separate, explicit flow: never offered unless asked for.
+      const eligible = result.candidates.filter(
+        (c) => c.eligible && (!c.personalData || opts.includePersonal),
+      );
       if (eligible.length === 0) {
         err('Nothing eligible for cleanup was found.');
         throw new ExitError(EXIT_CODES.ok);
@@ -199,7 +207,12 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
           err(style.yellow(`Ignored ids not eligible in this scan: ${missing.join(', ')}`));
       } else {
         selected = eligible.filter(
-          (c) => c.selectedByDefault || (opts.includeMedium && c.risk === 'medium'),
+          (c) =>
+            c.selectedByDefault ||
+            (opts.includeMedium &&
+              c.risk === 'medium' &&
+              !c.personalData &&
+              !NEVER_AUTO_SELECT_CATEGORIES.includes(c.category)),
         );
       }
       if (interactive && !opts.yes) selected = await interactiveSelect(eligible, selected, d);
@@ -336,7 +349,7 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
         out(style.bold('Recent cleanups'));
         for (const c of history.cleanups.slice(-10).reverse()) {
           out(
-            `  ${c.startedAt.slice(0, 16).replace('T', ' ')}  ${pad(c.dryRun ? 'dry-run' : c.status, 10)} ${c.succeeded}/${c.actionCount} ok · est. ${formatBytes(c.estimatedSucceededBytes)} · measured ${formatBytes(c.measuredRecoveredBytes)}`,
+            `  ${c.startedAt.slice(0, 16).replace('T', ' ')}  ${pad(c.dryRun ? 'dry-run' : c.status, 10)} ${c.succeeded}/${c.actionCount} ok · to Trash ${formatBytes(c.breakdown.movedToTrashBytes)} (not freed) · freed est. ${formatBytes(c.breakdown.deletedBytes + c.breakdown.toolCleanedBytes)} · measured ${formatBytes(c.measuredRecoveredBytes)}`,
           );
         }
       }

@@ -4,6 +4,7 @@ import { Overview } from './pages/Overview';
 import { Scan } from './pages/Scan';
 import { Explorer } from './pages/Explorer';
 import { Projects } from './pages/Projects';
+import { Personal } from './pages/Personal';
 import { Cleanup } from './pages/Cleanup';
 import { HistoryPage } from './pages/History';
 import { SettingsPage } from './pages/SettingsPage';
@@ -14,6 +15,7 @@ const PAGES = [
   ['scan', 'Scan'],
   ['explorer', 'Explorer'],
   ['projects', 'Projects'],
+  ['personal', 'Personal files'],
   ['cleanup', 'Cleanup'],
   ['history', 'History'],
   ['settings', 'Settings'],
@@ -134,6 +136,7 @@ export function App() {
         {page === 'scan' && <Scan />}
         {page === 'explorer' && <Explorer go={go} />}
         {page === 'projects' && <Projects go={go} />}
+        {page === 'personal' && <Personal go={go} />}
         {page === 'cleanup' && <Cleanup go={go} />}
         {page === 'history' && <HistoryPage />}
         {page === 'settings' && <SettingsPage />}

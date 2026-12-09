@@ -115,11 +115,65 @@ test('advanced discovery shows evidence scores and protects personal data', asyn
   await expect(
     page.getByRole('checkbox', { name: 'Select Node.js v18.19.0 (nvm)' }),
   ).not.toBeChecked();
-  await page.getByLabel('Category', { exact: true }).selectOption('backups');
-  await expect(page.getByRole('checkbox', { name: /Select Device backup/ })).toBeDisabled();
-  await expect(page.getByText('Personal', { exact: true })).toBeVisible();
+  // Personal categories are not part of the developer Explorer at all.
+  await expect(
+    page.getByLabel('Category', { exact: true }).locator('option[value="backups"]'),
+  ).toHaveCount(0);
+  await expect(
+    page.getByLabel('Category', { exact: true }).locator('option[value="large-files"]'),
+  ).toHaveCount(0);
   await page.goto('/#/settings');
-  await expect(page.getByText('(opt-in, off by default)')).toBeVisible();
+  await expect(page.getByText('(opt-in, off by default)')).toHaveCount(2);
+});
+
+test('personal files are opt-in, separate, never preselected and Trash-only', async ({ page }) => {
+  const dmg = path.join(env().home, 'Downloads', 'Installer.dmg');
+  await page.goto('/#/personal');
+  await expect(page.getByText('No personal files to review')).toBeVisible();
+  await page.goto('/#/settings');
+  await page.getByRole('checkbox', { name: /Large files & archives/ }).check();
+  await page.getByRole('checkbox', { name: /Device backups/ }).check();
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('Settings saved.')).toBeVisible();
+  await page.goto('/#/scan');
+  await page.getByRole('button', { name: 'Start scan' }).click();
+  await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
+  await page.goto('/#/overview');
+  await expect(page.getByText(/personal item\(s\).*not part of these totals/)).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Personal files', exact: true }).last(),
+  ).toBeVisible();
+  await page.goto('/#/explorer');
+  await page.getByLabel('Search', { exact: true }).fill('Installer.dmg');
+  await expect(page.getByRole('checkbox', { name: 'Select Installer.dmg' })).toHaveCount(0);
+  await page.goto('/#/personal');
+  const pick = page.getByRole('checkbox', { name: 'Select Installer.dmg' });
+  await expect(pick).toBeEnabled();
+  await expect(pick).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Select Device backup/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /select all/i })).toHaveCount(0);
+  await shot(page, 'personal');
+  await pick.check();
+  await page.goto('/#/cleanup');
+  await page.getByRole('radio', { name: /Delete permanently/ }).check();
+  await expect(
+    page.getByText(/1 personal item\(s\) in your selection can only be moved to the Trash/),
+  ).toBeVisible();
+  await page.getByRole('radio', { name: /Move to Trash/ }).check();
+  await page.getByRole('button', { name: 'Generate cleanup plan' }).click();
+  await expect(page.getByRole('heading', { name: '3. Review plan' })).toBeVisible();
+  const action = page.getByRole('listitem').filter({ hasText: 'Installer.dmg' }).first();
+  await expect(action).toContainText('Move to Trash');
+  expect(await exists(dmg)).toBe(true);
+  // Restore the default (opt-in scanners off) for the following tests.
+  await page.goto('/#/settings');
+  await page.getByRole('checkbox', { name: /Large files & archives/ }).uncheck();
+  await page.getByRole('checkbox', { name: /Device backups/ }).uncheck();
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('Settings saved.')).toBeVisible();
+  await page.goto('/#/scan');
+  await page.getByRole('button', { name: 'Start scan' }).click();
+  await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
 });
 
 test('projects view lists detected projects', async ({ page }) => {
@@ -157,7 +211,8 @@ test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page
 
 test('history records the cleanup', async ({ page }) => {
   await page.goto('/#/history');
-  await expect(page.getByRole('cell', { name: 'trash' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'trash', exact: true })).toBeVisible();
+  await expect(page.getByRole('cell', { name: /KB to Trash/ })).toBeVisible();
   await expect(page.getByText('1 ok · 0 failed · 0 skipped')).toBeVisible();
   await shot(page, 'history');
 });
@@ -179,7 +234,16 @@ test('privacy: the dashboard only talks to the local server', async ({ page }) =
     if (!['127.0.0.1', 'localhost'].includes(u.hostname) && u.protocol !== 'data:')
       external.push(r.url());
   });
-  for (const p of ['overview', 'scan', 'explorer', 'projects', 'cleanup', 'history', 'settings']) {
+  for (const p of [
+    'overview',
+    'scan',
+    'explorer',
+    'projects',
+    'personal',
+    'cleanup',
+    'history',
+    'settings',
+  ]) {
     await page.goto(`/#/${p}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   }
@@ -216,7 +280,15 @@ test('responsive layout on a phone-sized viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#/overview');
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
-  for (const p of ['overview', 'explorer', 'projects', 'cleanup', 'history', 'settings']) {
+  for (const p of [
+    'overview',
+    'explorer',
+    'projects',
+    'personal',
+    'cleanup',
+    'history',
+    'settings',
+  ]) {
     await page.goto(`/#/${p}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const overflow = await page.evaluate(() => ({

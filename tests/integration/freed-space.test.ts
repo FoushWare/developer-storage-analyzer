@@ -107,6 +107,11 @@ describe('cleanup validation on fixtures', () => {
     });
     expect(report.status).toBe('completed');
     expect(report.estimatedSucceededBytes).toBe(independent);
+    expect(report.breakdown).toEqual({
+      movedToTrashBytes: 0,
+      deletedBytes: independent,
+      toolCleanedBytes: 0,
+    });
     expect(report.disk).not.toBeNull();
     expect(report.caveats.join(' ')).toMatch(/measured recovery is the change in free disk space/i);
     const after = await snapshot(fx.root);
@@ -132,6 +137,13 @@ describe('cleanup validation on fixtures', () => {
     const moved = await snapshot(report.results[0]!.trashedTo!);
     expect(moved).toEqual(before);
     expect(report.caveats[0]).toMatch(/Trash: space is released only after you empty the Trash/);
+    // Trash moves are never reported as freed space
+    expect(report.breakdown.movedToTrashBytes).toBe(report.estimatedSucceededBytes);
+    expect(report.breakdown.deletedBytes + report.breakdown.toolCleanedBytes).toBe(0);
+    const history = await app.getHistory();
+    expect(history.cleanups.at(-1)!.breakdown.movedToTrashBytes).toBe(
+      report.breakdown.movedToTrashBytes,
+    );
   });
 
   it('failed native commands are never counted as freed', async () => {

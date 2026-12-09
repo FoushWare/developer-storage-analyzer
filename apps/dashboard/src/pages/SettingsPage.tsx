@@ -24,6 +24,51 @@ export function SettingsPage() {
   }, [settings, home]);
   if (!draft) return null;
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setDraft({ ...draft, [k]: v });
+  const scannerList = (list: typeof scanners) => (
+    <ul className="grid gap-2 md:grid-cols-2">
+      {list.map((s) => (
+        <li
+          key={s.id}
+          className="rounded-lg border p-3 text-sm"
+          style={{ borderColor: 'var(--hair)' }}
+        >
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              disabled={!s.supported}
+              checked={
+                s.optIn
+                  ? draft.enabledScanners.includes(s.id)
+                  : !draft.disabledScanners.includes(s.id)
+              }
+              onChange={(e) =>
+                s.optIn
+                  ? set(
+                      'enabledScanners',
+                      e.target.checked
+                        ? [...draft.enabledScanners, s.id]
+                        : draft.enabledScanners.filter((x) => x !== s.id),
+                    )
+                  : set(
+                      'disabledScanners',
+                      e.target.checked
+                        ? draft.disabledScanners.filter((x) => x !== s.id)
+                        : [...draft.disabledScanners, s.id],
+                    )
+              }
+            />
+            <span>
+              <strong>{s.name}</strong>{' '}
+              {s.optIn && <span className="muted">(opt-in, off by default)</span>}{' '}
+              {!s.supported && <span className="muted">(not supported on this platform)</span>}
+              <span className="muted block text-xs">{s.description}</span>
+              <span className="muted block text-xs">Risk policy: {s.riskPolicy}</span>
+            </span>
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <form
@@ -70,50 +115,14 @@ export function SettingsPage() {
           </label>
         </div>
       </Section>
-      <Section title="Scanners">
-        <ul className="grid gap-2 md:grid-cols-2">
-          {scanners.map((s) => (
-            <li
-              key={s.id}
-              className="rounded-lg border p-3 text-sm"
-              style={{ borderColor: 'var(--hair)' }}
-            >
-              <label className="flex items-start gap-2">
-                <input
-                  type="checkbox"
-                  disabled={!s.supported}
-                  checked={
-                    s.optIn
-                      ? draft.enabledScanners.includes(s.id)
-                      : !draft.disabledScanners.includes(s.id)
-                  }
-                  onChange={(e) =>
-                    s.optIn
-                      ? set(
-                          'enabledScanners',
-                          e.target.checked
-                            ? [...draft.enabledScanners, s.id]
-                            : draft.enabledScanners.filter((x) => x !== s.id),
-                        )
-                      : set(
-                          'disabledScanners',
-                          e.target.checked
-                            ? draft.disabledScanners.filter((x) => x !== s.id)
-                            : [...draft.disabledScanners, s.id],
-                        )
-                  }
-                />
-                <span>
-                  <strong>{s.name}</strong>{' '}
-                  {s.optIn && <span className="muted">(opt-in, off by default)</span>}{' '}
-                  {!s.supported && <span className="muted">(not supported on this platform)</span>}
-                  <span className="muted block text-xs">{s.description}</span>
-                  <span className="muted block text-xs">Risk policy: {s.riskPolicy}</span>
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
+      <Section title="Developer storage scanners">
+        {scannerList(scanners.filter((s) => !s.optIn))}
+      </Section>
+      <Section
+        title="Personal files (opt-in)"
+        description="Off by default. These look at your own files (Downloads, Desktop, Documents, Movies, device backups). Results are reviewed separately and are never selected automatically."
+      >
+        {scannerList(scanners.filter((s) => s.optIn))}
       </Section>
       <Section title="Behaviour">
         <div className="grid gap-4 text-sm md:grid-cols-3">

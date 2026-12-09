@@ -1,5 +1,6 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { RiskLevel } from '@dsa/contracts';
+import { RecoveryBreakdown } from '../components/Recovery';
 import { useStore } from '../store';
 import { ago, bytes, CATEGORY_LABELS, duration, RISKS, sizeLabel, when } from '../format';
 import { Empty, Notice, RiskBadge, riskColor, Section, Stat, Tip } from '../components/ui';
@@ -72,8 +73,8 @@ export function Overview({ go }: { go: (page: string) => void }) {
         <Stat label="Projects" value={scan.projects.length} hint="Detected from marker files" />
         <Stat
           label="Cleanup candidates"
-          value={scan.candidates.filter((c) => c.eligible).length}
-          hint={`${scan.candidates.filter((c) => !c.eligible).length} report-only/protected`}
+          value={scan.candidates.filter((c) => c.eligible && !c.personalData).length}
+          hint={`${scan.candidates.filter((c) => !c.eligible && !c.personalData).length} report-only/protected`}
         />
         <Stat label="Last scan" value={ago(scan.finishedAt)} hint={when(scan.finishedAt)} />
         <Stat
@@ -82,6 +83,18 @@ export function Overview({ go }: { go: (page: string) => void }) {
           hint={`${scan.stats.directoriesVisited.toLocaleString()} folders visited`}
         />
       </div>
+
+      {scan.totals.personal.count > 0 && (
+        <Notice tone="info">
+          {scan.totals.personal.count} personal item(s) (
+          {bytes(scan.totals.personal.allocatedBytes)}) were found by opt-in scanners. They are not
+          part of these totals and are reviewed separately on the{' '}
+          <a href="#/personal" className="underline">
+            Personal files
+          </a>{' '}
+          page.
+        </Notice>
+      )}
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <Section
@@ -235,17 +248,20 @@ export function Overview({ go }: { go: (page: string) => void }) {
               </tr>
             </thead>
             <tbody>
-              {scan.candidates.slice(0, 8).map((c) => (
-                <tr key={c.id}>
-                  <td className="max-w-[260px] truncate" title={c.displayName}>
-                    {c.displayName}
-                  </td>
-                  <td className="whitespace-nowrap">{sizeLabel(c)}</td>
-                  <td>
-                    <RiskBadge risk={c.risk} />
-                  </td>
-                </tr>
-              ))}
+              {scan.candidates
+                .filter((c) => !c.personalData)
+                .slice(0, 8)
+                .map((c) => (
+                  <tr key={c.id}>
+                    <td className="max-w-[260px] truncate" title={c.displayName}>
+                      {c.displayName}
+                    </td>
+                    <td className="whitespace-nowrap">{sizeLabel(c)}</td>
+                    <td>
+                      <RiskBadge risk={c.risk} />
+                    </td>
+                  </tr>
+                ))}
             </tbody>
           </table>
         </Section>
@@ -266,21 +282,13 @@ export function Overview({ go }: { go: (page: string) => void }) {
                 {lastCleanup.failed ? `, ${lastCleanup.failed} failed` : ''}
                 {lastCleanup.skipped ? `, ${lastCleanup.skipped} skipped` : ''}.
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Stat
-                  label="Estimated recovered"
-                  value={bytes(lastCleanup.estimatedSucceededBytes)}
+              {!lastCleanup.dryRun && (
+                <RecoveryBreakdown
+                  compact
+                  breakdown={lastCleanup.breakdown}
+                  measured={lastCleanup.measuredRecoveredBytes}
                 />
-                <Stat
-                  label="Measured free-space change"
-                  value={
-                    lastCleanup.measuredRecoveredBytes === null
-                      ? '—'
-                      : bytes(lastCleanup.measuredRecoveredBytes)
-                  }
-                  hint="Trash, snapshots and other activity affect this"
-                />
-              </div>
+              )}
             </div>
           ) : (
             <p className="muted text-sm">No cleanups yet.</p>

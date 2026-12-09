@@ -183,4 +183,7 @@ export async function populateDiscoveryFixture(fx: Fixture): Promise<void> {
     ),
     1000,
   );
+  // A sparse 150 MB installer image: found only by the opt-in large-files scanner.
+  await write(h('Downloads', 'Installer.dmg'), '');
+  await fs.truncate(h('Downloads', 'Installer.dmg'), 150 * 1024 * 1024);
 }

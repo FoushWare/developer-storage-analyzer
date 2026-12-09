@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { RiskLevel } from '@dsa/contracts';
+import { NEVER_AUTO_SELECT_CATEGORIES, type RiskLevel } from '@dsa/contracts';
 import {
   isWithin,
   normalizeAbsolute,
@@ -156,7 +156,12 @@ export function createSafetyPolicy(opts: PolicyOptions): SafetyPolicy {
         eligible,
         reason,
         safetyNotes: notes,
-        selectedByDefault: eligible && preselect && RISK_ORDER[risk] < RISK_ORDER.high,
+        selectedByDefault:
+          eligible &&
+          preselect &&
+          RISK_ORDER[risk] < RISK_ORDER.high &&
+          !raw.personalData &&
+          !NEVER_AUTO_SELECT_CATEGORIES.includes(raw.category),
       };
     },
   };

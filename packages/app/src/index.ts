@@ -380,6 +380,7 @@ export class App {
       skipped: count('skipped') + count('cancelled'),
       estimatedBytes: r.estimatedBytes,
       estimatedSucceededBytes: r.estimatedSucceededBytes,
+      breakdown: r.breakdown,
       measuredRecoveredBytes: r.disk?.measuredRecoveredBytes ?? null,
       results: r.results,
     };

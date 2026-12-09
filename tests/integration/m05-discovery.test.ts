@@ -276,8 +276,14 @@ describe('#32 large files and backups', () => {
     expect(files.find((c) => c.displayName === 'Installer.dmg')!.reason).toMatch(/Installer image/);
   });
 
-  it('reports device backups as protected and never reads their contents', async () => {
+  it('device backups are opt-in too', async () => {
     const r = await scan();
+    expect(r.candidates.some((c) => c.category === 'backups')).toBe(false);
+    expect(r.scanners.find((s) => s.id === 'device-backups')?.status).toBe('disabled');
+  });
+
+  it('reports device backups as protected and never reads their contents', async () => {
+    const r = await scan({ enabledScanners: ['device-backups'] });
     const backup = r.candidates.find((c) => c.category === 'backups' && c.kind === 'directory')!;
     expect(backup.risk).toBe('protected');
     expect(backup.eligible).toBe(false);
@@ -288,7 +294,7 @@ describe('#32 large files and backups', () => {
   });
 
   it('refuses permanent deletion of personal files and backups', async () => {
-    const r = await scan({ enabledScanners: ['large-files'] });
+    const r = await scan({ enabledScanners: ['large-files', 'device-backups'] });
     const dmg = r.candidates.find((c) => c.displayName === 'Installer.dmg')!;
     const backup = r.candidates.find((c) => c.category === 'backups' && c.kind === 'directory')!;
     const policy = { platform: fx.platform, allowedRoots: [fx.projects] };
@@ -315,5 +321,43 @@ describe('#32 large files and backups', () => {
     });
     const next = await app.updateSettings({ enabledScanners: ['large-files'] });
     expect(app.listScanners(next).find((s) => s.id === 'large-files')?.enabled).toBe(true);
+  });
+});
+
+describe('never auto-selected, whatever the preference', () => {
+  it('personal files, backups, app data, AI models and runtimes are never preselected', async () => {
+    const policy = createSafetyPolicy({
+      platform: fx.platform,
+      allowedRoots: [fx.projects],
+      riskPreference: 'balanced',
+    });
+    await write(h('Library', 'iTunes', 'iPhone Software Updates', 'fw.ipsw'), 2000); // medium + personal
+    const r = await scan({ policy, enabledScanners: ['large-files', 'device-backups'] });
+    const never = r.candidates.filter((c) =>
+      ['large-files', 'backups', 'app-leftovers', 'ai', 'runtimes'].includes(c.category),
+    );
+    expect(never.length).toBeGreaterThan(0);
+    for (const c of never) expect(c.selectedByDefault, c.displayName).toBe(false);
+    expect(r.candidates.filter((c) => c.personalData).every((c) => !c.selectedByDefault)).toBe(
+      true,
+    );
+    // credentials never even appear as eligible
+    expect(r.candidates.some((c) => c.path?.includes('.ssh') && c.eligible)).toBe(false);
+    // balanced still preselects ordinary medium developer storage
+    expect(r.candidates.some((c) => c.risk === 'medium' && c.selectedByDefault)).toBe(true);
+  });
+
+  it('personal files are kept out of developer totals', async () => {
+    await fs.mkdir(h('Downloads'), { recursive: true });
+    const fh = await fs.open(h('Downloads', 'Big.dmg'), 'w');
+    await fh.truncate(200 * 1024 * 1024);
+    await fh.close();
+    const r = await scan({ enabledScanners: ['large-files', 'device-backups'] });
+    const personal = r.candidates.filter((c) => c.personalData);
+    expect(personal.length).toBeGreaterThan(0);
+    expect(r.totals.personal.count).toBe(personal.length);
+    expect(r.totals.candidateCount).toBe(r.candidates.length - personal.length);
+    expect(r.totals.byCategory['large-files']).toBeUndefined();
+    expect(r.totals.byCategory['backups']).toBeUndefined();
   });
 });

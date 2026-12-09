@@ -100,7 +100,9 @@ export function renderScanSummary(r: ScanResult, d: Display, verbose = false): s
   }
   lines.push('');
   lines.push(s.bold(verbose ? 'All items' : 'Largest items'));
-  const list = verbose ? r.candidates : r.candidates.slice(0, 15);
+  const developer = r.candidates.filter((c) => !c.personalData);
+  const personal = r.candidates.filter((c) => c.personalData);
+  const list = verbose ? developer : developer.slice(0, 15);
   list.forEach((c) => {
     lines.push(`  ${pad(sizeOf(c), 10, true)}  ${pad(riskLabel(c.risk, s), 9)}  ${c.displayName}`);
     if (verbose) {
@@ -109,8 +111,28 @@ export function renderScanSummary(r: ScanResult, d: Display, verbose = false): s
       lines.push(s.dim(`              Regenerate: ${c.regeneration}`));
     }
   });
-  if (!verbose && r.candidates.length > list.length)
-    lines.push(s.dim(`  … ${r.candidates.length - list.length} more (use --verbose or --json)`));
+  if (!verbose && developer.length > list.length)
+    lines.push(s.dim(`  … ${developer.length - list.length} more (use --verbose or --json)`));
+  if (personal.length) {
+    lines.push('');
+    lines.push(
+      s.bold('Personal files (opt-in, reviewed separately)') +
+        s.dim(
+          ` ${personal.length} item(s), ${formatBytes(r.totals.personal.allocatedBytes)} on disk`,
+        ),
+    );
+    for (const c of verbose ? personal : personal.slice(0, 10)) {
+      lines.push(
+        `  ${pad(sizeOf(c), 10, true)}  ${pad(riskLabel(c.risk, s), 9)}  ${c.displayName}`,
+      );
+      if (verbose) lines.push(s.dim(`              ${showPath(c.path, d) || c.resourceId}`));
+    }
+    lines.push(
+      s.dim(
+        '  Never selected automatically. Clean only with --include-personal and individual --select ids (Trash only).',
+      ),
+    );
+  }
   const unavailable = r.scanners.filter((x) => x.status !== 'ok');
   if (unavailable.length) {
     lines.push('');
@@ -172,11 +194,28 @@ export function renderReport(r: ExecutionReport, d: Display): string {
       `  ${st} ${pad(x.status, 10)} ${x.displayName}${x.reason ? s.dim(` — ${x.reason}`) : ''}`,
     );
   }
-  lines.push(
-    `Estimated: ${formatBytes(r.estimatedSucceededBytes)} of ${formatBytes(r.estimatedBytes)} planned`,
-  );
-  if (r.disk)
-    lines.push(`Measured change in free space: ${formatBytes(r.disk.measuredRecoveredBytes)}`);
+  if (r.dryRun) {
+    lines.push(`Would affect an estimated ${formatBytes(r.estimatedBytes)}`);
+  } else {
+    const b = r.breakdown;
+    if (b.movedToTrashBytes > 0)
+      lines.push(
+        `Moved to Trash:          ${formatBytes(b.movedToTrashBytes)} ${s.yellow('(not freed yet: still uses disk space until you empty the Trash)')}`,
+      );
+    if (b.deletedBytes > 0)
+      lines.push(
+        `Deleted permanently:     ${formatBytes(b.deletedBytes)} ${s.dim('(estimated space freed)')}`,
+      );
+    if (b.toolCleanedBytes > 0)
+      lines.push(
+        `Cleaned by tools:        ${formatBytes(b.toolCleanedBytes)} ${s.dim('(estimated)')}`,
+      );
+    lines.push(
+      `Estimated space freed now: ${formatBytes(b.deletedBytes + b.toolCleanedBytes)} of ${formatBytes(r.estimatedBytes)} planned`,
+    );
+    if (r.disk)
+      lines.push(`Measured change in free space: ${formatBytes(r.disk.measuredRecoveredBytes)}`);
+  }
   for (const c of r.caveats) lines.push(s.dim(`  ${c}`));
   return lines.join('\n');
 }

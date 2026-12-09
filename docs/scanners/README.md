@@ -20,7 +20,7 @@
 | AI tools & models | `ai-tools` | AI tools & models | yes | experimental | on | Model weights are high risk and never preselected; assistant data (conversations, credentials) is protected. |
 | SDKs & runtimes | `runtimes` | SDKs & runtimes | yes | experimental | on | Default or project-pinned versions are protected. Others are review-only unless the usage-confidence score is high (≥80), and even then high risk and never preselected. Xcode installs are report-only. |
 | App leftovers | `app-leftovers` | App leftovers | yes | no | on | Always high risk and never preselected. Only items with a high evidence score (≥80) are eligible; a name mismatch alone can never reach that. Apple, shared vendor and group folders are excluded. |
-| Device backups | `device-backups` | Device backups | yes | no | on | Backups are protected and report-only (never selectable). Firmware files are medium risk, personal data, Trash only. |
+| Device backups | `device-backups` | Device backups | yes | no | opt-in | Backups are protected and report-only (never selectable). Firmware files are medium risk, personal data, Trash only. |
 | Large files & archives | `large-files` | Large files & archives | yes | experimental | opt-in | Personal data: always high risk, never preselected or bulk-selected, Trash only (permanent deletion is refused). |
 
 ## Details
@@ -219,7 +219,7 @@ Folders in ~/Library that appear to belong to apps that are no longer installed,
 
 ### Device backups (`device-backups`)
 
-Local iPhone/iPad backups (report-only) and downloaded device firmware.
+Opt-in: local iPhone/iPad backups (report-only) and downloaded device firmware.
 
 - **Detection:** Lists ~/Library/Application Support/MobileSync/Backup and the iTunes software-update folders. Backup contents and device names are never read.
 - **Permissions:** Listing backups needs Full Disk Access; without it a warning explains how to include them.
