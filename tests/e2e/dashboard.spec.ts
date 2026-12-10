@@ -314,6 +314,8 @@ test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page
 test('history records the cleanup', async ({ page }) => {
   await page.goto('/#/history');
   await expect(page.getByRole('cell', { name: 'trash', exact: true })).toBeVisible();
+  if (!(await page.getByRole('cell', { name: /KB to Trash/ }).isVisible()))
+    console.log('DIAG history:\n' + (await page.locator('main').innerText()));
   await expect(page.getByRole('cell', { name: /KB to Trash/ })).toBeVisible();
   await expect(page.getByText('1 ok · 0 failed · 0 skipped')).toBeVisible();
   await shot(page, 'history');
