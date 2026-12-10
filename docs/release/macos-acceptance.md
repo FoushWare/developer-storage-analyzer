@@ -30,8 +30,9 @@ It installs the tarball into a temporary folder and uses a temporary data folder
 - an opt-in personal-files scan, which is read-only
 - a cleanup dry run, followed by a check that every scanned path still exists
 - the dashboard: the one-time link, cookie flags, CSP, CSRF, DNS-rebinding and cross-origin rejection, and that the dashboard can't be reached from your network address
+- that your real npm cache (the folder `npm config get cache` names, usually `~/.npm`) was not modified by the whole run: its complete listing (every path, size and modification time) is compared before and after. The script's own `npm install` uses `--cache` with a folder inside its temporary folder and `--offline`, so npm's records for the tarball never reach the real cache. If you use npm elsewhere during the run, this check can fail for that reason; rerun when idle.
 
-Add `--isolation-test` to also prove that native cleanup is confined: it builds a throw-away home under the system temp folder with its own npm and Homebrew caches, cleans them there, and checks that npm stayed inside it, that `brew cleanup` was refused, and that your real `~/.npm/_cacache` and `~/Library/Caches/Homebrew` were not modified.
+Add `--isolation-test` to also prove that native cleanup is confined: it builds a throw-away home under the system temp folder with its own npm and Homebrew caches, cleans them there, and checks that npm stayed inside it, that `brew cleanup` was refused, and that your real `~/.npm` and `~/Library/Caches/Homebrew` were not modified (complete listing, not only the top level).
 
 ```sh
 node scripts/macos-acceptance.mjs "$TGZ" --isolation-test
