@@ -1,27 +1,37 @@
 # Release readiness report: v0.1.0-beta.1
 
-Date: 2026-12-09. **Verdict: ready for the maintainer's macOS acceptance test.** It is not ready to publish until the blockers below are cleared.
+Date: 2026-12-10. **Verdict: ready for the maintainer's review and approvals.** All automated gates are green and the native macOS acceptance passed. Nothing is merged, published or tagged.
 
-## What was verified (dev container, Linux x64, Node 22.23)
+## Release candidate
 
-| Gate                                                                                        | Result                                                                                                          |
-| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Format, lint, typecheck                                                                     | Pass                                                                                                            |
-| Vitest: unit, integration, adversarial, regression, privacy, server security                | 149 passed, 1 skipped (a root-only permission test that cannot run as root in the container)                    |
-| Coverage                                                                                    | Statements 82.2%, branches 69.8%, functions 88.7% (all thresholds met)                                          |
-| Playwright dashboard E2E, all stacked PRs integrated                                        | 16/16, including the personal-files flow, privacy, keyboard, dark theme, phone viewport, CSRF and DNS rebinding |
-| Tarball installed outside the workspace (`pnpm test:pack`)                                  | 14/14 checks                                                                                                    |
-| `scripts/macos-acceptance.mjs --trash-test` on Linux as a non-root user (`--allow-non-mac`) | 0 failed; warnings only for "not macOS" and "not arm64"                                                         |
-| `pnpm audit`                                                                                | No known vulnerabilities                                                                                        |
-| npm name `developer-storage-analyzer`                                                       | Registry returns 404, so the name is unclaimed (re-check before publishing)                                     |
+- Stack: PRs #42 to #51, none merged. The release commit is the head of #51 (`claude/auto-scan-smart-selection`). Merge order and steps: [checklist.md](checklist.md).
+- #50 (remediation) at `8ac4ca7`; #51 (scan on launch, recommended selection, presentation preset) merges it.
 
-The integrated review found and fixed three issues before release:
+## What was verified
 
-- `report --json --redact` leaked home paths in the cleanup history.
-- Interactive CLI ranges and the "a" shortcut could pick personal files in bulk.
-- The device-backups scanner was not opt-in.
+| Gate                                                                         | Result                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Format, lint, typecheck                                                      | Pass (CI and local)                                                                                                                                                                                                                                                                       |
+| Vitest: unit, integration, adversarial, regression, privacy, server security | 230 passed, 2 skipped as root (232/232 as non-root)                                                                                                                                                                                                                                       |
+| Playwright dashboard E2E                                                     | 23/23, also on a single CPU core as non-root                                                                                                                                                                                                                                              |
+| Tarball installed outside the workspace (`pnpm test:pack`)                   | 14/14                                                                                                                                                                                                                                                                                     |
+| GitHub CI (`verify` on Node 22 and 24, `e2e`)                                | Green                                                                                                                                                                                                                                                                                     |
+| macOS acceptance on the Apple M2, 8 GB (`--isolation-test`)                  | PASS: 53 pass, 0 fail, 1 warning (real Trash needs Full Disk Access). Real npm and Homebrew caches unchanged                                                                                                                                                                              |
+| Native fixture checks on the M2                                              | Scan on launch runs once across reloads and tabs; only low-risk Trash items are recommended; deselections persist; one-field settings saves keep the rest; presentation mode masks paths and disk tiles; Reveal in Finder works; cancel keeps a usable result; no cleanup runs on its own |
 
-The integrated review found no critical or high-severity security issues.
+The Mac results for each build are in the execution ledger and in `~/DeveloperStorageAnalyzerArtifacts/v0.1.0-beta.1/` on the maintainer's Mac.
+
+## Minor issues found in the final acceptance (all fixed in `0af15cc`)
+
+| Issue                                                                                                                    | Severity                                                             | Reproduction                                                                         | Fix                                                                                                                  | Test                                                  |
+| ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| A Cancel pressed while a finished scan was saving returned `cancelled: true` but did nothing, with no note on the result | Low (results complete and correct; only the explanation was missing) | Start a small scan and press Cancel just as it ends; on the M2, 6 of 17 late cancels | `cancelScan()` refuses once the scanners are done; the dashboard notes "Cancel arrived after the scan had finished…" | `auto-scan.test.ts`                                   |
+| History could be written after the server closed, which made a test teardown fail (`ENOTEMPTY`)                          | Low (tests; on shutdown a running scan could miss its history entry) | `tests/security/server.test.ts`, 1 of 4 runs on the M2                               | `close()` waits for the running scan to save (`App.settle()`)                                                        | `auto-scan.test.ts`; server test passed 10 of 10 runs |
+| A relative exclusion such as `**/x/**` was saved resolved against the server's working folder                            | Low (the entry silently excluded the wrong folder)                   | Save `**/x/**` as an exclusion in Settings                                           | Saved scan roots and exclusions must be absolute or start with `~/`; others are refused with `invalid-path`          | `settings-patch.test.ts`                              |
+
+Each regression test fails without its fix.
+
+Also fixed after the remediation: saving one setting reset all the others (Zod 4 defaults). That fix is in #50 at `8ac4ca7`.
 
 ## Disabled in the beta (cannot be verified safely yet)
 
@@ -30,18 +40,19 @@ The integrated review found no critical or high-severity security issues.
 
 Both are report-only, and the exact command is shown so you can run it yourself.
 
-## Remaining blockers (maintainer)
+## Remaining decisions (maintainer)
 
-1. Run [macos-acceptance.md](macos-acceptance.md) on the Apple M2 with 8 GB of RAM, and post the report on #34. Until then, do not claim macOS compatibility.
+1. Review and merge PRs #42 → #51 in order ([checklist.md](checklist.md)).
 2. Confirm the MIT license.
 3. Record the #16 approval for the enabled cleanup paths.
-4. Review and merge PRs #42 → #43 → … → M08, in order.
-5. Approve the npm publish (`--tag beta`) and the GitHub pre-release.
+4. Approve posting the acceptance summary to #34.
+5. Approve the npm publish (`--tag beta`), the tag and the GitHub pre-release.
+6. Optional: grant Full Disk Access to verify the real Trash (`--trash-test`), and Screen Recording for native demo footage.
 
 Not blocking:
 
 - #1: the legacy v7.0 script was never supplied.
-- A demo video, and screenshots from a real Mac.
+- Native macOS demo footage: the current footage is browser capture on synthetic fixtures.
 
 ## Package
 
