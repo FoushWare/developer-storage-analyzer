@@ -34,7 +34,9 @@ function LaunchScope() {
 }
 
 export function Overview({ go }: { go: (page: string) => void }) {
-  const { scan, disk, history, live, launch, rescan, selection, recommended } = useStore();
+  const { scan, disk, history, live, launch, rescan, selection, recommended, session } = useStore();
+  // Presentation preset: the disk tiles would show the real volume next to fixture data.
+  const hideDisk = Boolean(session?.presentation);
   const [showTable, setShowTable] = useState(false);
 
   if (live)
@@ -106,6 +108,12 @@ export function Overview({ go }: { go: (page: string) => void }) {
         </button>
       </div>
       <LaunchScope />
+      {scan.warnings.some((w) => w.message.startsWith('Cancel arrived after')) && (
+        <Notice tone="info">
+          Cancel arrived after the scan had finished, so it was not applied. These results are
+          complete.
+        </Notice>
+      )}
       {scan.partial && (
         <Notice tone="warning">
           This scan is {scan.status === 'cancelled' ? 'incomplete (cancelled)' : 'partial'}:{' '}
@@ -216,13 +224,19 @@ export function Overview({ go }: { go: (page: string) => void }) {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat
           label="Disk capacity"
-          value={bytes(disk?.totalBytes)}
-          hint={disk ? `${bytes(disk.usedBytes)} used` : 'unavailable'}
+          value={hideDisk ? 'Hidden' : bytes(disk?.totalBytes)}
+          hint={
+            hideDisk
+              ? 'Not shown in presentation mode'
+              : disk
+                ? `${bytes(disk.usedBytes)} used`
+                : 'unavailable'
+          }
         />
         <Stat
           label="Available"
-          value={bytes(disk?.freeBytes)}
-          hint="Free space reported by the volume"
+          value={hideDisk ? 'Hidden' : bytes(disk?.freeBytes)}
+          hint={hideDisk ? 'Not shown in presentation mode' : 'Free space reported by the volume'}
         />
         <Stat label="Projects" value={scan.projects.length} hint="Detected from marker files" />
         <Stat

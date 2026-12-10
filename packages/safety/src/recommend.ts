@@ -17,6 +17,13 @@ export const NEVER_RECOMMENDED_CATEGORIES: readonly Category[] = [
   'other',
 ];
 
+/** Path segments of application data folders (macOS, Linux, Windows). */
+export const APP_DATA_SEGMENTS: readonly string[] = [
+  '/Library/Application Support/',
+  '/.config/',
+  '/AppData/Roaming/',
+];
+
 export interface Recommendation {
   recommended: boolean;
   reason: string;
@@ -34,6 +41,10 @@ export function recommendationFor(c: Candidate): Recommendation {
   if (NEVER_RECOMMENDED_CATEGORIES.includes(c.category))
     return no('This kind of data may be unique to you, so it is never recommended');
   if (c.cleanup.method === 'none') return no('Report only');
+  // Application Support / ~/.config hold app data next to caches; even a cache there is
+  // left for the user to choose, never recommended.
+  if (c.path && APP_DATA_SEGMENTS.some((s) => c.path!.replace(/\\/g, '/').includes(s)))
+    return no('Inside an application data folder; choose it yourself if you want');
   // Only items that can go to the Trash (and come back) are recommended. A tool's own
   // clean command (e.g. `brew cleanup`, `npm cache clean`) cannot be undone and may act
   // beyond the listed folder, so it stays the user's explicit choice.

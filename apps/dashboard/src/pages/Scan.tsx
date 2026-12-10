@@ -137,6 +137,12 @@ function ScanOutcome() {
         {scan.totals.candidateCount} items, {bytes(scan.totals.allocatedBytes)} on disk,{' '}
         {bytes(scan.totals.reclaimableBytes)} estimated reclaimable.
       </Notice>
+      {scan.warnings.some((w) => w.message.startsWith('Cancel arrived after')) && (
+        <Notice tone="info">
+          Cancel arrived after the scan had finished, so it was not applied. These results are
+          complete.
+        </Notice>
+      )}
       {permission.length > 0 && (
         <Notice tone="warning">
           {permission.length} location(s) could not be read (permission denied). On macOS, protected

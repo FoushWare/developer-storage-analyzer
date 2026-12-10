@@ -71,6 +71,11 @@ describe('recommended cleanup policy', () => {
       },
     ],
     ['no regeneration', { regeneration: '  ' }],
+    [
+      'a cache under Application Support',
+      { category: 'ide' as const, path: '/Users/u/Library/Application Support/Code/CachedData' },
+    ],
+    ['a folder under ~/.config', { path: '/home/u/.config/someapp/cache' }],
     ['medium confidence', { confidence: { score: 60, label: 'medium' as const } }],
   ])('never recommends %s', (_label, over) => {
     expect(recommendationFor(cand(over)).recommended).toBe(false);

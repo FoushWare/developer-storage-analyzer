@@ -19,13 +19,14 @@ When you open the dashboard it starts a **read-only** scan from the Overview, wi
 - the standard developer cache locations (npm, Xcode, Homebrew, …);
 - excluded folders and disabled scanners are skipped; opt-in personal-file scanners **never** run automatically.
 
-Progress shows the phase, current scanner, elapsed time, folders visited, items found, bytes found so far and a running breakdown by category. There is no percentage because the amount of work is unknown in advance. **Cancel scan** keeps what was found as a partial result (there is no pause). Only one launch scan runs per dashboard process: a refresh, a reconnect or a second tab joins it. **Rescan** on the Overview starts a new scan with the same scope. Turn it off with **Settings → Scan automatically on launch**. Cleanup never starts automatically.
+Progress shows the phase, current scanner, elapsed time, folders visited, items found, bytes found so far and a running breakdown by category. There is no percentage because the amount of work is unknown in advance. **Cancel scan** keeps what was found as a partial result (there is no pause). If Cancel arrives after the last scanner has finished, the scan is reported as completed with a note saying the cancel was not applied. Only one launch scan runs per dashboard process: a refresh, a reconnect or a second tab joins it. **Rescan** on the Overview starts a new scan with the same scope. Turn it off with **Settings → Scan automatically on launch**. Cleanup never starts automatically.
 
 ## Recommended cleanup
 
 After a scan the dashboard preselects only items the safety package marks **★ Recommended**. An item is recommended only if **all** of these hold:
 
 - eligible for cleanup and **low** risk (never medium, high, protected or unknown);
+- not inside an application data folder (`~/Library/Application Support`, `~/.config`, `AppData/Roaming`), even when it is a cache;
 - not personal data, and not in these categories: personal large files, device backups, app leftovers/app data, AI tools & models, SDKs & runtimes, Docker, Other;
 - cleaned by moving it to the **Trash** (a tool's own clean command such as `brew cleanup` or `npm cache clean`, or permanent-only deletion, is never recommended);
 - regenerable (a regeneration step is known) and, if it was found by evidence scoring, with **high** confidence;
@@ -38,7 +39,7 @@ The Overview keeps five figures apart: **1 Storage discovered**, **2 Estimated r
 
 ## Presentation preset (recordings)
 
-`dsa dashboard --presentation` (or `DSA_PRESENTATION=1`) starts a dashboard whose sessions use the **dark theme** and **privacy masking**, without changing saved settings or anyone's normal theme. Use it with a fixture home for demo recordings; see `docs/release/demo-recording.md`.
+`dsa dashboard --presentation` (or `DSA_PRESENTATION=1`) starts a dashboard whose sessions use the **dark theme** and **privacy masking**, without changing saved settings or anyone's normal theme. The Disk capacity and Available tiles are hidden, because they would show the real volume next to fixture data. Use it with a fixture home for demo recordings; see `docs/release/demo-recording.md`.
 
 ![Overview, dark presentation preset](../screenshots/dark/02-overview-results.png)
 

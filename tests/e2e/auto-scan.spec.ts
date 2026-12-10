@@ -150,6 +150,10 @@ test('presentation mode: dark theme and masked paths without changing settings',
     });
     expect(settings.privacyMode).toBe(false);
     expect(settings.theme).toBe('system');
+    await page.goto('/#/overview');
+    await expect(page.getByText('Not shown in presentation mode').first()).toBeVisible({
+      timeout: 30_000,
+    });
     await page.goto('/#/explorer');
     await page.getByRole('tab', { name: /Files/ }).click();
     await expect(page.getByRole('region', { name: 'Folder contents' })).toBeVisible();

@@ -108,6 +108,22 @@ describe('scan on launch', () => {
     expect(await fs.stat(path.join(fx.home, '.npm', '_cacache'))).toBeTruthy();
   });
 
+  it('a cancel that arrives after the scan finished is reported, not hidden', async () => {
+    const { done } = await app.startScan({ roots: [fx.projects] });
+    // Wait until the engine is done but the app has not settled yet, then cancel.
+    const result = await new Promise<Awaited<typeof done>>((resolve) => {
+      app.events.on('scan', function f(e: { type: string }) {
+        if (e.type === 'scan-finished') {
+          app.events.off('scan', f);
+          expect(app.cancelScan()).toBe(true);
+          resolve(done);
+        }
+      });
+    });
+    expect(result.status).toBe('completed');
+    expect(result.warnings.some((w) => w.message.startsWith('Cancel arrived after'))).toBe(true);
+  });
+
   it('rejects a second manual scan started in the same tick (no duplicates)', async () => {
     const results = await Promise.allSettled([
       app.startScan({ roots: [fx.projects] }),

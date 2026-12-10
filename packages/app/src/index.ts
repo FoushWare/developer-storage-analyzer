@@ -55,6 +55,10 @@ export interface AppOptions {
   now?: () => Date;
 }
 
+/** Warning added when Cancel reaches a scan that had already finished. */
+export const LATE_CANCEL_MESSAGE =
+  'Cancel arrived after the scan had finished, so it was not applied. These results are complete.';
+
 export class AppError extends Error {
   constructor(
     readonly code: string,
@@ -332,6 +336,17 @@ export class App {
       },
     })
       .then(async (result) => {
+        if (controller.signal.aborted && result.status === 'completed') {
+          // The cancel arrived after the last scanner finished: say so instead of
+          // implying the scan stopped early. The results are complete.
+          result.warnings.push({
+            code: 'other',
+            message: LATE_CANCEL_MESSAGE,
+            path: null,
+            scannerId: null,
+          });
+          result.warningCount = result.warnings.length;
+        }
         this.lastScan = result;
         await this.lastScanStore.save(result).catch(() => undefined);
         await this.recordScan(result, settings).catch(() => undefined);
