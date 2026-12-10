@@ -24,6 +24,21 @@ async function shot(page: Page, name: string) {
 
 test.describe.configure({ mode: 'serial' });
 
+/** Waits until no scan is running, so a scan started by one test never finishes inside the next. */
+async function waitScanIdle(page: Page) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const { csrfToken } = await (await fetch('/api/session')).json();
+          const r = await fetch('/api/scans/active', { headers: { 'X-DSA-CSRF': csrfToken } });
+          return (await r.json()).active;
+        }),
+      { timeout: 30_000 },
+    )
+    .toBeNull();
+}
+
 test('starts with an empty state and no deletion', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
@@ -45,6 +60,7 @@ test('runs a scan with live progress and shows real fixture results', async ({ p
   await expect(page.getByRole('button', { name: 'Start scan' })).toBeEnabled();
   await page.getByRole('button', { name: 'Start scan' }).click();
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
+  await waitScanIdle(page);
   await expect(page.getByRole('cell', { name: 'Node.js project artifacts' })).toBeVisible();
   await shot(page, 'scan');
   await page.goto('/#/overview');
@@ -59,7 +75,8 @@ test('scan can be cancelled', async ({ page }) => {
   await page.getByRole('button', { name: 'Start scan' }).click();
   // The fixture scan is fast; accept either a visible cancel or an already completed scan.
   const cancel = page.getByRole('button', { name: 'Cancel scan' });
-  if (await cancel.isVisible().catch(() => false)) await cancel.click().catch(() => undefined);
+  if (await cancel.isVisible().catch(() => false))
+    await cancel.click({ timeout: 2_000 }).catch(() => undefined); // it may vanish as the scan ends
   await expect(page.getByText(/Last scan (completed|cancelled)/)).toBeVisible({ timeout: 30_000 });
   // A cancelled scan leaves partial results; later tests need a complete one.
   await page.getByRole('button', { name: 'Start scan' }).click();
@@ -149,6 +166,7 @@ test('personal files are opt-in, separate, never preselected and Trash-only', as
   await page.goto('/#/scan');
   await page.getByRole('button', { name: 'Start scan' }).click();
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
+  await waitScanIdle(page);
   await page.goto('/#/overview');
   await expect(page.getByText(/personal item\(s\).*not part of these totals/)).toBeVisible();
   await expect(
@@ -185,6 +203,7 @@ test('personal files are opt-in, separate, never preselected and Trash-only', as
   await page.goto('/#/scan');
   await page.getByRole('button', { name: 'Start scan' }).click();
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
+  await waitScanIdle(page);
 });
 
 test('projects view lists detected projects', async ({ page }) => {
@@ -276,7 +295,6 @@ test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page
   await expect(confirm).toBeVisible();
   await confirm.getByRole('button', { name: 'Move to Trash' }).click();
   await expect(page.getByRole('heading', { name: /Result: completed/ })).toBeVisible();
-  if (await exists(nm)) console.log('DIAG main text:\n' + (await page.locator('main').innerText()));
   expect(await exists(nm)).toBe(false);
   // F3: the cleaned item leaves the selection, the badge and the scan totals.
   await expect(page.getByTestId('selection-sync')).toContainText('removed from your selection');

@@ -16,6 +16,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Two scan requests in the same instant could both start; the second is now rejected.
 - The Cleanup page added nested selections twice in its estimate.
 - A Cancel that arrives after a scan has finished is now reported on the result instead of silently doing nothing.
+- When a newer scan arrives (a rescan, or a scan started in another tab), items you added to the selection yourself stay selected if they are still eligible; before, the selection fell back to the recommended items only.
+- A very fast scan could leave the progress panel stuck on screen when it finished before the dashboard heard about it.
 
 ## [0.1.0-beta.1] - unreleased
 

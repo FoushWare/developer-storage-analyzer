@@ -99,6 +99,9 @@ test('a deselected recommendation stays deselected across reloads and rescans', 
   await page.reload();
   await page.getByLabel('Search', { exact: true }).fill('rusty');
   await expect(page.getByRole('checkbox', { name: 'Select rusty/target' })).not.toBeChecked();
+  // An item the user adds by hand (not recommended) must survive the rescan too.
+  await page.getByLabel('Search', { exact: true }).fill('web-app/node_modules');
+  await page.getByRole('checkbox', { name: 'Select web-app/node_modules' }).check();
   // Rescan from the Overview
   await page.goto('/#/overview');
   const before = (await api(page, '/api/scans/latest')).scanId;
@@ -110,6 +113,9 @@ test('a deselected recommendation stays deselected across reloads and rescans', 
   await page.goto('/#/explorer');
   await page.getByLabel('Search', { exact: true }).fill('rusty');
   await expect(page.getByRole('checkbox', { name: 'Select rusty/target' })).not.toBeChecked();
+  await page.getByLabel('Search', { exact: true }).fill('web-app/node_modules');
+  await expect(page.getByRole('checkbox', { name: 'Select web-app/node_modules' })).toBeChecked();
+  await page.getByLabel('Search', { exact: true }).fill('rusty');
   // An explicit "Select recommended" brings it back.
   await page.getByRole('button', { name: /Select recommended/ }).click();
   await expect(page.getByRole('checkbox', { name: 'Select rusty/target' })).toBeChecked();

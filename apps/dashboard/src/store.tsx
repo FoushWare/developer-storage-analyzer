@@ -178,6 +178,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
    * before; nothing the user deselected is ever selected again by an update.
    */
   const scanRef = useRef<ScanResult | null>(null);
+  // Scans whose "finished" event already arrived. A fast scan can finish before the request
+  // that started it returns; its progress panel must not reappear afterwards.
+  const finishedRef = useRef(new Set<string>());
+  const showLive = useCallback((scanId: string) => {
+    if (!finishedRef.current.has(scanId)) setLive((l) => l ?? newLive(scanId, Date.now()));
+  }, []);
   const applyScan = useCallback((r: ScanResult | null, recommend?: boolean) => {
     const prev = scanRef.current;
     scanRef.current = r;
@@ -193,7 +199,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } else {
       const on = recommend ?? settingsRef.current?.recommendSelection ?? true;
       const ex = loadExcluded();
-      setSel(on ? new Set([...recommendedIds(r)].filter((id) => !ex.has(id))) : new Set());
+      const base = on ? [...recommendedIds(r)].filter((id) => !ex.has(id)) : [];
+      // Items the user added by hand stay selected when a newer scan (a rescan, or a scan
+      // from another tab) arrives, as long as the new scan still finds them eligible.
+      const prevRec = recommendedIds(prev);
+      const eligible = new Set(r?.candidates.filter((c) => c.eligible).map((c) => c.id) ?? []);
+      setSel(
+        (sel) =>
+          new Set([...base, ...[...sel].filter((id) => !prevRec.has(id) && eligible.has(id))]),
+      );
     }
     setPlan(null); // a new scan invalidates any plan made from the previous one
   }, []);
@@ -239,8 +253,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         try {
           const st = await api.autoScan();
           setLaunch(st);
-          if ((st.state === 'started' || st.state === 'running') && st.scanId)
-            setLive((l) => l ?? newLive(st.scanId!, Date.now()));
+          if ((st.state === 'started' || st.state === 'running') && st.scanId) showLive(st.scanId);
         } catch (e) {
           setError(`Automatic scan did not start: ${(e as Error).message}`);
         }
@@ -250,7 +263,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           e instanceof ApiError && e.status === 401 ? 'unauthorized' : String(e.message ?? e),
         ),
       );
-  }, [refresh]);
+  }, [refresh, showLive]);
 
   // live events
   useEffect(() => {
@@ -260,11 +273,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const { activeScan } = JSON.parse((m as MessageEvent).data);
       if (activeScan)
         setLive((l) => l ?? newLive(activeScan.scanId, Date.parse(activeScan.startedAt)));
+      else {
+        // A scan that finished before this connection opened sent its "finished" event to
+        // nobody: drop the stale progress panel and show the stored result instead.
+        setLive(null);
+        api.latestScan().then((r) => applyScan(r));
+      }
     });
     es.addEventListener('scan', (m) => {
       const e = JSON.parse((m as MessageEvent).data) as ScanEvent;
       setLive((l) => reduceLive(l, e));
       if (e.type === 'scan-finished') {
+        finishedRef.current.add(e.scanId);
         api.latestScan().then((r) => applyScan(r));
         api.history().then(setHistory);
         api.disk().then(setDisk);
@@ -327,7 +347,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             roots: roots.length ? roots : undefined,
             categories: categories.length ? (categories as never) : undefined,
           });
-          setLive((l) => l ?? newLive(scanId, Date.now()));
+          showLive(scanId);
           setReport(null);
         } catch (e) {
           setError((e as Error).message);
@@ -338,7 +358,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         try {
           // Same scope as the launch scan: default developer locations, no personal scanners.
           const { scanId } = await api.startScan({ scope: 'launch' });
-          setLive((l) => l ?? newLive(scanId, Date.now()));
+          showLive(scanId);
           setReport(null);
         } catch (e) {
           setError((e as Error).message);
