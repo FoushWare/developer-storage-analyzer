@@ -16,7 +16,7 @@ Releases are **manual and human-approved**. Nothing in CI publishes, tags or cre
 - [ ] PRs reviewed and merged in order (maintainer), each into the branch below it, see "Merge order".
 - [ ] [macOS acceptance test](macos-acceptance.md) passed on the Apple M2 / 8 GB machine, with the report attached to #34.
 - [ ] #16: maintainer records approval that the Trash, permanent and native cleanup paths are enabled for the beta (`docker container prune` and `ollama rm` stay disabled).
-- [ ] License confirmed (MIT proposed).
+- [x] License confirmed: MIT (maintainer, 2026-12-10).
 - [ ] No open high-severity safety or security issues.
 - [ ] `npm view developer-storage-analyzer` still returns 404, meaning the name is still free.
 - [ ] `release/package.json` version is `0.1.0-beta.1` and `publishConfig.tag` is `beta`.

@@ -56,7 +56,7 @@ See [`adr/`](./adr). Summary:
 3. ADR-0003 No file contents are read for sizing; only `.gitignore` at project roots.
 4. ADR-0004 Plan/approve/revalidate cleanup; Trash by default.
 5. ADR-0005 Loopback server with token→cookie bootstrap and CSRF header.
-6. ADR-0006 MIT license (proposed), Node ≥22.12, TypeScript 6 (typescript-eslint does not support TS 7 yet).
+6. ADR-0006 MIT license (confirmed by the maintainer on 2026-12-10), Node ≥22.12, TypeScript 6 (typescript-eslint does not support TS 7 yet).
 
 ## Size semantics
 

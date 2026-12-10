@@ -131,4 +131,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately as desc
 
 ## License
 
-[MIT](LICENSE) (proposed; pending maintainer confirmation). Bundled third-party licenses are listed in `THIRD_PARTY_NOTICES.md` inside the npm package.
+[MIT](LICENSE). Bundled third-party licenses are listed in `THIRD_PARTY_NOTICES.md` inside the npm package.
