@@ -1,0 +1,17 @@
+{
+  "name": "@dsa/app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@dsa/contracts": "workspace:*",
+    "@dsa/core": "workspace:*",
+    "@dsa/safety": "workspace:*",
+    "@dsa/scanners": "workspace:*",
+    "@dsa/cleanup": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

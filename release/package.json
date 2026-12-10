@@ -1,0 +1,48 @@
+{
+  "name": "developer-storage-analyzer",
+  "version": "0.1.0",
+  "description": "Local-first, safety-first developer storage analyzer and cleanup assistant for macOS (CLI + local dashboard).",
+  "type": "module",
+  "bin": {
+    "developer-storage-analyzer": "dist/cli.js",
+    "dsa": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "os": [
+    "darwin",
+    "linux"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FoushWare/developer-storage-analyzer.git"
+  },
+  "homepage": "https://github.com/FoushWare/developer-storage-analyzer#readme",
+  "bugs": {
+    "url": "https://github.com/FoushWare/developer-storage-analyzer/issues"
+  },
+  "keywords": [
+    "disk-space",
+    "storage",
+    "cleanup",
+    "macos",
+    "developer-tools",
+    "node_modules",
+    "xcode",
+    "docker",
+    "cache",
+    "cli"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

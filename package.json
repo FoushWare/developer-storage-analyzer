@@ -22,7 +22,9 @@
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:pack"
   },
   "devDependencies": {
+    "@dsa/app": "workspace:*",
     "@dsa/cleanup": "workspace:*",
+    "@dsa/cli": "workspace:*",
     "@dsa/contracts": "workspace:*",
     "@dsa/core": "workspace:*",
     "@dsa/safety": "workspace:*",
