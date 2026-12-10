@@ -1,0 +1,40 @@
+{
+  "name": "developer-storage-analyzer-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "pnpm run build:dashboard && pnpm run build:cli",
+    "build:dashboard": "pnpm --filter @dsa/dashboard build",
+    "build:cli": "node scripts/build-cli.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && pnpm -r --if-present run typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test --trace off",
+    "test:pack": "node scripts/verify-pack.mjs",
+    "bench": "node scripts/benchmark.mjs",
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:pack"
+  },
+  "devDependencies": {
+    "@dsa/cleanup": "workspace:*",
+    "@dsa/contracts": "workspace:*",
+    "@dsa/core": "workspace:*",
+    "@dsa/safety": "workspace:*",
+    "@dsa/scanners": "workspace:*",
+    "@eslint/js": "10",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.7",
+    "esbuild": "0.28.2",
+    "eslint": "10.16.0",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,8 @@
+dist
+coverage
+pnpm-lock.yaml
+playwright-report
+test-results
+.tmp
+packages/cli/dist
+apps/dashboard/dist

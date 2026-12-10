@@ -1,0 +1,463 @@
+/**
+ * Shared, versioned domain contracts for Developer Storage Analyzer.
+ *
+ * Every structure that crosses a boundary (scanner -> engine, engine -> CLI/JSON,
+ * server -> dashboard, persistence) is described here once as a Zod schema, and the
+ * TypeScript type is derived from it. Nothing in this package touches the filesystem.
+ */
+import { z } from 'zod';
+
+export const SCHEMA_VERSION = 1 as const;
+
+export const RISK_LEVELS = ['low', 'medium', 'high', 'protected'] as const;
+export const RiskLevel = z.enum(RISK_LEVELS);
+export type RiskLevel = z.infer<typeof RiskLevel>;
+
+export const CATEGORIES = [
+  'node',
+  'package-cache',
+  'build-artifacts',
+  'docker',
+  'xcode',
+  'homebrew',
+  'ide',
+  'android',
+  'python',
+  'jvm',
+  'rust',
+  'go',
+  'ruby',
+  'ai',
+  'other',
+] as const;
+export const Category = z.enum(CATEGORIES);
+export type Category = z.infer<typeof Category>;
+
+export const CATEGORY_LABELS: Record<Category, string> = {
+  node: 'Node.js dependencies',
+  'package-cache': 'Package manager caches',
+  'build-artifacts': 'Build artifacts',
+  docker: 'Docker',
+  xcode: 'Xcode & simulators',
+  homebrew: 'Homebrew',
+  ide: 'IDE & editor caches',
+  android: 'Android tooling',
+  python: 'Python',
+  jvm: 'Gradle & Maven',
+  rust: 'Rust & Cargo',
+  go: 'Go',
+  ruby: 'Ruby',
+  ai: 'AI tools & models',
+  other: 'Other',
+};
+
+export const Platform = z.enum(['darwin', 'linux', 'win32']);
+export type Platform = z.infer<typeof Platform>;
+
+/** How trustworthy a size figure is. Unknown sizes are `null`, never `0`. */
+export const SizeAccuracy = z.enum(['exact', 'partial', 'estimated', 'unknown']);
+export type SizeAccuracy = z.infer<typeof SizeAccuracy>;
+
+export const CleanupMethod = z.enum(['trash', 'delete', 'native', 'none']);
+export type CleanupMethod = z.infer<typeof CleanupMethod>;
+
+export const NativeCommand = z.object({
+  /** Allowlisted adapter id, e.g. `npm-cache-clean`. Never a free-form command line. */
+  adapterId: z.string().min(1),
+  /** Validated parameters for adapters that need one (e.g. a model name). */
+  params: z.array(z.string()).max(4).default([]),
+  /** Human readable preview of what will run, e.g. `npm cache clean --force`. */
+  preview: z.string(),
+  description: z.string(),
+});
+export type NativeCommand = z.infer<typeof NativeCommand>;
+
+export const Sizes = z.object({
+  /** Sum of apparent file sizes (st_size). */
+  logicalBytes: z.number().nonnegative().nullable(),
+  /** Sum of allocated blocks (st_blocks * 512). Hard links counted once per scan. */
+  allocatedBytes: z.number().nonnegative().nullable(),
+  /** Bytes the scanner estimates would be released by cleanup. */
+  reclaimableBytes: z.number().nonnegative().nullable(),
+  /** Allocated bytes of files with more than one hard link (may not be freed). */
+  sharedBytes: z.number().nonnegative().default(0),
+  fileCount: z.number().int().nonnegative().nullable(),
+  unreadableEntries: z.number().int().nonnegative().default(0),
+  accuracy: SizeAccuracy,
+});
+export type Sizes = z.infer<typeof Sizes>;
+
+export const ProjectRef = z.object({ id: z.string(), name: z.string(), root: z.string() });
+export type ProjectRef = z.infer<typeof ProjectRef>;
+
+export const Candidate = z.object({
+  id: z.string().regex(/^[a-f0-9]{16}$/),
+  scannerId: z.string(),
+  category: Category,
+  kind: z.enum(['directory', 'file', 'native']),
+  /** Absolute local path (for filesystem candidates). */
+  path: z.string().nullable(),
+  /** Native resource id (e.g. `docker:build-cache`). */
+  resourceId: z.string().nullable(),
+  displayName: z.string(),
+  project: ProjectRef.nullable(),
+  sizes: Sizes,
+  risk: RiskLevel,
+  eligible: z.boolean(),
+  /** Human explanation for the classification. */
+  reason: z.string(),
+  safetyNotes: z.array(z.string()),
+  evidence: z.array(z.string()),
+  modifiedAt: z.string().nullable(),
+  cleanup: z.object({ method: CleanupMethod, native: NativeCommand.nullable() }),
+  regeneration: z.string(),
+  selectedByDefault: z.boolean(),
+});
+export type Candidate = z.infer<typeof Candidate>;
+
+export const Project = z.object({
+  id: z.string(),
+  name: z.string(),
+  root: z.string(),
+  technologies: z.array(z.string()),
+  packageManager: z.string().nullable(),
+  dependencyBytes: z.number().nonnegative(),
+  buildBytes: z.number().nonnegative(),
+  cacheBytes: z.number().nonnegative(),
+  reclaimableBytes: z.number().nonnegative(),
+  lastModifiedAt: z.string().nullable(),
+  hasGit: z.boolean(),
+  activitySignals: z.array(z.string()),
+  candidateIds: z.array(z.string()),
+  regeneration: z.array(z.string()),
+});
+export type Project = z.infer<typeof Project>;
+
+export const ScanWarning = z.object({
+  code: z.enum([
+    'permission-denied',
+    'not-found',
+    'vanished',
+    'symlink-skipped',
+    'boundary-skipped',
+    'tool-missing',
+    'tool-error',
+    'timeout',
+    'unsupported',
+    'excluded',
+    'other',
+  ]),
+  message: z.string(),
+  path: z.string().nullable(),
+  scannerId: z.string().nullable(),
+});
+export type ScanWarning = z.infer<typeof ScanWarning>;
+
+export const ScannerStatus = z.object({
+  id: z.string(),
+  name: z.string(),
+  category: Category,
+  status: z.enum(['ok', 'unsupported', 'unavailable', 'disabled', 'error', 'cancelled']),
+  message: z.string().nullable(),
+  candidateCount: z.number().int().nonnegative(),
+  durationMs: z.number().nonnegative(),
+});
+export type ScannerStatus = z.infer<typeof ScannerStatus>;
+
+export const DiskUsage = z.object({
+  totalBytes: z.number().nonnegative(),
+  freeBytes: z.number().nonnegative(),
+  usedBytes: z.number().nonnegative(),
+  mount: z.string(),
+});
+export type DiskUsage = z.infer<typeof DiskUsage>;
+
+export const Totals = z.object({
+  candidateCount: z.number().int().nonnegative(),
+  logicalBytes: z.number().nonnegative(),
+  allocatedBytes: z.number().nonnegative(),
+  reclaimableBytes: z.number().nonnegative(),
+  unknownSizeCount: z.number().int().nonnegative(),
+  byCategory: z.record(
+    z.string(),
+    z.object({ count: z.number(), allocatedBytes: z.number(), reclaimableBytes: z.number() }),
+  ),
+  byRisk: z.record(
+    z.string(),
+    z.object({ count: z.number(), allocatedBytes: z.number(), reclaimableBytes: z.number() }),
+  ),
+});
+export type Totals = z.infer<typeof Totals>;
+
+export const ScanStatus = z.enum(['running', 'completed', 'cancelled', 'failed']);
+export type ScanStatus = z.infer<typeof ScanStatus>;
+
+export const ScanResult = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  scanId: z.string(),
+  toolVersion: z.string(),
+  platform: z.string(),
+  startedAt: z.string(),
+  finishedAt: z.string().nullable(),
+  durationMs: z.number().nonnegative(),
+  status: ScanStatus,
+  /** True when results are incomplete (cancelled, permission errors, failed scanners). */
+  partial: z.boolean(),
+  roots: z.array(z.string()),
+  categories: z.array(Category),
+  disk: DiskUsage.nullable(),
+  scanners: z.array(ScannerStatus),
+  candidates: z.array(Candidate),
+  projects: z.array(Project),
+  warnings: z.array(ScanWarning),
+  warningCount: z.number().int().nonnegative(),
+  totals: Totals,
+  stats: z.object({ directoriesVisited: z.number(), filesVisited: z.number() }),
+});
+export type ScanResult = z.infer<typeof ScanResult>;
+
+export const ScanRequest = z.object({
+  roots: z.array(z.string().min(1)).max(64).optional(),
+  categories: z.array(Category).optional(),
+  scanners: z.array(z.string()).optional(),
+});
+export type ScanRequest = z.infer<typeof ScanRequest>;
+
+export const ScanPhase = z.enum([
+  'preparing',
+  'known-locations',
+  'projects',
+  'native-tools',
+  'sizing',
+  'classifying',
+  'done',
+]);
+export type ScanPhase = z.infer<typeof ScanPhase>;
+
+export type ScanEvent =
+  | { type: 'scan-started'; scanId: string; startedAt: string; roots: string[]; scanners: string[] }
+  | { type: 'phase'; scanId: string; phase: ScanPhase }
+  | { type: 'scanner-started'; scanId: string; scannerId: string; name: string }
+  | { type: 'scanner-finished'; scanId: string; status: ScannerStatus }
+  | {
+      type: 'progress';
+      scanId: string;
+      elapsedMs: number;
+      directoriesVisited: number;
+      filesVisited: number;
+      candidatesFound: number;
+      currentPath: string | null;
+      currentScanner: string | null;
+    }
+  | { type: 'candidate'; scanId: string; candidate: Candidate }
+  | { type: 'warning'; scanId: string; warning: ScanWarning }
+  | { type: 'scan-finished'; scanId: string; status: ScanStatus; durationMs: number };
+
+// ---------------------------------------------------------------- Cleanup plans
+
+export const FileFingerprint = z.object({
+  dev: z.number(),
+  ino: z.number(),
+  mtimeMs: z.number(),
+  type: z.enum(['directory', 'file']),
+});
+export type FileFingerprint = z.infer<typeof FileFingerprint>;
+
+export const CleanupMode = z.enum(['trash', 'permanent']);
+export type CleanupMode = z.infer<typeof CleanupMode>;
+
+export const PlanAction = z.object({
+  actionId: z.string(),
+  candidateId: z.string(),
+  scannerId: z.string(),
+  displayName: z.string(),
+  category: Category,
+  method: z.enum(['trash', 'delete', 'native']),
+  path: z.string().nullable(),
+  native: NativeCommand.nullable(),
+  risk: RiskLevel,
+  estimatedBytes: z.number().nonnegative().nullable(),
+  fingerprint: FileFingerprint.nullable(),
+  regeneration: z.string(),
+  consequences: z.array(z.string()),
+});
+export type PlanAction = z.infer<typeof PlanAction>;
+
+export const CleanupPlan = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  planId: z.string(),
+  scanId: z.string(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  mode: CleanupMode,
+  actions: z.array(PlanAction),
+  rejected: z.array(z.object({ candidateId: z.string(), reason: z.string() })),
+  estimatedBytes: z.number().nonnegative(),
+  requiresHighRiskAcknowledgement: z.boolean(),
+  requiresPermanentAcknowledgement: z.boolean(),
+  warnings: z.array(z.string()),
+  /** sha256 over the canonical plan body; approval must echo it. */
+  hash: z.string(),
+});
+export type CleanupPlan = z.infer<typeof CleanupPlan>;
+
+export const PlanRequest = z.object({
+  scanId: z.string(),
+  candidateIds: z.array(z.string()).min(1).max(5000),
+  mode: CleanupMode.default('trash'),
+});
+export type PlanRequest = z.infer<typeof PlanRequest>;
+
+export const Approval = z.object({
+  planId: z.string(),
+  planHash: z.string(),
+  dryRun: z.boolean(),
+  acknowledgeHighRisk: z.boolean().default(false),
+  acknowledgePermanent: z.boolean().default(false),
+});
+export type Approval = z.infer<typeof Approval>;
+
+export const ActionStatus = z.enum(['succeeded', 'failed', 'skipped', 'dry-run', 'cancelled']);
+export type ActionStatus = z.infer<typeof ActionStatus>;
+
+export const ActionResult = z.object({
+  actionId: z.string(),
+  candidateId: z.string(),
+  displayName: z.string(),
+  method: z.enum(['trash', 'delete', 'native']),
+  status: ActionStatus,
+  reason: z.string().nullable(),
+  estimatedBytes: z.number().nullable(),
+  durationMs: z.number().nonnegative(),
+  trashedTo: z.string().nullable(),
+});
+export type ActionResult = z.infer<typeof ActionResult>;
+
+export const ExecutionReport = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  executionId: z.string(),
+  planId: z.string(),
+  scanId: z.string(),
+  mode: CleanupMode,
+  dryRun: z.boolean(),
+  startedAt: z.string(),
+  finishedAt: z.string(),
+  status: z.enum(['completed', 'partial', 'failed', 'cancelled', 'dry-run']),
+  results: z.array(ActionResult),
+  estimatedBytes: z.number().nonnegative(),
+  estimatedSucceededBytes: z.number().nonnegative(),
+  disk: z
+    .object({
+      freeBeforeBytes: z.number(),
+      freeAfterBytes: z.number(),
+      measuredRecoveredBytes: z.number(),
+    })
+    .nullable(),
+  caveats: z.array(z.string()),
+});
+export type ExecutionReport = z.infer<typeof ExecutionReport>;
+
+export type CleanupEvent =
+  | {
+      type: 'execution-started';
+      executionId: string;
+      planId: string;
+      actionCount: number;
+      dryRun: boolean;
+    }
+  | { type: 'action-started'; executionId: string; actionId: string; displayName: string }
+  | { type: 'action-finished'; executionId: string; result: ActionResult }
+  | { type: 'execution-finished'; executionId: string; report: ExecutionReport };
+
+// ---------------------------------------------------------------- Settings & history
+
+export const Settings = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION).default(SCHEMA_VERSION),
+  scanRoots: z.array(z.string().min(1)).max(64).default([]),
+  exclusions: z.array(z.string().min(1)).max(256).default([]),
+  disabledScanners: z.array(z.string()).default([]),
+  riskPreference: z.enum(['conservative', 'balanced']).default('conservative'),
+  concurrency: z.number().int().min(1).max(32).default(8),
+  theme: z.enum(['system', 'light', 'dark']).default('system'),
+  historyRetentionDays: z.number().int().min(1).max(3650).default(90),
+  autoOpenBrowser: z.boolean().default(true),
+  port: z.number().int().min(1024).max(65535).default(4874),
+  defaultCleanupMode: CleanupMode.default('trash'),
+});
+export type Settings = z.infer<typeof Settings>;
+
+export const SettingsPatch = Settings.omit({ schemaVersion: true }).partial();
+export type SettingsPatch = z.infer<typeof SettingsPatch>;
+
+export const ScanHistoryEntry = z.object({
+  scanId: z.string(),
+  startedAt: z.string(),
+  durationMs: z.number(),
+  status: ScanStatus,
+  partial: z.boolean(),
+  roots: z.array(z.string()),
+  candidateCount: z.number(),
+  allocatedBytes: z.number(),
+  reclaimableBytes: z.number(),
+  projectCount: z.number(),
+  warningCount: z.number(),
+});
+export type ScanHistoryEntry = z.infer<typeof ScanHistoryEntry>;
+
+export const CleanupHistoryEntry = z.object({
+  executionId: z.string(),
+  planId: z.string(),
+  scanId: z.string(),
+  startedAt: z.string(),
+  finishedAt: z.string(),
+  mode: CleanupMode,
+  dryRun: z.boolean(),
+  status: ExecutionReport.shape.status,
+  actionCount: z.number(),
+  succeeded: z.number(),
+  failed: z.number(),
+  skipped: z.number(),
+  estimatedBytes: z.number(),
+  estimatedSucceededBytes: z.number(),
+  measuredRecoveredBytes: z.number().nullable(),
+  results: z.array(ActionResult),
+});
+export type CleanupHistoryEntry = z.infer<typeof CleanupHistoryEntry>;
+
+export const History = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION).default(SCHEMA_VERSION),
+  scans: z.array(ScanHistoryEntry).default([]),
+  cleanups: z.array(CleanupHistoryEntry).default([]),
+});
+export type History = z.infer<typeof History>;
+
+// ---------------------------------------------------------------- API helpers
+
+export const ApiError = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
+export type ApiError = z.infer<typeof ApiError>;
+
+export const ScannerInfo = z.object({
+  id: z.string(),
+  name: z.string(),
+  category: Category,
+  description: z.string(),
+  platforms: z.array(Platform),
+  supported: z.boolean(),
+  enabled: z.boolean(),
+  detection: z.string(),
+  permissions: z.string(),
+  riskPolicy: z.string(),
+  cleanupStrategy: z.string(),
+  regeneration: z.string(),
+});
+export type ScannerInfo = z.infer<typeof ScannerInfo>;
+
+export const EXIT_CODES = {
+  ok: 0,
+  error: 1,
+  usage: 2,
+  unsupportedPlatform: 3,
+  partial: 4,
+  cancelled: 130,
+  refused: 5,
+} as const;
