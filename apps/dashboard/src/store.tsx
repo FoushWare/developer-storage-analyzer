@@ -46,6 +46,9 @@ export interface LiveScan {
 /** Where a selected item came from: the recommendation, or the user's own choice. */
 export type SelectionOrigin = 'recommended' | 'user';
 
+/** How often the live panel re-checks that its scan is still running. */
+const LIVE_RECHECK_MS = 2000;
+
 const EXCLUDED_KEY = 'dsa-excluded-recommendations';
 const SELECTION_KEY = 'dsa-selection';
 
@@ -310,11 +313,46 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setTimeout(() => setLive(null), 50);
       }
     });
+    // The scan is over and its result and history entry are saved. This also reaches a
+    // page that connected after the "finished" event was sent (#52).
+    es.addEventListener('scan-settled', (m) => {
+      const { scanId } = JSON.parse((m as MessageEvent).data) as { scanId: string };
+      finishedRef.current.add(scanId);
+      setLive((l) => (l && l.scanId === scanId ? null : l));
+      api.latestScan().then((r) => applyScan(r));
+      api.history().then(setHistory);
+      api.disk().then(setDisk);
+    });
     es.onerror = () => {
       /* EventSource reconnects automatically */
     };
     return () => es.close();
   }, [session, applyScan]);
+
+  // Fallback while the live panel is shown: if no event arrives (a dropped connection,
+  // or a scan that ended between two requests), ask the server whether the scan is still
+  // running and show the stored result once it is not (#52).
+  const liveScanId = live?.scanId ?? null;
+  useEffect(() => {
+    if (!session || !liveScanId) return;
+    let stopped = false;
+    const timer = setInterval(() => {
+      api
+        .activeScan()
+        .then(({ active }) => {
+          if (stopped || active?.scanId === liveScanId) return;
+          finishedRef.current.add(liveScanId);
+          setLive((l) => (l && l.scanId === liveScanId ? null : l));
+          api.latestScan().then((r) => applyScan(r));
+          api.history().then(setHistory);
+        })
+        .catch(() => undefined);
+    }, LIVE_RECHECK_MS);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [session, liveScanId, applyScan]);
 
   const value = useMemo<Store>(
     () => ({
