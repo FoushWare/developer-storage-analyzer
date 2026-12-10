@@ -44,9 +44,10 @@ Stacked milestone branches, each with a PR targeting the previous milestone bran
   - added the Personal files page, the macOS acceptance script and procedure, the local run guide and the coverage matrix;
   - bumped the version to 0.1.0-beta.1 with `publishConfig.tag=beta`.
 - **Pre-release remediation (PR #50, on top of #49):** fixed the four acceptance findings: F1 native cleanup isolation (release blocker), F2 storage map colours and contrast, F3 stale selection after cleanup, F4 path privacy mode. Added the read-only Files & folders explorer and `macos-acceptance.mjs --isolation-test`. Evidence: 188/188 unit and integration tests (non-root), 18/18 E2E, 14/14 package checks. The macOS M2 acceptance must be rerun on this build.
+- **Auto scan and recommended selection (PR #51, on top of #50):** the dashboard starts one read-only scan of the default developer locations when it opens; only low-risk, Trash-able, reproducible items with measured, unshared sizes are preselected for review; `dsa dashboard --presentation` gives a dark, privacy-masked demo mode. PR #50 passed the native M2 rerun (188/188, 18/18 E2E, 14/14 pack, isolation 53 pass / 0 fail / 1 warn). PR #51 at 7af1e6b passed on the M2 (224/224, 23/23, 14/14, isolation 53/0/1); the later fixes (30c1357, 20121c5, 58f8ff2) pass on Linux (225 + 2 root skips, 23/23, 14/14) and still need a Mac run.
 - **Verification:** `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm build && pnpm test:pack && pnpm test:e2e`, all green in the dev container and in CI.
 - **Blockers needing the maintainer:**
-  - rerun the macOS acceptance test on the M2 with the PR #50 build (`--isolation-test`);
+  - free disk space on the M2 (about 1.5 GiB free) so PR #51's latest head can be verified there;
   - confirm the license;
   - record the #16 approval;
   - review and merge PRs #42 to M08 in order;
