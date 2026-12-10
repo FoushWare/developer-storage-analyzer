@@ -59,6 +59,9 @@ importers:
       '@dsa/core':
         specifier: workspace:*
         version: link:../core
+      '@dsa/safety':
+        specifier: workspace:*
+        version: link:../safety
 
   packages/cli:
     dependencies:
