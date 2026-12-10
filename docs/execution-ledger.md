@@ -44,15 +44,16 @@ Stacked milestone branches, each with a PR targeting the previous milestone bran
   - added the Personal files page, the macOS acceptance script and procedure, the local run guide and the coverage matrix;
   - bumped the version to 0.1.0-beta.1 with `publishConfig.tag=beta`.
 - **Pre-release remediation (PR #50, on top of #49):** fixed the four acceptance findings: F1 native cleanup isolation (release blocker), F2 storage map colours and contrast, F3 stale selection after cleanup, F4 path privacy mode. Added the read-only Files & folders explorer and `macos-acceptance.mjs --isolation-test`. Evidence: 188/188 unit and integration tests (non-root), 18/18 E2E, 14/14 package checks. The macOS M2 acceptance must be rerun on this build.
-- **Auto scan and recommended selection (PR #51, on top of #50):** the dashboard starts one read-only scan of the default developer locations when it opens; only low-risk, Trash-able, reproducible items with measured, unshared sizes are preselected for review; `dsa dashboard --presentation` gives a dark, privacy-masked demo mode. PR #50 passed the native M2 rerun (188/188, 18/18 E2E, 14/14 pack, isolation 53 pass / 0 fail / 1 warn). PR #51 at 7af1e6b passed on the M2 (224/224, 23/23, 14/14, isolation 53/0/1); the later fixes (30c1357 to 6936758, including a pre-existing bug where saving one setting reset all the others) pass on Linux and CI (227 + 2 root skips, 23/23, 14/14) and still need a Mac run.
+- **Auto scan and recommended selection (PR #51, on top of #50):** the dashboard starts one read-only scan of the default developer locations when it opens; only low-risk, Trash-able, reproducible items with measured, unshared sizes are preselected for review; `dsa dashboard --presentation` gives a dark, privacy-masked demo mode. A pre-existing bug (saving one setting reset all the others) is fixed in #50 (`8ac4ca7`) and merged into #51 (`f72dcc8`, a merge, no rebase).
+- **Final native M2 acceptance (2026-12-10) of PR #51 at `f72dcc8`: PASS.** 229/229 unit and integration tests (non-root), 23/23 E2E twice, 14/14 package checks, `--isolation-test` 53 pass / 0 fail / 1 warn (Trash needs Full Disk Access). Tarball sha256 `350f4289…`. Fixture checks: one scan across reloads and tabs, 8 of 21 recommended (all low risk, Trash-only, none under Application Support), deselections kept across rescans, settings kept on a one-field save, presentation mode masks paths and disk tiles, Reveal in Finder works, cancel keeps a usable result, no cleanup ran. Real npm and Homebrew caches unchanged. Earlier M2 runs: #50 at `c1d600c` PASS, #51 at `7af1e6b` PASS.
 - **Verification:** `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm build && pnpm test:pack && pnpm test:e2e`, all green in the dev container and in CI.
 - **Blockers needing the maintainer:**
-  - free disk space on the M2 (about 1.5 GiB free) so PR #51's latest head can be verified there;
   - confirm the license;
   - record the #16 approval;
-  - review and merge PRs #42 to M08 in order;
+  - review and merge PRs #42 to #51 in order;
+  - decide on Full Disk Access (real Trash test) and Screen Recording (native footage);
   - approve the npm publish and the GitHub release.
-- **Next action:** maintainer runs [release/macos-acceptance.md](release/macos-acceptance.md).
+- **Next action:** maintainer reviews the stack and decides on the approvals above.
 
 ## Decisions log
 
@@ -75,3 +76,4 @@ Stacked milestone branches, each with a PR targeting the previous milestone bran
 | 2026-12-10 | Scan on launch: one per process, default developer locations, no personal scanners | Scanner-first UX without widening scope or duplicate scans           |
 | 2026-12-10 | Recommendations: low risk + Trash-able + measured, unshared sizes only             | Preselection must never include data that may be unique or permanent |
 | 2026-12-10 | `--presentation` preset instead of a dark default for everyone                     | Dark-first demos without overriding real users' theme preferences    |
+| 2026-12-10 | Settings fix backported to #50, merged into #51 (no rebase)                        | The bug must not stay in the release stack; keep history intact      |
