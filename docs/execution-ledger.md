@@ -20,20 +20,20 @@ Stacked milestone branches, each with a PR targeting the previous milestone bran
 | M00 + M01 | `claude/project-thread-lj3omk`  | #42          | In review   |
 | M02       | `claude/m02-safety-cleanup`     | #43          | In review   |
 | M03       | `claude/m03-cli`                | #44          | In review   |
-| M04       | `claude/m04-dashboard`          | (see GitHub) | In review   |
-| M05       | `claude/m05-advanced-discovery` | (see GitHub) | In review   |
-| M06       | `claude/m06-testing-security`   | —            | Not started |
+| M04       | `claude/m04-dashboard`          | #45          | In review   |
+| M05       | `claude/m05-advanced-discovery` | #46          | In review   |
+| M06       | `claude/m06-testing-security`   | (see GitHub) | In review   |
 | M07       | `claude/m07-release-docs`       | —            | Not started |
 
 ## Current state
 
-- **Current milestone:** M06 (Testing & Security).
-- **Completed issues (implementation done, awaiting review/merge):** #2–#10 (PR #42); #11–#15 (PR #43); #17–#20 (PR #44); #21, #23–#27 (M04 PR: secure loopback server, React dashboard, 13 Playwright E2E tests, 12 server security tests, 12/12 packaging checks); #28–#32 (M05 PR: runtime inventory with usage confidence, app leftovers with evidence scores, opt-in large files, report-only device backups, AI rule catalogue).
+- **Current milestone:** M07 (Release & Docs).
+- **Completed issues (implementation done, awaiting review/merge):** #2–#10 (PR #42); #11–#15 (PR #43); #17–#20 (PR #44); #21, #23–#27 (M04 PR: secure loopback server, React dashboard, 13 Playwright E2E tests, 12 server security tests, 12/12 packaging checks); #28–#32 (M05 PR: runtime inventory with usage confidence, app leftovers with evidence scores, opt-in large files, report-only device backups, AI rule catalogue); #33, #35–#37 (M06 PR: regression suite, privacy and cross-origin tests, freed-space validation, coverage gates, audit, benchmark, release checklist). #34 partially: matrix and checklist written; macOS hardware run pending.
 - **Awaiting maintainer:** #16 requires a recorded manual approval before destructive commands are considered enabled for release; the code keeps read-only default and dry-run everywhere.
 - **Partially blocked:** #1 (legacy script not supplied; category audit done).
 - **Verification:** `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test` — see PR for output.
 - **Blockers:** none for implementation. Approval needed later for: npm publish, release tags, real cleanup on the maintainer's Mac, macOS hardware verification.
-- **Next action:** M06 testing and security hardening on `claude/m06-testing-security` (#33–#37).
+- **Next action:** M07 release and docs on `claude/m07-release-docs` (#38–#41).
 
 ## Decisions log
 
