@@ -278,6 +278,16 @@ test('privacy mode masks the home folder in every path', async ({ page }) => {
 
 test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page }) => {
   const nm = path.join(env().projects, 'web-app', 'node_modules');
+  page.on('response', async (r) => {
+    if (!r.url().includes('/api/')) return;
+    let extra = '';
+    if (r.url().includes('/api/scans/latest'))
+      extra = ' scanId=' + (await r.json().catch(() => ({}))).scanId;
+    console.log(
+      `DIAG ${Date.now() % 100000} ${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}${extra}`,
+    );
+  });
+  page.on('console', (m) => console.log('DIAG console ' + m.text()));
   await page.goto('/#/explorer');
   // Wait for the scan to load (it preselects the recommended items) before clearing.
   await expect(page.getByRole('checkbox', { name: /^Select / }).first()).toBeVisible();
@@ -291,8 +301,20 @@ test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page
   await expect(page.getByTestId('selection-summary').first()).toHaveText(/^0 selected/);
   await page.getByLabel('Search', { exact: true }).fill('web-app/node_modules');
   await page.getByRole('checkbox', { name: 'Select web-app/node_modules' }).check();
+  console.log(
+    'DIAG after check ' +
+      (Date.now() % 100000) +
+      ': ' +
+      (await page.getByTestId('selection-summary').first().innerText()),
+  );
   await page.getByRole('button', { name: /Review cleanup/ }).click();
   await expect(page.getByRole('heading', { name: '1. Review selection' })).toBeVisible();
+  console.log(
+    'DIAG cleanup page ' +
+      (Date.now() % 100000) +
+      ': ' +
+      (await page.getByTestId('selection-summary').first().innerText()),
+  );
   await page.getByRole('button', { name: 'Generate cleanup plan' }).click();
   await expect(page.getByRole('heading', { name: '3. Review plan' })).toBeVisible();
   await page.getByRole('button', { name: 'Dry run' }).click();
