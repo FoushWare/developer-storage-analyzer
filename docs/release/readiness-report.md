@@ -36,6 +36,8 @@ Also fixed after the remediation: saving one setting reset all the others (Zod 4
 
 ## Known issues (not blocking, not fixed in the beta)
 
+Accepted by the maintainer for the beta on 2026-12-10. Follow-up for the next release: #52.
+
 | Issue                                                                                                              | Severity                                                                                | Reproduction                                                                                                              | Proposed fix                                                                                                                   |
 | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | The live progress panel can stay on "Starting · 0 · 0" with a Cancel button after a reload during a very fast scan | Low (display only; the scan finished and its result is saved; the next reload shows it) | Open the dashboard and reload 30–50 ms later; on the M2, 3 of 40 at `50ec909` and 4 of 40 at `f72dcc8` (not a regression) | Stop reporting a scan as active once it is saving, or have the dashboard re-check `/api/scans/active` while the panel is shown |

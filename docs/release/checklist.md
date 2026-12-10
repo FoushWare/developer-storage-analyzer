@@ -41,6 +41,25 @@ The PRs are stacked: each one's base is the branch of the one before. Merge from
 
 Before each merge, check that its CI is green and that the PR's base is the branch just merged (or `master`). Publish only from `master` after step 10.
 
+## Package must match the tested source
+
+The Mac acceptance tested the tarball built from `50ec909` (SHA-256 `6dd1daa7…3a1e`). Later commits change documentation only. Before publishing, prove the code you publish is the code that was tested:
+
+```sh
+git diff --stat 50ec909 HEAD -- packages apps scripts release tests pnpm-lock.yaml package.json   # expect: nothing
+pnpm install --frozen-lockfile && pnpm build
+shasum -a 256 dist/package/dist/cli.js dist/package/dist/dashboard/assets/*                       # compare with a build of 50ec909
+```
+
+Only `README.md` and `CHANGELOG.md` inside the tarball may differ. If anything under `dist/` differs, stop: the Mac acceptance must be run again.
+
+## Post-merge verification (before publishing)
+
+- [ ] `master` head equals the merge of #51; `git diff <#51 head> master` is empty.
+- [ ] CI is green on `master`.
+- [ ] `pnpm verify` and `pnpm test:e2e` pass on a clean clone of `master`.
+- [ ] The built `dist/` matches the tested build (section above).
+
 ## Publishing (maintainer only, after explicit approval)
 
 Run these from a clean checkout of the merged release commit:
@@ -64,3 +83,21 @@ Provenance: `npm publish --provenance` only works from a supported CI with OIDC 
 Rollback: `npm deprecate developer-storage-analyzer@0.1.0-beta.1 "<reason>"`. Unpublishing within 72 hours is possible, but it blocks reusing that version number.
 
 Report security issues privately as described in `SECURITY.md`.
+
+## Post-publication smoke test
+
+On a Mac, outside any checkout, with a throw-away data folder (`DSA_DATA_DIR=$(mktemp -d)`):
+
+- [ ] `npm view developer-storage-analyzer dist-tags` shows `beta: 0.1.0-beta.1` and no `latest`.
+- [ ] `npm view developer-storage-analyzer@0.1.0-beta.1 dist.integrity` matches the local `npm pack` of the release commit.
+- [ ] `npx developer-storage-analyzer@beta --version` prints `0.1.0-beta.1`.
+- [ ] `npx developer-storage-analyzer@beta doctor` and `scan --json --redact` complete (exit 0, or 4 for a documented partial result).
+- [ ] `npx developer-storage-analyzer@beta dashboard` opens on 127.0.0.1 and runs one read-only scan.
+- [ ] `clean --dry-run` changes nothing. Do not run a real cleanup as part of the smoke test.
+
+## Rollback
+
+- A broken beta: `npm deprecate developer-storage-analyzer@0.1.0-beta.1 "<reason>; use <next version>"`, then publish a fixed `0.1.0-beta.2` with `--tag beta`.
+- If `latest` was set by mistake: `npm dist-tag rm developer-storage-analyzer latest` (or point it at a safe version).
+- Unpublish only within 72 hours and only for a serious problem (for example a leaked secret); the version number can never be reused.
+- Mark the GitHub pre-release as such in its notes, or delete it and its tag if the npm version was unpublished.

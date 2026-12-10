@@ -6,7 +6,7 @@ Developer Storage Analyzer scans for `node_modules`, build outputs, package-mana
 
 **Scans are read-only.** Nothing is ever deleted unless you review and approve a cleanup plan, and the default action moves items to the Trash.
 
-> **Status: public beta candidate (0.1.0-beta.1, not yet published).** macOS is the target platform but has not yet been verified on real Mac hardware; Linux support is experimental. See [compatibility](docs/compatibility.md) and the [known beta limitations](#beta-limitations).
+> **Status: public beta candidate (0.1.0-beta.1, not yet published).** Verified on one Apple Silicon Mac (Apple M2, macOS 26.6.2); other Macs and macOS versions are expected to work but are not verified yet. Linux support is experimental. See [compatibility](docs/compatibility.md) and the [known beta limitations](#beta-limitations).
 
 ![Overview page of the dashboard](docs/screenshots/overview-light.png)
 
@@ -103,7 +103,9 @@ Risk is a judgement about regeneration cost, not a promise. Nothing here is "alw
 
 ## Beta limitations
 
-- Not yet verified on real macOS hardware. The [macOS acceptance test](docs/release/macos-acceptance.md) is the gate for that claim.
+- Verified on one Apple M2 with macOS 26.6.2 ([macOS acceptance test](docs/release/macos-acceptance.md)). Intel Macs and other macOS versions are not verified yet.
+- Moving items to the real Trash was not verified on the Mac: on recent macOS your terminal may need Full Disk Access, and without it the action fails safely with nothing deleted.
+- Known issue: after a reload during a very fast scan the progress panel can stay on "Starting"; reload the page to see the saved result.
 - `docker container prune` (stopped containers can hold data) and `ollama rm` (model weights) are **disabled** in this beta. Those items are report-only and show the command for you to run yourself.
 - Runtime and app-leftover results are evidence-based estimates, not certainties.
 - The tool never empties the Trash; space from Trash cleanups is released only when you empty it.
