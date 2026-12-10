@@ -252,13 +252,19 @@ jobs:
             echo "$PACKAGE@$VERSION already exists with different contents ($OUT). Stopping."; exit 1
           fi
           if ! printf '%s\n' "$OUT" | grep -q E404; then echo "Could not check npm:"; printf '%s\n' "$OUT"; exit 1; fi
+          # Does the package exist at all? OIDC trusted publishing cannot create a new package.
+          if ! npm view "$PACKAGE" name --registry="$REGISTRY" > /dev/null 2>&1 && [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "$PACKAGE is not on npm yet and no NPM_TOKEN secret is available to this job (environment npm-release)."
+            echo "The first publish needs that bootstrap token; OIDC only works once the package exists."
+            exit 1
+          fi
           if [ -n "$NODE_AUTH_TOKEN" ]; then
             printf '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}\n' > "$HOME/.npmrc"
             echo "Using the bootstrap token (first publish)."
           else
             echo "Using OIDC trusted publishing."
           fi
-          npm publish "release/$FILE" --tag "$DIST_TAG" --access public --registry="$REGISTRY"
+          npm publish "./release/$FILE" --tag "$DIST_TAG" --access public --registry="$REGISTRY"
           rm -f "$HOME/.npmrc"
 
       - name: Verify the registry
