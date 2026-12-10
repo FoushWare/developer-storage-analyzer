@@ -200,6 +200,46 @@ try {
     });
     check('dashboard launches and local API works from the installed package', ok.ok, ok.detail);
   }
+
+  // The macOS acceptance harness must keep its own npm records out of the real npm cache
+  // (#57). Run it against this tarball with a sentinel home and compare that home's npm
+  // cache afterwards. The harness refuses to run as root, so this is skipped there.
+  if (process.getuid?.() === 0) {
+    console.log('SKIP  acceptance harness leaves the real npm cache untouched (running as root)');
+  } else {
+    const sentinelHome = path.join(work, 'sentinel-home');
+    const sentinel = path.join(sentinelHome, '.npm', '_cacache', 'index-v5', 'sentinel');
+    await fs.mkdir(path.dirname(sentinel), { recursive: true });
+    await fs.writeFile(sentinel, 'sentinel\n');
+    const harnessCwd = path.join(work, 'harness');
+    await fs.mkdir(harnessCwd);
+    const env = { ...process.env, HOME: sentinelHome };
+    delete env.npm_config_cache;
+    delete env.NPM_CONFIG_CACHE;
+    const harness = await new Promise((resolve) => {
+      const child = spawn(
+        process.execPath,
+        [path.join(root, 'scripts', 'macos-acceptance.mjs'), tarball, '--allow-non-mac'],
+        { cwd: harnessCwd, env, stdio: ['ignore', 'pipe', 'pipe'] },
+      );
+      let out = '';
+      child.stdout.on('data', (d) => (out += d));
+      child.stderr.on('data', (d) => (out += d));
+      child.on('close', (code) => resolve({ code, out }));
+    });
+    const listFiles = async (dir) =>
+      (await fs.readdir(dir, { recursive: true, withFileTypes: true }))
+        .filter((e) => !e.isDirectory())
+        .map((e) => path.relative(dir, path.join(e.parentPath, e.name)))
+        .sort();
+    const npmFiles = await listFiles(path.join(sentinelHome, '.npm'));
+    const reported = /PASS\s+real npm cache .* unchanged by the whole run/.test(harness.out);
+    check(
+      'acceptance harness leaves the real npm cache untouched',
+      npmFiles.join(',') === '_cacache/index-v5/sentinel' && reported,
+      `harness exit ${harness.code}; sentinel npm cache files: ${npmFiles.join(', ')}${reported ? '' : '; unchanged check not reported as PASS'}`,
+    );
+  }
 } finally {
   await fs.rm(work, { recursive: true, force: true });
 }
