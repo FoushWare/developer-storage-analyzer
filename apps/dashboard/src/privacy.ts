@@ -12,7 +12,7 @@ import { tildify } from './format';
 export function useDisplayPath(): (p: string | null | undefined) => string {
   const { session, settings } = useStore();
   const home = session?.homeDir ?? '';
-  const privacy = Boolean(settings?.privacyMode);
+  const privacy = Boolean(settings?.privacyMode || session?.presentation);
   return useCallback(
     (p) => {
       if (!p) return '';

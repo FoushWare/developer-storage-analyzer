@@ -4,13 +4,14 @@ Only what has actually been run is marked verified. Everything else is a target,
 
 ## Platform matrix
 
-| Platform                                         | Status                                                             | Evidence                                               |
-| ------------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------ |
-| macOS 14 Sonoma / 15 Sequoia / 26, Apple Silicon | Target platform, **not yet verified on hardware**                  | Needs a manual run by the maintainer (checklist below) |
-| macOS, Intel                                     | Target, not yet verified                                           | Same                                                   |
-| macOS on GitHub Actions (`macos-latest`)         | Available as an opt-in CI job (`workflow_dispatch`, input `macos`) | Not run yet: uses 10× Actions minutes on private repos |
-| Linux x64 (Ubuntu, Node 22 and 24)               | Experimental support; verified in CI and the dev container         | CI `verify` and `e2e` jobs; dev container (Node 22.23) |
-| Windows                                          | Unsupported: exits with code 3 and a clear message                 | `cli.test.ts`                                          |
+| Platform                                     | Status                                                             | Evidence                                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| macOS 26.6.2, Apple M2, 8 GB                 | **Verified** (fixture home and read-only real-home scan)           | [macOS acceptance](release/macos-acceptance.md) at `50ec909` (PR #51), report in #34 |
+| Other macOS versions (14, 15), Apple Silicon | Target, not yet verified                                           | Needs a manual run (checklist below)                                                 |
+| macOS, Intel                                 | Target, not yet verified                                           | Same                                                                                 |
+| macOS on GitHub Actions (`macos-latest`)     | Available as an opt-in CI job (`workflow_dispatch`, input `macos`) | Not run yet: uses 10× Actions minutes on private repos                               |
+| Linux x64 (Ubuntu, Node 22 and 24)           | Experimental support; verified in CI and the dev container         | CI `verify` and `e2e` jobs; dev container (Node 22.23)                               |
+| Windows                                      | Unsupported: exits with code 3 and a clear message                 | `cli.test.ts`                                                                        |
 
 Node.js `>=22.12` is required (`engines`). The package has no runtime dependencies and no install scripts.
 
@@ -27,13 +28,13 @@ Node.js `>=22.12` is required (`engines`). The package has no runtime dependenci
 
 ## Cleanup capabilities in the 0.1 beta
 
-| Capability                                                                                                            | Beta status  | Verified so far                                               |
-| --------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------- |
-| Move to Trash (same-volume rename into `~/.Trash`)                                                                    | Enabled      | Linux fixtures; macOS via the acceptance `--trash-test`       |
-| Permanent delete (typed confirmation, never for personal files)                                                       | Enabled      | Fixtures, adversarial symlink and race tests                  |
-| Tool cleanups: npm, pnpm, Yarn, Homebrew, Go, uv, `simctl delete unavailable`, Docker build cache and dangling images | Enabled      | Argument vectors with a fake runner; real tools not run in CI |
-| `docker container prune` (stopped containers can hold data)                                                           | **Disabled** | Report-only, command shown                                    |
-| `ollama rm <model>` (AI model weights)                                                                                | **Disabled** | Report-only, command shown                                    |
+| Capability                                                                                                            | Beta status  | Verified so far                                                                                                                         |
+| --------------------------------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Move to Trash (same-volume rename into `~/.Trash`)                                                                    | Enabled      | Linux fixtures; on the M2 the real Trash returned EPERM without Full Disk Access (fails safely); `--trash-test` not yet run with access |
+| Permanent delete (typed confirmation, never for personal files)                                                       | Enabled      | Fixtures, adversarial symlink and race tests                                                                                            |
+| Tool cleanups: npm, pnpm, Yarn, Homebrew, Go, uv, `simctl delete unavailable`, Docker build cache and dangling images | Enabled      | Argument vectors with a fake runner; real tools not run in CI                                                                           |
+| `docker container prune` (stopped containers can hold data)                                                           | **Disabled** | Report-only, command shown                                                                                                              |
+| `ollama rm <model>` (AI model weights)                                                                                | **Disabled** | Report-only, command shown                                                                                                              |
 
 ## Manual macOS verification checklist
 

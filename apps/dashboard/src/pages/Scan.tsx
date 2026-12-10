@@ -3,37 +3,21 @@ import { api } from '../api';
 import { useStore } from '../store';
 import { useDisplayPath } from '../privacy';
 import { DEVELOPER_CATEGORIES, bytes, CATEGORY_LABELS, duration } from '../format';
-import { Notice, ProgressBar, Section } from '../components/ui';
-
-const PHASES: Record<string, string> = {
-  preparing: 'Preparing',
-  'known-locations': 'Checking known cache locations and tools',
-  projects: 'Discovering projects',
-  'native-tools': 'Querying developer tools',
-  sizing: 'Measuring sizes',
-  classifying: 'Classifying',
-  done: 'Finishing',
-};
+import { Notice, Section } from '../components/ui';
+import { LiveScanPanel } from '../components/LiveScan';
 
 export function Scan() {
-  const { live, startScan, cancelScan, scan, error, settings } = useStore();
+  const { live, startScan, scan, error, settings } = useStore();
   const [roots, setRoots] = useState<string[]>([]);
   const [newRoot, setNewRoot] = useState('');
   const [cats, setCats] = useState<string[]>([]);
-  const [now, setNow] = useState(Date.now());
   const dp = useDisplayPath();
 
   useEffect(() => {
     api.defaultRoots().then((r) => setRoots(r.roots));
   }, [settings]);
-  useEffect(() => {
-    if (!live) return;
-    const t = setInterval(() => setNow(Date.now()), 500);
-    return () => clearInterval(t);
-  }, [live]);
 
   const running = Boolean(live);
-  const elapsed = live ? Math.max(live.elapsedMs, now - live.startedAt) : 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -116,11 +100,7 @@ export function Scan() {
         title={running ? 'Scanning…' : 'Run a scan'}
         description="Read-only. Nothing is modified."
         actions={
-          running ? (
-            <button className="btn btn-danger" onClick={() => cancelScan()}>
-              Cancel scan
-            </button>
-          ) : (
+          running ? null : (
             <button
               className="btn btn-primary"
               onClick={() => startScan(roots, cats)}
@@ -132,64 +112,7 @@ export function Scan() {
         }
       >
         {live ? (
-          <div className="flex flex-col gap-3" aria-live="polite">
-            <ProgressBar indeterminate />
-            <p className="muted text-xs">
-              The total amount of work is unknown in advance, so progress is shown as activity
-              rather than a percentage.
-            </p>
-            <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
-              <div>
-                <dt className="muted text-xs uppercase">Phase</dt>
-                <dd>{live.phase ? PHASES[live.phase] : 'Starting'}</dd>
-              </div>
-              <div>
-                <dt className="muted text-xs uppercase">Current scanner</dt>
-                <dd>{live.currentScanner ?? '—'}</dd>
-              </div>
-              <div>
-                <dt className="muted text-xs uppercase">Elapsed</dt>
-                <dd className="tabular">{duration(elapsed)}</dd>
-              </div>
-              <div>
-                <dt className="muted text-xs uppercase">Folders · candidates</dt>
-                <dd className="tabular">
-                  {live.directoriesVisited.toLocaleString()} · {live.candidatesFound}
-                </dd>
-              </div>
-            </dl>
-            {live.currentPath && (
-              <p className="muted truncate text-xs" title={dp(live.currentPath)}>
-                {dp(live.currentPath)}
-              </p>
-            )}
-            {live.recent.length > 0 && (
-              <div>
-                <h3 className="text-sm font-semibold">Recently discovered</h3>
-                <ul className="muted text-sm">
-                  {live.recent.map((r, i) => (
-                    <li key={i}>
-                      {r.name} — {bytes(r.size)}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {live.warnings.length > 0 && (
-              <details>
-                <summary className="cursor-pointer text-sm">
-                  {live.warnings.length} warning(s) so far
-                </summary>
-                <ul className="muted mt-1 text-xs">
-                  {live.warnings.slice(0, 50).map((w, i) => (
-                    <li key={i}>
-                      [{w.code}] {dp(w.path)} {dp(w.message)}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-          </div>
+          <LiveScanPanel />
         ) : scan ? (
           <ScanOutcome />
         ) : (
@@ -201,7 +124,7 @@ export function Scan() {
 }
 
 function ScanOutcome() {
-  const { scan } = useStore();
+  const { scan, lateCancel } = useStore();
   if (!scan) return null;
   const dp = useDisplayPath();
   const permission = scan.warnings.filter((w) => w.code === 'permission-denied');
@@ -214,6 +137,13 @@ function ScanOutcome() {
         {scan.totals.candidateCount} items, {bytes(scan.totals.allocatedBytes)} on disk,{' '}
         {bytes(scan.totals.reclaimableBytes)} estimated reclaimable.
       </Notice>
+      {(lateCancel === scan.scanId ||
+        scan.warnings.some((w) => w.message.startsWith('Cancel arrived after'))) && (
+        <Notice tone="info">
+          Cancel arrived after the scan had finished, so it was not applied. These results are
+          complete.
+        </Notice>
+      )}
       {permission.length > 0 && (
         <Notice tone="warning">
           {permission.length} location(s) could not be read (permission denied). On macOS, protected

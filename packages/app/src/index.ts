@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs/promises';
 import {
   Approval,
+  type AutoScanStatus,
   type BrowseResult,
   type MeasureResult,
   type CleanupEvent,
@@ -54,6 +55,10 @@ export interface AppOptions {
   now?: () => Date;
 }
 
+/** Warning added when Cancel reaches a scan that had already finished. */
+export const LATE_CANCEL_MESSAGE =
+  'Cancel arrived after the scan had finished, so it was not applied. These results are complete.';
+
 export class AppError extends Error {
   constructor(
     readonly code: string,
@@ -71,6 +76,8 @@ interface ActiveScan {
   startedAt: string;
   events: ScanEvent[];
   done: Promise<ScanResult>;
+  /** Set once every scanner has finished and the result is being saved. */
+  finishing?: boolean;
 }
 
 /**
@@ -89,6 +96,11 @@ export class App {
   private readonly plans = new Map<string, CleanupPlan>();
   private readonly executedPlans = new Set<string>();
   private active: ActiveScan | null = null;
+  /** Set while startScan is between its checks and registering the scan (no duplicates). */
+  private starting = false;
+  /** The launch scan of this dashboard process, claimed once (refreshes and tabs join it). */
+  private launchScan: Promise<AutoScanStatus> | null = null;
+  private launchScanId: string | null = null;
   private lastScan: ScanResult | null = null;
   private executing = false;
   private readonly now: () => Date;
@@ -134,10 +146,25 @@ export class App {
   async updateSettings(patch: SettingsPatch): Promise<Settings> {
     const current = await this.getSettings();
     const next = Settings.parse({ ...current, ...patch });
-    next.scanRoots = next.scanRoots.map((r) => this.resolveUserPath(r));
-    next.exclusions = next.exclusions.map((r) => this.resolveUserPath(r));
+    next.scanRoots = next.scanRoots.map((r) => this.resolveSettingsPath(r));
+    next.exclusions = next.exclusions.map((r) => this.resolveSettingsPath(r));
     await this.settingsStore.save(next);
     return next;
+  }
+
+  /**
+   * Saved scan roots and exclusions are folders, not patterns. They must be absolute or
+   * start with `~`: a relative entry (such as `node_modules` or a glob) would otherwise be
+   * resolved against whatever folder the server happened to start in.
+   */
+  private resolveSettingsPath(p: string): string {
+    const t = p.trim();
+    if (!(t === '~' || t.startsWith('~/') || path.isAbsolute(t)))
+      throw new AppError(
+        'invalid-path',
+        `"${t}" is not a folder path. Use an absolute path or one starting with ~/ (patterns are not supported).`,
+      );
+    return this.resolveUserPath(t);
   }
 
   /** Expand `~` and validate an absolute path supplied by the user. */
@@ -208,13 +235,94 @@ export class App {
 
   async startScan(
     req: ScanRequest = {},
-    opts: { signal?: AbortSignal; onEvent?: (e: ScanEvent) => void } = {},
+    opts: {
+      signal?: AbortSignal;
+      onEvent?: (e: ScanEvent) => void;
+      /** Launch scan: exactly these roots (may be empty: caches only) and no opt-in scanners. */
+      launch?: { roots: string[] };
+    } = {},
   ): Promise<{ scanId: string; done: Promise<ScanResult> }> {
-    if (this.active) throw new AppError('scan-in-progress', 'A scan is already running', 409);
+    if (this.active || this.starting)
+      throw new AppError('scan-in-progress', 'A scan is already running', 409);
+    this.starting = true;
+    try {
+      return await this.startScanUnlocked(req, opts);
+    } finally {
+      this.starting = false;
+    }
+  }
+
+  /**
+   * Folders the launch scan searches for projects: the configured scan roots, else the
+   * conventional project folders that exist. Never the whole home folder: with none of
+   * those present the launch scan checks only the known cache locations.
+   */
+  async launchRoots(settings?: Settings): Promise<string[]> {
+    const s = settings ?? (await this.getSettings());
+    if (s.scanRoots.length) return s.scanRoots;
+    const roots = await this.defaultRoots({ ...s, scanRoots: [] });
+    return roots.length === 1 && roots[0] === this.platform.homeDir ? [] : roots;
+  }
+
+  /**
+   * The read-only scan the dashboard starts when it opens. Claimed once per process, so
+   * a refresh, a reconnect or a second tab joins the running scan or sees its result
+   * instead of starting another. Never starts cleanup and never runs opt-in scanners.
+   */
+  autoScan(): Promise<AutoScanStatus> {
+    if (this.launchScan) {
+      return this.launchScan.then(async (first) => {
+        if (first.state === 'disabled') return first;
+        const roots = first.roots;
+        const a = this.active;
+        return a
+          ? { state: 'running', scanId: a.scanId, roots, personalScannersIncluded: false }
+          : {
+              state: 'already-ran',
+              scanId: this.launchScanId,
+              roots,
+              personalScannersIncluded: false,
+            };
+      });
+    }
+    const claim = (async (): Promise<AutoScanStatus> => {
+      const settings = await this.getSettings();
+      const roots = await this.launchRoots(settings);
+      const base = { roots, personalScannersIncluded: false as const };
+      if (!settings.autoScanOnLaunch) {
+        this.launchScan = null; // turning it on later in this session can still start one
+        return { ...base, state: 'disabled', scanId: null };
+      }
+      if (this.active || this.starting) {
+        this.launchScanId = this.active?.scanId ?? null;
+        return { ...base, state: 'running', scanId: this.launchScanId };
+      }
+      const { scanId, done } = await this.startScan({}, { launch: { roots } });
+      done.catch(() => undefined);
+      this.launchScanId = scanId;
+      return { ...base, state: 'started', scanId };
+    })();
+    this.launchScan = claim;
+    claim.catch(() => {
+      this.launchScan = null;
+    });
+    return claim;
+  }
+
+  private async startScanUnlocked(
+    req: ScanRequest,
+    opts: {
+      signal?: AbortSignal;
+      onEvent?: (e: ScanEvent) => void;
+      launch?: { roots: string[] };
+    },
+  ): Promise<{ scanId: string; done: Promise<ScanResult> }> {
     const settings = await this.getSettings();
-    const roots = req.roots?.length
-      ? req.roots.map((r) => this.resolveUserPath(r))
-      : await this.defaultRoots(settings);
+    const roots = opts.launch
+      ? opts.launch.roots
+      : req.roots?.length
+        ? req.roots.map((r) => this.resolveUserPath(r))
+        : await this.defaultRoots(settings);
     for (const s of req.scanners ?? [])
       if (!this.registry.has(s)) throw new AppError('unknown-scanner', `Unknown scanner: ${s}`);
     const controller = new AbortController();
@@ -234,7 +342,7 @@ export class App {
       categories: req.categories,
       scannerIds: req.scanners,
       disabledScanners: settings.disabledScanners,
-      enabledScanners: settings.enabledScanners,
+      enabledScanners: opts.launch ? [] : settings.enabledScanners,
       concurrency: settings.concurrency,
       signal: controller.signal,
       onEvent: (e) => {
@@ -245,6 +353,19 @@ export class App {
       },
     })
       .then(async (result) => {
+        // From here on a Cancel cannot change anything: cancelScan() says so.
+        if (this.active?.scanId === scanId) this.active.finishing = true;
+        if (controller.signal.aborted && result.status === 'completed') {
+          // The cancel arrived after the last scanner finished: say so instead of
+          // implying the scan stopped early. The results are complete.
+          result.warnings.push({
+            code: 'other',
+            message: LATE_CANCEL_MESSAGE,
+            path: null,
+            scannerId: null,
+          });
+          result.warningCount = result.warnings.length;
+        }
         this.lastScan = result;
         await this.lastScanStore.save(result).catch(() => undefined);
         await this.recordScan(result, settings).catch(() => undefined);
@@ -257,10 +378,19 @@ export class App {
     return { scanId, done };
   }
 
+  /**
+   * Cancel the running scan. Returns false when there is none, or when it has already
+   * finished scanning and is only saving its (complete) result.
+   */
   cancelScan(): boolean {
-    if (!this.active) return false;
+    if (!this.active || this.active.finishing) return false;
     this.active.controller.abort();
     return true;
+  }
+
+  /** Resolves once the running scan, if any, has finished and saved its result. */
+  async settle(): Promise<void> {
+    await this.active?.done.catch(() => undefined);
   }
 
   async getLastScan(): Promise<ScanResult | null> {

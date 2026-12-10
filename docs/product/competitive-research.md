@@ -17,7 +17,7 @@ Research date: **2026-12-09**. Sources are listed at the end; claims are limited
 - `npm view developer-storage-analyzer` returned **404 Not Found on 2026-12-09**, so the name appears available. Availability must be re-checked immediately before publishing (#41); it is not reserved.
 - Distribution: a single npm package with a `bin` entry, bundled internal workspace packages, and prebuilt dashboard assets. No global install, Electron or native modules.
 - Node.js: `engines.node >=22.12.0`. Node 20 reached end of life in April 2026; Node 22 is in maintenance LTS and Node 24 is active LTS (nodejs.org release schedule). Commander 15 also requires Node >=22.12.
-- License: no license existed in the repository. **MIT is proposed** (permissive, common for npm CLIs, compatible with all runtime dependencies: Commander MIT, Zod MIT, React MIT, Recharts MIT). Recorded in ADR-0006; to be confirmed by the maintainer before release.
+- License: no license existed in the repository. **MIT is proposed** (permissive, common for npm CLIs, compatible with all runtime dependencies: Commander MIT, Zod MIT, React MIT, Recharts MIT). Recorded in ADR-0006; confirmed by the maintainer on 2026-12-10.
 
 ## Sources
 

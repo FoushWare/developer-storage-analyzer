@@ -6,6 +6,7 @@ import { useDisplayPath } from '../privacy';
 import { DEVELOPER_CATEGORIES, bytes, CATEGORY_LABELS, RISKS, sizeLabel, when } from '../format';
 import { Empty, Modal, Notice, RiskBadge, Section } from '../components/ui';
 import { FileBrowser } from '../components/FileBrowser';
+import { OriginBadge, SelectionControls } from '../components/Recommended';
 import { StorageTreemap } from '../components/StorageTreemap';
 import { copyText } from '../privacy';
 
@@ -69,7 +70,7 @@ function CandidatesView({
   go: (p: string) => void;
   onDetails: (c: Candidate) => void;
 }) {
-  const { scan, selection, toggle, setSelection } = useStore();
+  const { scan, selection, toggle, setSelection, originOf } = useStore();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
   const [risk, setRisk] = useState('');
@@ -248,9 +249,8 @@ function CandidatesView({
       </Section>
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span>
-          {selection.size} selected ({selectedInView} in view)
-        </span>
+        <SelectionControls candidates={scan?.candidates ?? []} />
+        <span className="muted">({selectedInView} selected in view)</span>
         <button
           className="btn"
           onClick={() =>
@@ -319,7 +319,10 @@ function CandidatesView({
               </thead>
               <tbody>
                 {g.items.map((c) => (
-                  <tr key={c.id}>
+                  <tr
+                    key={c.id}
+                    className={originOf(c.id) === 'recommended' ? 'row-rec' : undefined}
+                  >
                     <td>
                       <input
                         type="checkbox"
@@ -341,6 +344,9 @@ function CandidatesView({
                             Personal
                           </span>
                         )}
+                        <span className="ml-2 align-middle font-normal">
+                          <OriginBadge id={c.id} />
+                        </span>
                       </div>
                       <div
                         className="muted truncate text-xs"
@@ -534,6 +540,11 @@ export function CandidateDetails({
             </dd>
             <dt className="muted">Regenerate</dt>
             <dd>{c.regeneration}</dd>
+            <dt className="muted">Recommendation</dt>
+            <dd data-testid="recommendation-reason">
+              {c.recommendation.recommended ? '★ Recommended: ' : 'Not recommended: '}
+              {c.recommendation.reason}
+            </dd>
           </dl>
           {c.safetyNotes.length > 0 && (
             <Notice tone="warning">

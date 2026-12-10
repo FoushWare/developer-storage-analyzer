@@ -21,8 +21,8 @@ describe('settings patches', () => {
 
   it('keeps every other saved setting when one is changed', async () => {
     await app.updateSettings({
-      autoOpenBrowser: false,
-      riskPreference: 'balanced',
+      autoScanOnLaunch: false,
+      recommendSelection: false,
       scanRoots: [fx.projects],
       exclusions: [fx.home + '/Projects/keep'],
       disabledScanners: ['docker'],
@@ -32,11 +32,23 @@ describe('settings patches', () => {
     await app.updateSettings(SettingsPatch.parse({ privacyMode: true }));
     const s = await app.getSettings();
     expect(s.privacyMode).toBe(true);
-    expect(s.autoOpenBrowser).toBe(false);
-    expect(s.riskPreference).toBe('balanced');
+    expect(s.autoScanOnLaunch).toBe(false);
+    expect(s.recommendSelection).toBe(false);
     expect(s.scanRoots).toEqual([fx.projects]);
     expect(s.exclusions).toEqual([fx.home + '/Projects/keep']);
     expect(s.disabledScanners).toEqual(['docker']);
     expect(s.theme).toBe('dark');
+  });
+
+  it('refuses relative or pattern entries for saved folders, so nothing depends on the working folder', async () => {
+    for (const bad of ['**/x/**', 'node_modules', './Projects'])
+      await expect(app.updateSettings({ exclusions: [bad] })).rejects.toMatchObject({
+        code: 'invalid-path',
+      });
+    await expect(app.updateSettings({ scanRoots: ['Projects'] })).rejects.toMatchObject({
+      code: 'invalid-path',
+    });
+    const s = await app.updateSettings({ exclusions: ['~/Projects/keep'] });
+    expect(s.exclusions).toEqual([fx.home + '/Projects/keep']);
   });
 });

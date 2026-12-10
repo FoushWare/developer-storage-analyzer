@@ -144,6 +144,14 @@ export const Candidate = z.object({
     .default(null),
   /** Project artifact kind, used to keep project totals in sync after cleanup. */
   artifactKind: z.enum(['dependencies', 'build', 'cache']).nullable().default(null),
+  /**
+   * Dashboard "Recommended cleanup" verdict, decided by `packages/safety` after the scan.
+   * Only verified low-risk, eligible, reproducible items are recommended. Results saved by
+   * older versions have no verdict and are treated as not recommended.
+   */
+  recommendation: z
+    .object({ recommended: z.boolean(), reason: z.string() })
+    .default({ recommended: false, reason: 'Not evaluated by this version' }),
 });
 export type Candidate = z.infer<typeof Candidate>;
 
@@ -256,8 +264,25 @@ export const ScanRequest = z.object({
   roots: z.array(z.string().min(1)).max(64).optional(),
   categories: z.array(Category).optional(),
   scanners: z.array(z.string()).optional(),
+  /** `launch`: the launch-scan scope (default developer locations, no opt-in scanners). */
+  scope: z.enum(['launch']).optional(),
 });
 export type ScanRequest = z.infer<typeof ScanRequest>;
+
+/** Outcome of `POST /api/scans/auto` (the scan the dashboard starts on launch). */
+export const AutoScanStatus = z.object({
+  /**
+   * started: this call started the scan · running: a scan is already running (joined) ·
+   * already-ran: this dashboard process already ran its launch scan · disabled: turned off in Settings.
+   */
+  state: z.enum(['started', 'running', 'already-ran', 'disabled']),
+  scanId: z.string().nullable(),
+  /** Folders searched for projects. Known cache locations are always checked. */
+  roots: z.array(z.string()),
+  /** Opt-in (personal) scanners are never part of the launch scan. */
+  personalScannersIncluded: z.literal(false),
+});
+export type AutoScanStatus = z.infer<typeof AutoScanStatus>;
 
 export const ScanPhase = z.enum([
   'preparing',
@@ -435,6 +460,13 @@ export const Settings = z.object({
    * sharing and recordings. Full paths stay available locally via Copy path.
    */
   privacyMode: z.boolean().default(false),
+  /**
+   * Start a read-only scan of the default developer locations when the dashboard opens.
+   * Opt-in personal scanners never run automatically. Cleanup never starts automatically.
+   */
+  autoScanOnLaunch: z.boolean().default(true),
+  /** Preselect the "Recommended cleanup" items (verified low risk only) after a scan. */
+  recommendSelection: z.boolean().default(true),
 });
 export type Settings = z.infer<typeof Settings>;
 
@@ -552,6 +584,7 @@ export const BETA_DISABLED_NATIVE_ADAPTERS: readonly string[] = Object.freeze([
 export const OLLAMA_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\-/]*(:[A-Za-z0-9._-]+)?$/;
 
 export { redactPath } from './redact.ts';
+export { isStrictlyInside, outermostOnly, selectionEstimate } from './selection.ts';
 
 // ---------------------------------------------------------------- file browser
 

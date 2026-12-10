@@ -232,3 +232,18 @@ dialog::backdrop {
 .linklike:hover {
   text-decoration: underline;
 }
+
+/* Selection origin: recommended (accent outline) vs chosen by the user (solid). Text
+   stays in text inks; the outline/fill carries the distinction, plus the ★/✓ glyph. */
+.chip-rec {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.chip-user {
+  border-color: var(--ink-2);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+tr.row-rec > td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}

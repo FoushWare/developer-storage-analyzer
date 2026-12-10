@@ -1,4 +1,5 @@
 import type {
+  Candidate,
   Category,
   CleanupMethod,
   NativeCommand,
@@ -170,4 +171,11 @@ export interface SafetyPolicy {
     raw: RawCandidate,
     ctx: { knownScanner: boolean; projectRoots: ReadonlySet<string> },
   ): SafetyDecision;
+  /**
+   * "Recommended cleanup" verdicts for the finished candidate list. Optional so test
+   * doubles can omit it; without it nothing is recommended (fail closed).
+   */
+  recommend?(
+    candidates: readonly Candidate[],
+  ): ReadonlyMap<string, { recommended: boolean; reason: string }>;
 }

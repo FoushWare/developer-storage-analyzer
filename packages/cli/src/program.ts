@@ -46,7 +46,14 @@ export interface CliIO {
 export interface DashboardLauncher {
   (
     app: App,
-    opts: { port: number; open: boolean; io: CliIO; signal: AbortSignal },
+    opts: {
+      port: number;
+      open: boolean;
+      io: CliIO;
+      signal: AbortSignal;
+      /** Recording preset: dark theme and privacy masking for this session only. */
+      presentation?: boolean;
+    },
   ): Promise<number>;
 }
 
@@ -450,6 +457,10 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
       return n;
     })
     .option('--no-open', 'do not open a browser')
+    .option(
+      '--presentation',
+      'recording preset for this session only: dark theme and privacy masking (settings unchanged)',
+    )
     .action(async (opts) => {
       experimentalBanner();
       const a = getApp();
@@ -466,6 +477,7 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
           open: opts.open !== false && settings.autoOpenBrowser && interactive,
           io,
           signal: ac.signal,
+          presentation: Boolean(opts.presentation) || process.env.DSA_PRESENTATION === '1',
         });
         throw new ExitError(code);
       } finally {

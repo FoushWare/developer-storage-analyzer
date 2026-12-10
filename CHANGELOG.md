@@ -8,6 +8,31 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 First public beta. Published with the npm `beta` dist-tag (not `latest`) once approved.
 
+### Added (scan on launch and recommended selection)
+
+- **Scan on launch:** opening the dashboard starts one read-only scan of the default developer locations from the Overview (configured scan roots, else conventional project folders; never the whole home), with live totals by category, Cancel (partial results kept) and Rescan. Refreshes, reconnects and other tabs join it. Opt-in personal scanners never run automatically. Setting: _Scan automatically on launch_.
+- **Recommended cleanup:** only eligible, low-risk, Trash-able, regenerable items with measured, unshared sizes are preselected; personal data, app data (including caches under Application Support), AI models, runtimes, backups, Docker, tool clean commands and nested duplicates never are. Recommended and user-chosen items are labelled apart; _Select recommended_ / _Select none_; individual exclusions persist across rescans. Setting: _Preselect recommended items after a scan_.
+- Overview separates storage discovered, estimated reclaimable, selected for review, moved to Trash and space actually recovered.
+- `dsa dashboard --presentation`: dark theme and privacy masking for that session only (recordings).
+
+### Fixed (final acceptance)
+
+- A Cancel pressed while a finished scan was being saved was reported as accepted but did nothing. It is now refused (`cancelled: false`) and the result says the Cancel was not applied; the results are complete.
+- Stopping the dashboard now waits for a running scan to save its result, so history is never written after shutdown.
+- Saved scan locations and exclusions must be folder paths (absolute or starting with `~/`). Relative entries and patterns such as `**/x/**` are refused instead of being resolved against the folder the server started in.
+- Two scan requests in the same instant could both start; the second is now rejected.
+- The Cleanup page added nested selections twice in its estimate.
+- A Cancel that arrives after a scan has finished is now reported on the result instead of silently doing nothing.
+- When a newer scan arrives (a rescan, or a scan started in another tab), items you added to the selection yourself stay selected if they are still eligible; before, the selection fell back to the recommended items only.
+- The settings fix from 0.1.0-beta.1 also keeps "Scan automatically on launch" and "Preselect recommended items" when another setting is saved.
+- "Select none" and "Clear view selection" now count as deliberate exclusions, so a later scan does not preselect those recommended items again.
+- A very fast scan could leave the progress panel stuck on screen when it finished before the dashboard heard about it (one remaining case after a reload is listed under Known issues).
+
+### Known issues
+
+- After a reload during a very fast scan, the progress panel can stay on "Starting · 0 · 0" with a Cancel button (about 3 in 40 such reloads on an Apple M2). The scan has finished and its result is saved; reload the page to see it.
+- Moving items to the real macOS Trash needs Full Disk Access for the terminal on recent macOS versions; without it the action fails with an explanation and nothing is deleted.
+
 ### Beta safety changes
 
 - Personal-file discovery is strictly opt-in: the large-files **and** device-backups scanners are off by default. Their results appear only on a separate Personal files page (dashboard) or with `clean --include-personal` (CLI), are excluded from developer totals, are never preselected, cannot be selected in bulk and are Trash-only.

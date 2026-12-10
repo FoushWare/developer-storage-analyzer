@@ -9,6 +9,9 @@ import {
   type ReactNode,
 } from 'react';
 import type {
+  AutoScanStatus,
+  Candidate,
+  Category,
   CleanupPlan,
   DiskUsage,
   ExecutionReport,
@@ -34,7 +37,49 @@ export interface LiveScan {
   warnings: ScanWarning[];
   scannersDone: string[];
   recent: Array<{ name: string; size: number | null }>;
+  /** Running totals of items found so far (allocated bytes; unknown sizes not added). */
+  bytesFound: number;
+  byCategory: Partial<Record<Category, { count: number; bytes: number }>>;
   status: 'running' | 'finishing';
+}
+
+/** Where a selected item came from: the recommendation, or the user's own choice. */
+export type SelectionOrigin = 'recommended' | 'user';
+
+const EXCLUDED_KEY = 'dsa-excluded-recommendations';
+const SELECTION_KEY = 'dsa-selection';
+
+function loadExcluded(): Set<string> {
+  try {
+    const v = JSON.parse(localStorage.getItem(EXCLUDED_KEY) ?? '[]');
+    return new Set(Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveExcluded(s: Set<string>) {
+  // Only deliberate exclusions are remembered across scans, never a permission to delete.
+  localStorage.setItem(EXCLUDED_KEY, JSON.stringify([...s].slice(-2000)));
+}
+
+function loadSessionSelection(scanId: string): Set<string> | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(SELECTION_KEY) ?? 'null');
+    if (v && v.scanId === scanId && Array.isArray(v.ids)) return new Set(v.ids);
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+/** Items the recommendation policy picked for this scan (no exclusions applied). */
+export function recommendedIds(scan: ScanResult | null): Set<string> {
+  return new Set(
+    scan?.candidates
+      .filter((c: Candidate) => c.recommendation?.recommended && c.eligible)
+      .map((c) => c.id) ?? [],
+  );
 }
 
 interface Store {
@@ -46,16 +91,28 @@ interface Store {
   scan: ScanResult | null;
   history: History | null;
   live: LiveScan | null;
+  /** Result of the scan this dashboard started on launch (null until asked). */
+  launch: AutoScanStatus | null;
   selection: Set<string>;
+  /** Recommended items for the current scan, and those the user deliberately excluded. */
+  recommended: Set<string>;
+  excluded: Set<string>;
+  originOf(id: string): SelectionOrigin | null;
+  selectRecommended(): void;
+  selectNone(): void;
   plan: CleanupPlan | null;
   report: ExecutionReport | null;
   error: string | null;
   theme: 'light' | 'dark';
   setTheme(t: 'system' | 'light' | 'dark'): void;
   setError(e: string | null): void;
-  refresh(): Promise<void>;
+  refresh(): Promise<Settings>;
   startScan(roots: string[], categories: string[]): Promise<void>;
+  /** Start a new scan with the launch scope (Rescan). */
+  rescan(): Promise<void>;
   cancelScan(): Promise<void>;
+  /** Scan ids whose Cancel arrived after the scanning had finished (not applied). */
+  lateCancel: string | null;
   toggle(id: string, on?: boolean): void;
   setSelection(ids: Iterable<string>): void;
   setPlan(p: CleanupPlan | null): void;
@@ -89,6 +146,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [history, setHistory] = useState<History | null>(null);
   const [live, setLive] = useState<LiveScan | null>(null);
   const [selection, setSel] = useState<Set<string>>(new Set());
+  const [launch, setLaunch] = useState<AutoScanStatus | null>(null);
+  const [lateCancel, setLateCancel] = useState<string | null>(null);
+  const [excluded, setExcluded] = useState<Set<string>>(loadExcluded);
+  const settingsRef = useRef<Settings | null>(null);
+  settingsRef.current = settings;
+  const [themeOverride, setThemeOverride] = useState(false);
   const [plan, setPlan] = useState<CleanupPlan | null>(null);
   const [report, setReport] = useState<ExecutionReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +159,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () => (localStorage.getItem('dsa-theme') as 'system' | 'light' | 'dark') ?? 'system',
   );
   const [sys, setSys] = useState(systemTheme());
-  const theme = themePref === 'system' ? sys : themePref;
+  // Recording preset: dark unless the user picks a theme in this tab; saved prefs untouched.
+  const theme =
+    session?.presentation && !themeOverride ? 'dark' : themePref === 'system' ? sys : themePref;
   const liveRef = useRef<LiveScan | null>(null);
   liveRef.current = live;
 
@@ -110,11 +175,71 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => mq?.removeEventListener('change', fn);
   }, []);
 
-  const applyScan = useCallback((r: ScanResult | null) => {
-    setScan(r);
-    setSel(new Set(r?.candidates.filter((c) => c.selectedByDefault).map((c) => c.id) ?? []));
-    setPlan(null);
+  /**
+   * Show a scan. The same scan again (refresh, reconnect) keeps the selection exactly as
+   * it was. A new scan starts from the recommendation minus the items the user excluded
+   * before; nothing the user deselected is ever selected again by an update.
+   */
+  const scanRef = useRef<ScanResult | null>(null);
+  // Scans whose "finished" event already arrived. A fast scan can finish before the request
+  // that started it returns; its progress panel must not reappear afterwards.
+  const finishedRef = useRef(new Set<string>());
+  const showLive = useCallback((scanId: string) => {
+    if (!finishedRef.current.has(scanId)) setLive((l) => l ?? newLive(scanId, Date.now()));
   }, []);
+  const applyScan = useCallback((r: ScanResult | null, recommend?: boolean) => {
+    const prev = scanRef.current;
+    scanRef.current = r;
+    setScan(r);
+    const present = new Set(r?.candidates.map((c) => c.id) ?? []);
+    if (r && prev && prev.scanId === r.scanId) {
+      setSel((sel) => new Set([...sel].filter((id) => present.has(id))));
+      return;
+    }
+    const stored = r ? loadSessionSelection(r.scanId) : null;
+    if (stored) {
+      setSel(new Set([...stored].filter((id) => present.has(id))));
+    } else {
+      const on = recommend ?? settingsRef.current?.recommendSelection ?? true;
+      const ex = loadExcluded();
+      const base = on ? [...recommendedIds(r)].filter((id) => !ex.has(id)) : [];
+      // Items the user added by hand stay selected when a newer scan (a rescan, or a scan
+      // from another tab) arrives, as long as the new scan still finds them eligible.
+      const prevRec = recommendedIds(prev);
+      const eligible = new Set(r?.candidates.filter((c) => c.eligible).map((c) => c.id) ?? []);
+      setSel(
+        (sel) =>
+          new Set([...base, ...[...sel].filter((id) => !prevRec.has(id) && eligible.has(id))]),
+      );
+    }
+    setPlan(null); // a new scan invalidates any plan made from the previous one
+  }, []);
+
+  useEffect(() => {
+    if (scan)
+      sessionStorage.setItem(
+        SELECTION_KEY,
+        JSON.stringify({ scanId: scan.scanId, ids: [...selection] }),
+      );
+  }, [scan, selection]);
+
+  const recommended = useMemo(() => recommendedIds(scan), [scan]);
+
+  /** Recommended items the user removes are remembered as exclusions; re-added ones are not. */
+  const excludeRecommended = useCallback(
+    (before: string[], after: Iterable<string>) => {
+      const now = new Set(after);
+      const removed = before.filter((id) => recommended.has(id) && !now.has(id));
+      const added = [...now].filter((id) => recommended.has(id));
+      if (!removed.length && !added.length) return;
+      setExcluded((ex) => {
+        const n = new Set([...ex, ...removed].filter((id) => !added.includes(id)));
+        saveExcluded(n);
+        return n;
+      });
+    },
+    [recommended],
+  );
 
   const refreshHistory = useCallback(async () => setHistory(await api.history()), []);
 
@@ -130,8 +255,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setScanners(sc);
     setDisk(d);
     setHistory(h);
-    applyScan(last);
+    applyScan(last, st.recommendSelection);
     if (!localStorage.getItem('dsa-theme')) setThemePref(st.theme);
+    return st;
   }, [applyScan]);
 
   // bootstrap
@@ -141,13 +267,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .then(async (s) => {
         setSession(s);
         await refresh();
+        // Launch scan: read-only, default developer locations only, at most one per
+        // dashboard process (the server joins refreshes and other tabs to it).
+        try {
+          const st = await api.autoScan();
+          setLaunch(st);
+          if ((st.state === 'started' || st.state === 'running') && st.scanId) showLive(st.scanId);
+        } catch (e) {
+          setError(`Automatic scan did not start: ${(e as Error).message}`);
+        }
       })
       .catch((e) =>
         setAuthError(
           e instanceof ApiError && e.status === 401 ? 'unauthorized' : String(e.message ?? e),
         ),
       );
-  }, [refresh]);
+  }, [refresh, showLive]);
 
   // live events
   useEffect(() => {
@@ -157,12 +292,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const { activeScan } = JSON.parse((m as MessageEvent).data);
       if (activeScan)
         setLive((l) => l ?? newLive(activeScan.scanId, Date.parse(activeScan.startedAt)));
+      else {
+        // A scan that finished before this connection opened sent its "finished" event to
+        // nobody: drop the stale progress panel and show the stored result instead.
+        setLive(null);
+        api.latestScan().then((r) => applyScan(r));
+      }
     });
     es.addEventListener('scan', (m) => {
       const e = JSON.parse((m as MessageEvent).data) as ScanEvent;
       setLive((l) => reduceLive(l, e));
       if (e.type === 'scan-finished') {
-        api.latestScan().then(applyScan);
+        finishedRef.current.add(e.scanId);
+        api.latestScan().then((r) => applyScan(r));
         api.history().then(setHistory);
         api.disk().then(setDisk);
         setTimeout(() => setLive(null), 50);
@@ -184,7 +326,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       scan,
       history,
       live,
+      launch,
       selection,
+      recommended,
+      excluded,
+      originOf(id) {
+        if (!selection.has(id)) return null;
+        return recommended.has(id) ? 'recommended' : 'user';
+      },
+      selectRecommended() {
+        // An explicit request: re-include recommended items the user had excluded.
+        setExcluded((ex) => {
+          const n = new Set([...ex].filter((id) => !recommended.has(id)));
+          saveExcluded(n);
+          return n;
+        });
+        setSel((s) => new Set([...s, ...recommended]));
+        setPlan(null);
+      },
+      selectNone() {
+        // Deliberate: recommended items cleared here stay excluded on later scans too.
+        excludeRecommended([...selection], []);
+        setSel(new Set());
+        setPlan(null);
+      },
       plan,
       report,
       error,
@@ -192,6 +357,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setTheme(t) {
         localStorage.setItem('dsa-theme', t);
         setThemePref(t);
+        setThemeOverride(true);
       },
       setError,
       refresh,
@@ -202,25 +368,50 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             roots: roots.length ? roots : undefined,
             categories: categories.length ? (categories as never) : undefined,
           });
-          setLive((l) => l ?? newLive(scanId, Date.now()));
+          showLive(scanId);
+          setReport(null);
+        } catch (e) {
+          setError((e as Error).message);
+        }
+      },
+      async rescan() {
+        setError(null);
+        try {
+          // Same scope as the launch scan: default developer locations, no personal scanners.
+          const { scanId } = await api.startScan({ scope: 'launch' });
+          showLive(scanId);
           setReport(null);
         } catch (e) {
           setError((e as Error).message);
         }
       },
       async cancelScan() {
-        await api.cancelScan();
+        const scanId = live?.scanId ?? null;
+        const { cancelled } = await api.cancelScan();
+        // The server refuses a Cancel once every scanner has finished: say so on the result.
+        if (!cancelled && scanId) setLateCancel(scanId);
       },
+      lateCancel,
       toggle(id, on) {
+        const turnOn = on ?? !selection.has(id);
         setSel((s) => {
           const n = new Set(s);
-          if (on ?? !n.has(id)) n.add(id);
+          if (turnOn) n.add(id);
           else n.delete(id);
           return n;
         });
+        if (recommended.has(id))
+          setExcluded((ex) => {
+            const n = new Set(ex);
+            if (turnOn) n.delete(id);
+            else n.add(id);
+            saveExcluded(n);
+            return n;
+          });
         setPlan(null);
       },
       setSelection(ids) {
+        excludeRecommended([...selection], ids);
         setSel(new Set(ids));
         setPlan(null);
       },
@@ -239,6 +430,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         );
         setPlan(null);
         const [latest, h, d] = await Promise.all([api.latestScan(), api.history(), api.disk()]);
+        scanRef.current = latest;
         setScan(latest);
         setHistory(h);
         setDisk(d);
@@ -263,13 +455,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       scan,
       history,
       live,
+      launch,
+      lateCancel,
       selection,
+      recommended,
+      excluded,
       plan,
       report,
       error,
       theme,
       refresh,
       refreshHistory,
+      excludeRecommended,
     ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -288,6 +485,8 @@ function newLive(scanId: string, startedAt: number): LiveScan {
     warnings: [],
     scannersDone: [],
     recent: [],
+    bytesFound: 0,
+    byCategory: {},
     status: 'running',
   };
 }
@@ -317,14 +516,22 @@ function reduceLive(l: LiveScan | null, e: ScanEvent): LiveScan | null {
       };
     case 'warning':
       return cur.warnings.length >= 200 ? cur : { ...cur, warnings: [...cur.warnings, e.warning] };
-    case 'candidate':
+    case 'candidate': {
+      const b = e.candidate.sizes.allocatedBytes;
+      const prev = cur.byCategory[e.candidate.category] ?? { count: 0, bytes: 0 };
       return {
         ...cur,
+        bytesFound: cur.bytesFound + (b ?? 0),
+        byCategory: {
+          ...cur.byCategory,
+          [e.candidate.category]: { count: prev.count + 1, bytes: prev.bytes + (b ?? 0) },
+        },
         recent: [
           { name: e.candidate.displayName, size: e.candidate.sizes.allocatedBytes },
           ...cur.recent,
         ].slice(0, 8),
       };
+    }
     case 'scan-finished':
       return { ...cur, status: 'finishing' };
     default:
