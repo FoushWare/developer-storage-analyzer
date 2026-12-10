@@ -35,7 +35,10 @@ export interface AdapterOptions {
 }
 
 export function createPlatformAdapter(opts: AdapterOptions = {}): PlatformAdapter {
-  const platform = opts.platform ?? currentPlatform();
+  // DSA_PLATFORM_OVERRIDE is a test-only hook (fixture-based E2E on Linux CI); it never grants support claims.
+  const override = process.env.DSA_PLATFORM_OVERRIDE;
+  const platform =
+    opts.platform ?? (override === 'darwin' || override === 'linux' ? override : currentPlatform());
   const homeDir = path.resolve(opts.homeDir ?? process.env.DSA_HOME_DIR ?? os.homedir());
   const dataDir =
     opts.dataDir ??

@@ -40,6 +40,21 @@ jobs:
         run: |
           if [ "$(id -u)" = "0" ]; then echo "running as root; skipping"; else pnpm vitest run tests/integration; fi
 
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test:pack
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+
   macos:
     if: github.event_name == 'workflow_dispatch' && inputs.macos
     runs-on: macos-latest

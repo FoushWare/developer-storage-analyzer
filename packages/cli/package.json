@@ -10,6 +10,7 @@
     "@dsa/app": "workspace:*",
     "@dsa/contracts": "workspace:*",
     "@dsa/core": "workspace:*",
-    "commander": "15.1.0"
+    "commander": "15.1.0",
+    "@dsa/server": "workspace:*"
   }
 }

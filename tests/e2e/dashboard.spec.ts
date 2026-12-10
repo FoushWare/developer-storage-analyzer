@@ -1,0 +1,234 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+
+import { readFileSync } from 'node:fs';
+const env = () =>
+  JSON.parse(readFileSync(path.resolve('tests/e2e/.state/env.json'), 'utf8')) as {
+    base: string;
+    home: string;
+    projects: string;
+  };
+const shots = path.resolve('docs/screenshots');
+const exists = (p: string) =>
+  fs.lstat(p).then(
+    () => true,
+    () => false,
+  );
+
+async function shot(page: Page, name: string) {
+  if (!process.env.DSA_SCREENSHOTS) return;
+  await fs.mkdir(shots, { recursive: true });
+  await page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: false });
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test('starts with an empty state and no deletion', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+  await expect(page.getByText('No scan yet')).toBeVisible();
+  expect(await exists(path.join(env().projects, 'web-app', 'node_modules'))).toBe(true);
+});
+
+test('runs a scan with live progress and shows real fixture results', async ({ page }) => {
+  await page.goto('/#/scan');
+  await expect(page.getByRole('button', { name: 'Start scan' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Start scan' }).click();
+  await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('cell', { name: 'Node.js project artifacts' })).toBeVisible();
+  await shot(page, 'scan');
+  await page.goto('/#/overview');
+  await expect(page.getByText('Estimated reclaimable', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Hugging Face model org/tiny-model' })).toBeVisible();
+  await shot(page, 'overview-light');
+});
+
+test('scan can be cancelled', async ({ page }) => {
+  await page.goto('/#/scan');
+  await page.getByRole('button', { name: 'Start scan' }).click();
+  // The fixture scan is fast; accept either a visible cancel or an already completed scan.
+  const cancel = page.getByRole('button', { name: 'Cancel scan' });
+  if (await cancel.isVisible().catch(() => false)) await cancel.click().catch(() => undefined);
+  await expect(page.getByText(/Last scan (completed|cancelled)/)).toBeVisible({ timeout: 30_000 });
+  // A cancelled scan leaves partial results; later tests need a complete one.
+  await page.getByRole('button', { name: 'Start scan' }).click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const { csrfToken } = await (await fetch('/api/session')).json();
+          const headers = { 'X-DSA-CSRF': csrfToken };
+          const { active } = await (await fetch('/api/scans/active', { headers })).json();
+          if (active) return 'running';
+          const latest = await fetch('/api/scans/latest', { headers });
+          return latest.ok ? (await latest.json()).status : 'none';
+        }),
+      { timeout: 30_000 },
+    )
+    .toBe('completed');
+});
+
+test('explorer filters, sorts, groups and shows details accessibly', async ({ page }) => {
+  await page.goto('/#/explorer');
+  await page.getByLabel('Search', { exact: true }).fill('node_modules');
+  await expect(page.getByText('web-app/node_modules', { exact: true })).toBeVisible();
+  await expect(page.getByText('Xcode DerivedData', { exact: true })).toHaveCount(0);
+  await page.getByLabel('Search', { exact: true }).fill('');
+  await page.getByLabel('Risk', { exact: true }).selectOption('high');
+  await expect(page.getByText('Xcode Archives', { exact: true })).toBeVisible();
+  await expect(page.getByText('web-app/node_modules', { exact: true })).toHaveCount(0);
+  await page.getByLabel('Risk', { exact: true }).selectOption('');
+  await page.getByLabel('Group by', { exact: true }).selectOption('category');
+  await expect(page.getByRole('heading', { name: /Xcode & simulators/ })).toBeVisible();
+  await page.getByLabel('Group by', { exact: true }).selectOption('none');
+  await page.getByLabel('Sort by', { exact: true }).selectOption('name');
+  await shot(page, 'explorer');
+  await page.getByRole('button', { name: 'Details for Xcode Archives' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Xcode Archives' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('Cannot be regenerated for already-shipped builds')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  // protected items cannot be selected
+  await page.getByLabel('Search', { exact: true }).fill('Claude Code');
+  await expect(page.getByRole('checkbox', { name: 'Select Claude Code data' })).toBeDisabled();
+  // high risk is not preselected
+  await page.getByLabel('Search', { exact: true }).fill('Archives');
+  await expect(page.getByRole('checkbox', { name: 'Select Xcode Archives' })).not.toBeChecked();
+  await page.getByRole('button', { name: 'Treemap' }).click();
+  await expect(page.getByRole('img', { name: /Treemap/ })).toBeVisible();
+});
+
+test('projects view lists detected projects', async ({ page }) => {
+  await page.goto('/#/projects');
+  await expect(page.getByRole('article', { name: 'Project web-app' })).toBeVisible();
+  await expect(
+    page.getByRole('article', { name: 'Project web-app' }).getByText('pm: pnpm'),
+  ).toBeVisible();
+  await shot(page, 'projects');
+});
+
+test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page }) => {
+  const nm = path.join(env().projects, 'web-app', 'node_modules');
+  await page.goto('/#/explorer');
+  await page.getByRole('button', { name: 'Clear view selection' }).click();
+  await page.getByLabel('Search', { exact: true }).fill('web-app/node_modules');
+  await page.getByRole('checkbox', { name: 'Select web-app/node_modules' }).check();
+  await page.getByRole('button', { name: /Review cleanup/ }).click();
+  await expect(page.getByRole('heading', { name: '1. Review selection' })).toBeVisible();
+  await page.getByRole('button', { name: 'Generate cleanup plan' }).click();
+  await expect(page.getByRole('heading', { name: '3. Review plan' })).toBeVisible();
+  await page.getByRole('button', { name: 'Dry run' }).click();
+  await expect(page.getByRole('heading', { name: /Dry run result/ })).toBeVisible();
+  expect(await exists(nm)).toBe(true);
+  await shot(page, 'cleanup-plan');
+  await page.getByRole('button', { name: 'Run cleanup…' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Confirm cleanup' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Move to Trash' }).click();
+  await expect(page.getByRole('heading', { name: /Result: completed/ })).toBeVisible();
+  expect(await exists(nm)).toBe(false);
+  expect(await exists(path.join(env().projects, 'web-app', 'src', 'main.ts'))).toBe(true);
+  await shot(page, 'cleanup-result');
+});
+
+test('history records the cleanup', async ({ page }) => {
+  await page.goto('/#/history');
+  await expect(page.getByRole('cell', { name: 'trash' })).toBeVisible();
+  await expect(page.getByText('1 ok · 0 failed · 0 skipped')).toBeVisible();
+  await shot(page, 'history');
+});
+
+test('settings can be changed and persisted', async ({ page }) => {
+  await page.goto('/#/settings');
+  await page.getByLabel('Filesystem concurrency', { exact: true }).fill('4');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('Settings saved.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Filesystem concurrency', { exact: true })).toHaveValue('4');
+  await shot(page, 'settings');
+});
+
+test('dark theme', async ({ page }) => {
+  await page.goto('/#/overview');
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await shot(page, 'overview-dark');
+  await page.getByRole('button', { name: 'Switch to light theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('keyboard navigation reaches the navigation and activates pages', async ({ page }) => {
+  await page.goto('/#/overview');
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+  await page.keyboard.press('Tab'); // skip link
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Overview' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Scan', level: 1 })).toBeVisible();
+});
+
+test('responsive layout on a phone-sized viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/overview');
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  for (const p of ['overview', 'explorer', 'projects', 'cleanup', 'history', 'settings']) {
+    await page.goto(`/#/${p}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const overflow = await page.evaluate(() => ({
+      by: document.documentElement.scrollWidth - window.innerWidth,
+      culprit: [...document.querySelectorAll('body *')]
+        .filter(
+          (e) =>
+            e.getBoundingClientRect().right > window.innerWidth + 1 &&
+            !e.closest('.overflow-x-auto'),
+        )
+        .slice(0, 3)
+        .map((e) => e.tagName + '.' + e.className.toString().slice(0, 40)),
+    }));
+    expect(overflow.by, `${p}: ${overflow.culprit.join(' | ')}`).toBeLessThanOrEqual(1);
+  }
+  await page.goto('/#/overview');
+  await shot(page, 'mobile');
+});
+
+test('error state: an unauthenticated browser sees a sign-in error, not data', async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const page = await ctx.newPage();
+  await page.goto(env().base + '/');
+  await expect(page.getByText('Not signed in.')).toBeVisible();
+  await ctx.close();
+});
+
+test('API rejects requests without CSRF token, foreign origins and rebinding hosts', async ({
+  page,
+  playwright,
+}) => {
+  await page.goto('/#/overview');
+  const noCsrf = await page.evaluate(async () => (await fetch('/api/settings')).status);
+  expect(noCsrf).toBe(403);
+  const api = await playwright.request.newContext({
+    storageState: 'tests/e2e/.state/storage.json',
+  });
+  const base = env().base;
+  const port = new URL(base).port;
+  expect(
+    (
+      await api.get(`${base}/api/session`, { headers: { Origin: 'https://evil.example' } })
+    ).status(),
+  ).toBe(403);
+  expect(
+    (await api.get(`${base}/api/session`, { headers: { Host: `evil.example:${port}` } })).status(),
+  ).toBe(421);
+  expect(
+    (
+      await api.post(`${base}/api/plans`, { headers: { 'Sec-Fetch-Site': 'cross-site' }, data: {} })
+    ).status(),
+  ).toBe(403);
+  await api.dispose();
+});

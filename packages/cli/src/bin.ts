@@ -1,10 +1,9 @@
-import { runCli, type DashboardLauncher } from './program.ts';
+import { runCli } from './program.ts';
 
 declare const __DSA_VERSION__: string;
 const version = typeof __DSA_VERSION__ === 'string' ? __DSA_VERSION__ : '0.0.0-dev';
 
-// The dashboard launcher is wired in by the dashboard milestone (M04).
-const launchDashboard: DashboardLauncher | undefined = undefined;
+import { launchDashboard } from './dashboard.ts';
 
 const handlers = new Set<() => void>();
 process.on('SIGINT', () => {

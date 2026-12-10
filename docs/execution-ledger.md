@@ -17,23 +17,23 @@ Stacked milestone branches, each with a PR targeting the previous milestone bran
 
 | Milestone | Branch                          | PR           | Status      |
 | --------- | ------------------------------- | ------------ | ----------- |
-| M00 + M01 | `claude/project-thread-lj3omk`  | (see GitHub) | In review   |
-| M02       | `claude/m02-safety-cleanup`     | —            | Not started |
-| M03       | `claude/m03-cli`                | —            | Not started |
-| M04       | `claude/m04-dashboard`          | —            | Not started |
+| M00 + M01 | `claude/project-thread-lj3omk`  | #42          | In review   |
+| M02       | `claude/m02-safety-cleanup`     | #43          | In review   |
+| M03       | `claude/m03-cli`                | #44          | In review   |
+| M04       | `claude/m04-dashboard`          | (see GitHub) | In review   |
 | M05       | `claude/m05-advanced-discovery` | —            | Not started |
 | M06       | `claude/m06-testing-security`   | —            | Not started |
 | M07       | `claude/m07-release-docs`       | —            | Not started |
 
 ## Current state
 
-- **Current milestone:** M04 (Local Dashboard).
-- **Completed issues (implementation done, awaiting review/merge):** #2–#10 (PR #42); #11–#15 (PR #43); #17–#20 (M03 PR; dashboard packaging check completes in M04).
+- **Current milestone:** M05 (Advanced Discovery).
+- **Completed issues (implementation done, awaiting review/merge):** #2–#10 (PR #42); #11–#15 (PR #43); #17–#20 (PR #44); #21, #23–#27 (M04 PR: secure loopback server, React dashboard, 13 Playwright E2E tests, 12 server security tests, 12/12 packaging checks).
 - **Awaiting maintainer:** #16 requires a recorded manual approval before destructive commands are considered enabled for release; the code keeps read-only default and dry-run everywhere.
 - **Partially blocked:** #1 (legacy script not supplied; category audit done).
 - **Verification:** `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test` — see PR for output.
 - **Blockers:** none for implementation. Approval needed later for: npm publish, release tags, real cleanup on the maintainer's Mac, macOS hardware verification.
-- **Next action:** M04 dashboard + secure server on `claude/m04-dashboard`.
+- **Next action:** M05 advanced discovery on `claude/m05-advanced-discovery` (#28–#32).
 
 ## Decisions log
 
