@@ -279,7 +279,10 @@ test('privacy mode masks the home folder in every path', async ({ page }) => {
 test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page }) => {
   const nm = path.join(env().projects, 'web-app', 'node_modules');
   await page.goto('/#/explorer');
+  // Wait for the scan to load (it preselects the recommended items) before clearing.
+  await expect(page.getByRole('checkbox', { name: /^Select / }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Clear view selection' }).click();
+  await expect(page.getByTestId('selection-summary').first()).toContainText('0 selected');
   await page.getByLabel('Search', { exact: true }).fill('web-app/node_modules');
   await page.getByRole('checkbox', { name: 'Select web-app/node_modules' }).check();
   await page.getByRole('button', { name: /Review cleanup/ }).click();
