@@ -4,6 +4,18 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- **Scan on launch:** opening the dashboard starts one read-only scan of the default developer locations from the Overview (configured scan roots, else conventional project folders; never the whole home), with live totals by category, Cancel (partial results kept) and Rescan. Refreshes, reconnects and other tabs join it. Opt-in personal scanners never run automatically. Setting: _Scan automatically on launch_.
+- **Recommended cleanup:** only eligible, low-risk, Trash-able, regenerable items with measured, unshared sizes are preselected; personal data, app data, AI models, runtimes, backups, Docker, tool clean commands and nested duplicates never are. Recommended and user-chosen items are labelled apart; _Select recommended_ / _Select none_; individual exclusions persist across rescans. Setting: _Preselect recommended items after a scan_.
+- Overview separates storage discovered, estimated reclaimable, selected for review, moved to Trash and space actually recovered.
+- `dsa dashboard --presentation`: dark theme and privacy masking for that session only (recordings).
+
+### Fixed
+
+- Two scan requests in the same instant could both start; the second is now rejected.
+- The Cleanup page added nested selections twice in its estimate.
+
 ## [0.1.0-beta.1] - unreleased
 
 First public beta. Published with the npm `beta` dist-tag (not `latest`) once approved.

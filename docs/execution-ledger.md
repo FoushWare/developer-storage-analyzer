@@ -15,17 +15,18 @@ Persistent, resumable record of implementation progress. Update this file in eve
 
 Stacked milestone branches, each with a PR targeting the previous milestone branch (first targets `master`). Nothing is merged without the maintainer.
 
-| Milestone | Branch                          | PR  | Status    |
-| --------- | ------------------------------- | --- | --------- |
-| M00 + M01 | `claude/project-thread-lj3omk`  | #42 | In review |
-| M02       | `claude/m02-safety-cleanup`     | #43 | In review |
-| M03       | `claude/m03-cli`                | #44 | In review |
-| M04       | `claude/m04-dashboard`          | #45 | In review |
-| M05       | `claude/m05-advanced-discovery` | #46 | In review |
-| M06       | `claude/m06-testing-security`   | #47 | In review |
-| M07       | `claude/m07-release-docs`       | #48 | In review |
-| M08       | `claude/m08-acceptance`         | #49 | In review |
-| M08 fixes | `claude/project-thread-qb6tmt`  | #50 | In review |
+| Milestone | Branch                             | PR  | Status    |
+| --------- | ---------------------------------- | --- | --------- |
+| M00 + M01 | `claude/project-thread-lj3omk`     | #42 | In review |
+| M02       | `claude/m02-safety-cleanup`        | #43 | In review |
+| M03       | `claude/m03-cli`                   | #44 | In review |
+| M04       | `claude/m04-dashboard`             | #45 | In review |
+| M05       | `claude/m05-advanced-discovery`    | #46 | In review |
+| M06       | `claude/m06-testing-security`      | #47 | In review |
+| M07       | `claude/m07-release-docs`          | #48 | In review |
+| M08       | `claude/m08-acceptance`            | #49 | In review |
+| M08 fixes | `claude/project-thread-qb6tmt`     | #50 | In review |
+| Auto scan | `claude/auto-scan-smart-selection` | #51 | In review |
 
 ## Current state
 
@@ -54,19 +55,22 @@ Stacked milestone branches, each with a PR targeting the previous milestone bran
 
 ## Decisions log
 
-| Date       | Decision                                                                          | Reason                                                              |
-| ---------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| 2026-12-09 | Bootstrap commit to `master`                                                      | Empty repo cannot host PRs; maintainer approved                     |
-| 2026-12-09 | TypeScript 6.0.3 instead of 7.0.2                                                 | typescript-eslint does not support TS 7                             |
-| 2026-12-09 | Node `>=22.12`                                                                    | Node 20 EOL; Commander 15 requirement                               |
-| 2026-12-09 | Add `packages/app` composition root                                               | Avoid duplicated orchestration between CLI and server               |
-| 2026-12-09 | MIT license proposed                                                              | No license existed; maintainer to confirm                           |
-| 2026-12-09 | Evidence scores, opt-in scanners, personal data (ADR-0007)                        | Heuristic discovery must stay review-only unless evidence is strong |
-| 2026-12-09 | npm name `developer-storage-analyzer` unclaimed (registry 404)                    | Re-check right before publishing                                    |
-| 2026-12-09 | THIRD_PARTY_NOTICES generated at build from bundled modules                       | MIT/ISC/BSD notices must ship with bundled code                     |
-| 2026-12-09 | Disable `docker container prune` and `ollama rm` in the beta                      | Data-bearing; cannot be verified safely before macOS acceptance     |
-| 2026-12-09 | Device backups scanner made opt-in; personal totals separate                      | Personal discovery strictly opt-in and separate (maintainer ask)    |
-| 2026-12-09 | Publish beta under the npm `beta` dist-tag                                        | A prerelease must not become `latest`                               |
-| 2026-12-09 | Remediation as PR #50 stacked on #49, version unchanged                           | RC not published; keeps the milestone stack and review order intact |
-| 2026-12-09 | Native cleanup in an isolated home: confine and verify, or refuse                 | A fixture run must never touch the real caches (finding F1)         |
-| 2026-12-09 | Explorer browsing is read-only; TCC and credential folders are listed, not opened | No permission prompts, no new cleanup eligibility                   |
+| Date       | Decision                                                                           | Reason                                                               |
+| ---------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 2026-12-09 | Bootstrap commit to `master`                                                       | Empty repo cannot host PRs; maintainer approved                      |
+| 2026-12-09 | TypeScript 6.0.3 instead of 7.0.2                                                  | typescript-eslint does not support TS 7                              |
+| 2026-12-09 | Node `>=22.12`                                                                     | Node 20 EOL; Commander 15 requirement                                |
+| 2026-12-09 | Add `packages/app` composition root                                                | Avoid duplicated orchestration between CLI and server                |
+| 2026-12-09 | MIT license proposed                                                               | No license existed; maintainer to confirm                            |
+| 2026-12-09 | Evidence scores, opt-in scanners, personal data (ADR-0007)                         | Heuristic discovery must stay review-only unless evidence is strong  |
+| 2026-12-09 | npm name `developer-storage-analyzer` unclaimed (registry 404)                     | Re-check right before publishing                                     |
+| 2026-12-09 | THIRD_PARTY_NOTICES generated at build from bundled modules                        | MIT/ISC/BSD notices must ship with bundled code                      |
+| 2026-12-09 | Disable `docker container prune` and `ollama rm` in the beta                       | Data-bearing; cannot be verified safely before macOS acceptance      |
+| 2026-12-09 | Device backups scanner made opt-in; personal totals separate                       | Personal discovery strictly opt-in and separate (maintainer ask)     |
+| 2026-12-09 | Publish beta under the npm `beta` dist-tag                                         | A prerelease must not become `latest`                                |
+| 2026-12-09 | Remediation as PR #50 stacked on #49, version unchanged                            | RC not published; keeps the milestone stack and review order intact  |
+| 2026-12-09 | Native cleanup in an isolated home: confine and verify, or refuse                  | A fixture run must never touch the real caches (finding F1)          |
+| 2026-12-09 | Explorer browsing is read-only; TCC and credential folders are listed, not opened  | No permission prompts, no new cleanup eligibility                    |
+| 2026-12-10 | Scan on launch: one per process, default developer locations, no personal scanners | Scanner-first UX without widening scope or duplicate scans           |
+| 2026-12-10 | Recommendations: low risk + Trash-able + measured, unshared sizes only             | Preselection must never include data that may be unique or permanent |
+| 2026-12-10 | `--presentation` preset instead of a dark default for everyone                     | Dark-first demos without overriding real users' theme preferences    |

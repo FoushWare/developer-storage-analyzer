@@ -251,8 +251,9 @@ export function SettingsPage() {
             <span>
               <span className="font-medium">Preselect recommended items after a scan</span>
               <span className="muted block text-xs">
-                Only verified low-risk items that tools can regenerate. You still review the plan,
-                can dry-run it, and must confirm. Items you deselect stay deselected on later scans.
+                Only verified low-risk items that tools can regenerate and that go to the Trash. You
+                still review the plan, can dry-run it, and must confirm. Items you deselect stay
+                deselected on later scans.
               </span>
             </span>
           </label>

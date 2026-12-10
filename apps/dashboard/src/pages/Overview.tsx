@@ -126,12 +126,12 @@ export function Overview({ go }: { go: (page: string) => void }) {
           <Stat
             label="2 · Estimated reclaimable"
             value={bytes(scan.totals.reclaimableBytes)}
+            emphasis
             hint="Eligible items, hard links excluded. An estimate."
           />
           <Stat
             label="3 · Selected for review"
             value={bytes(selEst.bytes)}
-            emphasis
             hint={`${selection.size} item(s), estimate${selEst.covered ? '; nested items counted once' : ''}. Nothing runs until you approve.`}
           />
           <Stat
@@ -153,7 +153,7 @@ export function Overview({ go }: { go: (page: string) => void }) {
 
       <Section
         title="Recommended cleanup"
-        description="Only verified low-risk items that tools can regenerate. Medium, high, protected and personal items are never recommended."
+        description="Only verified low-risk items that tools can regenerate and that go to the Trash. Medium, high, protected and personal items and tool clean commands are never recommended."
         actions={
           <button
             className="btn btn-primary"

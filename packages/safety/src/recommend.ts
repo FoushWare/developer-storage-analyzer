@@ -34,6 +34,15 @@ export function recommendationFor(c: Candidate): Recommendation {
   if (NEVER_RECOMMENDED_CATEGORIES.includes(c.category))
     return no('This kind of data may be unique to you, so it is never recommended');
   if (c.cleanup.method === 'none') return no('Report only');
+  // Only items that can go to the Trash (and come back) are recommended. A tool's own
+  // clean command (e.g. `brew cleanup`, `npm cache clean`) cannot be undone and may act
+  // beyond the listed folder, so it stays the user's explicit choice.
+  if (c.cleanup.method !== 'trash')
+    return no(
+      c.cleanup.method === 'native'
+        ? `Cleaned by \`${c.cleanup.native?.preview ?? 'a tool command'}\`, which cannot be undone from the Trash`
+        : 'Can only be deleted permanently',
+    );
   if (!c.regeneration.trim()) return no('No known way to regenerate it');
   if (c.confidence && c.confidence.label !== 'high')
     return no(`Detection confidence is ${c.confidence.label}`);

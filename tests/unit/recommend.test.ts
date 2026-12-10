@@ -55,6 +55,21 @@ describe('recommended cleanup policy', () => {
     ['ineligible (report only)', { eligible: false }],
     ['personal data', { personalData: true }],
     ['report-only method', { cleanup: { method: 'none' as const, native: null } }],
+    ['permanent-only method', { cleanup: { method: 'delete' as const, native: null } }],
+    [
+      'a native tool command',
+      {
+        cleanup: {
+          method: 'native' as const,
+          native: {
+            adapterId: 'brew-cleanup',
+            params: [],
+            preview: 'brew cleanup -s',
+            description: 'x',
+          },
+        },
+      },
+    ],
     ['no regeneration', { regeneration: '  ' }],
     ['medium confidence', { confidence: { score: 60, label: 'medium' as const } }],
   ])('never recommends %s', (_label, over) => {

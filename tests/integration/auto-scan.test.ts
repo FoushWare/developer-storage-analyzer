@@ -130,6 +130,7 @@ describe('recommendations in a real scan', () => {
       expect(c.eligible).toBe(true);
       expect(c.personalData).toBe(false);
       expect(c.sizes.sharedBytes).toBe(0);
+      expect(c.cleanup.method).toBe('trash');
       expect(['ai', 'runtimes', 'app-leftovers', 'docker', 'backups', 'large-files']).not.toContain(
         c.category,
       );
