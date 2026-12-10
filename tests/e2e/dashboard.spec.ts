@@ -282,7 +282,13 @@ test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page
   // Wait for the scan to load (it preselects the recommended items) before clearing.
   await expect(page.getByRole('checkbox', { name: /^Select / }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Clear view selection' }).click();
-  await expect(page.getByTestId('selection-summary').first()).toContainText('0 selected');
+  console.log(
+    'DIAG after clear view: ' +
+      (await page.getByTestId('selection-summary').first().innerText()) +
+      ' rows=' +
+      (await page.getByRole('checkbox', { name: /^Select / }).count()),
+  );
+  await expect(page.getByTestId('selection-summary').first()).toHaveText(/^0 selected/);
   await page.getByLabel('Search', { exact: true }).fill('web-app/node_modules');
   await page.getByRole('checkbox', { name: 'Select web-app/node_modules' }).check();
   await page.getByRole('button', { name: /Review cleanup/ }).click();
@@ -314,8 +320,6 @@ test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page
 test('history records the cleanup', async ({ page }) => {
   await page.goto('/#/history');
   await expect(page.getByRole('cell', { name: 'trash', exact: true })).toBeVisible();
-  if (!(await page.getByRole('cell', { name: /KB to Trash/ }).isVisible()))
-    console.log('DIAG history:\n' + (await page.locator('main').innerText()));
   await expect(page.getByRole('cell', { name: /KB to Trash/ })).toBeVisible();
   await expect(page.getByText('1 ok · 0 failed · 0 skipped')).toBeVisible();
   await shot(page, 'history');
