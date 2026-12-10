@@ -1,0 +1,29 @@
+name: Scanner request
+description: Suggest storage the analyzer should recognise
+labels: [scanner]
+body:
+  - type: input
+    id: tool
+    attributes:
+      label: Tool or ecosystem
+    validations:
+      required: true
+  - type: textarea
+    id: locations
+    attributes:
+      label: Locations
+      description: Paths (use ~ for your home folder) and typical sizes.
+    validations:
+      required: true
+  - type: textarea
+    id: regeneration
+    attributes:
+      label: How is it regenerated, and is there an official cleanup command?
+      description: Link to the tool's documentation if possible. Evidence decides the risk level.
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: What could be lost?
+      description: Credentials, history, user data, slow downloads, licences…

@@ -1,0 +1,54 @@
+name: Bug report
+description: Something did not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Security problems** (anything that could delete or expose data you did not approve) must be reported privately: see SECURITY.md.
+        Please review any output before pasting it. `--redact` replaces your home path with `~`.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: data-changed
+    attributes:
+      label: Were any files changed or removed unexpectedly?
+      options:
+        - 'No'
+        - 'Yes (please describe exactly what)'
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: interface
+    attributes:
+      label: Interface
+      options: [CLI, Dashboard, Both]
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `dsa doctor --json`
+      description: Contains your platform, Node.js version and tool availability. No file contents.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: scan
+    attributes:
+      label: Relevant scan output (optional)
+      description: '`dsa scan --json --redact`, trimmed to the items involved.'
+      render: json
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: 'dsa --version'
+    validations:
+      required: true
