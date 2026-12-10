@@ -1,6 +1,8 @@
 # Milestone and issue coverage matrix
 
-Evidence for every backlog issue (#1–#41) as of v0.1.0-beta.1 (2026-12-09). "Done" means implemented and covered by automated checks in CI. Nothing here has been verified on real macOS hardware yet; that is the acceptance step in [release/macos-acceptance.md](release/macos-acceptance.md).
+Evidence for every backlog issue (#1–#41) as of v0.1.0-beta.1 (2026-12-09). "Done" means implemented and covered by automated checks in CI. The release candidate later passed native acceptance on an Apple M2 (summary on #34), and 0.1.0-beta.1 is published on npm.
+
+> **Reconciled 2026-12-10 (#59):** see [release/backlog-reconciliation.md](release/backlog-reconciliation.md) for the proposed resolution of each issue against `master` and the published package.
 
 Status key: **Done** · **Partial** (work remaining is listed) · **Maintainer** (needs a human decision or action).
 
