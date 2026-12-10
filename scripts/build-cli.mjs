@@ -82,7 +82,20 @@ for (const name of [...packages.keys()].sort()) {
 await fs.writeFile(path.join(out, 'THIRD_PARTY_NOTICES.md'), notices.join('\n'));
 
 await fs.writeFile(path.join(out, 'package.json'), JSON.stringify(meta, null, 2) + '\n');
-for (const f of ['README.md', 'LICENSE', 'CHANGELOG.md']) {
+for (const f of ['LICENSE', 'CHANGELOG.md']) {
   await fs.copyFile(path.join(root, f), path.join(out, f)).catch(() => undefined);
 }
+
+// README screenshots. The repository is private, so npm cannot load them from GitHub.
+// They ship in the package under docs/images/readme/ and the packaged README points at
+// jsDelivr's mirror of this exact npm version, which is public, immutable and needs no
+// credentials. The repository README keeps relative paths so it also renders on GitHub.
+const readmeImages = 'docs/images/readme';
+await fs.cp(path.join(root, readmeImages), path.join(out, readmeImages), { recursive: true });
+const cdn = `https://cdn.jsdelivr.net/npm/${meta.name}@${meta.version}/${readmeImages}/`;
+const readme = await fs.readFile(path.join(root, 'README.md'), 'utf8');
+await fs.writeFile(
+  path.join(out, 'README.md'),
+  readme.replaceAll(`](${readmeImages}/`, `](${cdn}`).replaceAll(`"${readmeImages}/`, `"${cdn}`),
+);
 console.log(`built ${path.relative(root, out)} (version ${meta.version})`);
