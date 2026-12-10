@@ -1,0 +1,373 @@
+name: Release
+
+# Manual, maintainer-started release of the npm package.
+#
+#   verify   builds and checks the exact commit, packs ONE tarball and records its hashes
+#   publish  publishes that same tarball (never a rebuild) to npm, then verifies the registry
+#   github   creates the v<version> tag and the GitHub (pre-)release with the tarball attached
+#   smoke    installs the published version from npm and runs read-only commands
+#
+# Nothing here runs on push. With publish=false only `verify` runs (a dry run).
+# Every step is safe to re-run: an existing identical npm version, tag or release is
+# accepted; a different one stops the run.
+#
+# npm authentication: OIDC trusted publishing (no stored token). A brand-new package
+# cannot use OIDC until it exists on npm, so the first publish may use the optional
+# NPM_TOKEN secret in the `npm-release` environment; delete it after the trusted
+# publisher is configured. See docs/release/automated-release.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release; must equal release/package.json (e.g. 0.1.0-beta.1)'
+        required: true
+        type: string
+      dist_tag:
+        description: 'npm dist-tag (a prerelease can never be published as latest)'
+        required: true
+        default: beta
+        type: choice
+        options: [beta, next, latest]
+      commit:
+        description: 'Full 40-character commit SHA on master to release'
+        required: true
+        type: string
+      publish:
+        description: 'Publish to npm and create the tag and release (false = verify only)'
+        required: true
+        default: false
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: release-npm
+  cancel-in-progress: false
+
+env:
+  PACKAGE: developer-storage-analyzer
+  REGISTRY: https://registry.npmjs.org
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      filename: ${{ steps.pack.outputs.filename }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+      integrity: ${{ steps.pack.outputs.integrity }}
+    steps:
+      - name: Validate inputs
+        env:
+          VERSION: ${{ inputs.version }}
+          DIST_TAG: ${{ inputs.dist_tag }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "commit must be a full 40-character SHA"; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "invalid version"; exit 1; }
+          if [[ "$VERSION" == *-* && "$DIST_TAG" == latest ]]; then echo "a prerelease cannot be published as latest"; exit 1; fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the exact source commit
+        env:
+          COMMIT: ${{ inputs.commit }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          git merge-base --is-ancestor "$COMMIT" origin/master || { echo "$COMMIT is not on master"; exit 1; }
+          test "$(node -p "require('./release/package.json').version")" = "$VERSION" || { echo "release/package.json version differs from $VERSION"; exit 1; }
+          test "$(node -p "require('./release/package.json').name")" = "$PACKAGE"
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+      - name: Format, lint, typecheck
+        run: pnpm format:check && pnpm lint && pnpm typecheck
+      - name: Unit, integration, security tests with coverage
+        run: pnpm test:coverage
+      - name: Dependency audit
+        run: pnpm audit --audit-level high
+      - name: Production build
+        run: pnpm build
+      - name: Package installation checks
+        run: pnpm test:pack
+      - name: Browser tests
+        run: pnpm exec playwright install --with-deps chromium && pnpm test:e2e
+
+      - name: Pack the release tarball
+        id: pack
+        working-directory: dist/package
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          npm pack --json --pack-destination "$RUNNER_TEMP/release" > "$RUNNER_TEMP/pack.json"
+          FILE=$(node -p "require('$RUNNER_TEMP/pack.json')[0].filename")
+          SHA256=$(sha256sum "$RUNNER_TEMP/release/$FILE" | cut -d' ' -f1)
+          INTEGRITY="sha512-$(openssl dgst -sha512 -binary "$RUNNER_TEMP/release/$FILE" | base64 -w0)"
+          echo "filename=$FILE" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          echo "integrity=$INTEGRITY" >> "$GITHUB_OUTPUT"
+          echo "$FILE sha256 $SHA256"
+
+      - name: Inspect package contents
+        env:
+          FILE: ${{ steps.pack.outputs.filename }}
+        run: |
+          cd "$RUNNER_TEMP"
+          tar -tzf "release/$FILE" | sort > files.txt
+          cat files.txt
+          cat > allowed.txt <<'EOF'
+          package/CHANGELOG.md
+          package/LICENSE
+          package/README.md
+          package/THIRD_PARTY_NOTICES.md
+          package/dist/cli.js
+          package/dist/dashboard/index.html
+          package/package.json
+          EOF
+          sed -i 's/^ *//' allowed.txt
+          # Exactly the allowed files plus the hashed dashboard bundle (one .js, one .css).
+          grep -vxF -f allowed.txt files.txt | grep -vE '^package/dist/dashboard/assets/index-[A-Za-z0-9_-]+\.(js|css)$' > extra.txt || true
+          if [ -s extra.txt ]; then echo "Unexpected files in the package:"; cat extra.txt; exit 1; fi
+          for f in $(cat allowed.txt); do grep -qxF "$f" files.txt || { echo "missing $f"; exit 1; }; done
+          test "$(grep -cE '^package/dist/dashboard/assets/' files.txt)" = 2
+
+      - name: Security and sensitive-content checks
+        env:
+          FILE: ${{ steps.pack.outputs.filename }}
+          VERSION: ${{ inputs.version }}
+          DIST_TAG: ${{ inputs.dist_tag }}
+        run: |
+          cd "$RUNNER_TEMP" && rm -rf x && mkdir x && tar -xzf "release/$FILE" -C x
+          node -e '
+            const p = require("./x/package/package.json");
+            const fail = (m) => { console.error(m); process.exit(1); };
+            if (p.name !== process.env.PACKAGE) fail("name");
+            if (p.version !== process.env.VERSION) fail("version");
+            if (p.license !== "MIT") fail("license");
+            if (p.scripts && Object.keys(p.scripts).some((s) => /install|prepare/.test(s))) fail("install scripts are not allowed");
+            if (p.dependencies && Object.keys(p.dependencies).length) fail("runtime dependencies are not allowed");
+            if (p.publishConfig?.tag !== "beta" && process.env.DIST_TAG === "beta") fail("publishConfig.tag must be beta");
+          '
+          # Private paths, credentials and keys must never ship.
+          if grep -rIEn '/Users/[A-Za-z0-9._-]+/|/home/runner|BEGIN [A-Z ]*PRIVATE KEY|npm_[A-Za-z0-9]{36}|gh[pousr]_[A-Za-z0-9]{36}|AKIA[0-9A-Z]{16}|xox[baprs]-' x/package; then
+            echo "Sensitive content found"; exit 1
+          fi
+          if find x/package -type f \( -name '*.mp4' -o -name '*.mov' -o -name '*.png' -o -name '*.jpg' -o -name '.env*' -o -name '*.pem' -o -name '*.key' -o -name '.npmrc' \) | grep .; then
+            echo "Media, environment or key files found"; exit 1
+          fi
+          # No outbound network endpoints in the CLI bundle: only JSON-schema ids and the local dashboard address.
+          if grep -oE 'https?://[A-Za-z0-9./_-]+' x/package/dist/cli.js | grep -vE '^https?://json-schema\.org/|^http://(127\.0\.0\.1|localhost)$' | grep .; then
+            echo "Unexpected URL in the CLI bundle"; exit 1
+          fi
+
+      - name: Record release evidence
+        env:
+          FILE: ${{ steps.pack.outputs.filename }}
+          SHA256: ${{ steps.pack.outputs.sha256 }}
+          INTEGRITY: ${{ steps.pack.outputs.integrity }}
+          VERSION: ${{ inputs.version }}
+          DIST_TAG: ${{ inputs.dist_tag }}
+          COMMIT: ${{ inputs.commit }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          cd "$RUNNER_TEMP/x/package"
+          node -e '
+            const fs = require("fs"); const crypto = require("crypto");
+            const files = require("child_process").execSync("find . -type f | sort").toString().trim().split("\n");
+            const hashes = Object.fromEntries(files.map((f) => [f.slice(2), crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex")]));
+            const e = { package: process.env.PACKAGE, version: process.env.VERSION, distTag: process.env.DIST_TAG,
+              commit: process.env.COMMIT, tarball: process.env.FILE, sha256: process.env.SHA256, integrity: process.env.INTEGRITY,
+              workflowRun: process.env.RUN_URL, files: hashes };
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/release/release-evidence.json", JSON.stringify(e, null, 2) + "\n");
+          '
+          cat "$RUNNER_TEMP/release/release-evidence.json"
+          {
+            echo "### Verified package"
+            echo "- Commit: \`$COMMIT\`"
+            echo "- Tarball: \`$FILE\`"
+            echo "- SHA-256: \`$SHA256\`"
+            echo "- Integrity: \`$INTEGRITY\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ inputs.version }}
+          path: |
+            ${{ runner.temp }}/release/${{ steps.pack.outputs.filename }}
+            ${{ runner.temp }}/release/release-evidence.json
+          if-no-files-found: error
+          retention-days: 90
+
+  publish:
+    needs: verify
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    environment: npm-release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: npm with trusted publishing support
+        run: npm install --global npm@11 && npm --version
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-${{ inputs.version }}
+          path: release
+
+      - name: Check the tarball is the verified one
+        env:
+          FILE: ${{ needs.verify.outputs.filename }}
+          SHA256: ${{ needs.verify.outputs.sha256 }}
+        run: echo "$SHA256  release/$FILE" | sha256sum -c -
+
+      - name: Publish (skipped if this exact version is already on npm)
+        env:
+          FILE: ${{ needs.verify.outputs.filename }}
+          INTEGRITY: ${{ needs.verify.outputs.integrity }}
+          VERSION: ${{ inputs.version }}
+          DIST_TAG: ${{ inputs.dist_tag }}
+          # Optional bootstrap token for the first publish of a new package; unset once OIDC is configured.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set +e
+          OUT=$(npm view "$PACKAGE@$VERSION" dist.integrity --registry="$REGISTRY" 2>&1); STATUS=$?
+          set -e
+          if [ $STATUS -eq 0 ] && [ -n "$OUT" ]; then
+            if [ "$OUT" = "$INTEGRITY" ]; then echo "$PACKAGE@$VERSION is already published with the same integrity; not publishing again."; exit 0; fi
+            echo "$PACKAGE@$VERSION already exists with different contents ($OUT). Stopping."; exit 1
+          fi
+          if ! printf '%s\n' "$OUT" | grep -q E404; then echo "Could not check npm:"; printf '%s\n' "$OUT"; exit 1; fi
+          if [ -n "$NODE_AUTH_TOKEN" ]; then
+            printf '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}\n' > "$HOME/.npmrc"
+            echo "Using the bootstrap token (first publish)."
+          else
+            echo "Using OIDC trusted publishing."
+          fi
+          npm publish "release/$FILE" --tag "$DIST_TAG" --access public --registry="$REGISTRY"
+          rm -f "$HOME/.npmrc"
+
+      - name: Verify the registry
+        env:
+          INTEGRITY: ${{ needs.verify.outputs.integrity }}
+          VERSION: ${{ inputs.version }}
+          DIST_TAG: ${{ inputs.dist_tag }}
+        run: |
+          DEADLINE=$(( $(date +%s) + 600 ))
+          until [ "$(npm view "$PACKAGE@$VERSION" dist.integrity --registry="$REGISTRY" 2>/dev/null)" = "$INTEGRITY" ]; do
+            [ "$(date +%s)" -lt "$DEADLINE" ] || { echo "Version not visible with the expected integrity after 10 minutes. Do not republish; check npmjs.com."; exit 1; }
+            sleep 10
+          done
+          until [ "$(npm view "$PACKAGE@$DIST_TAG" version --registry="$REGISTRY" 2>/dev/null)" = "$VERSION" ]; do
+            [ "$(date +%s)" -lt "$DEADLINE" ] || { echo "dist-tag $DIST_TAG does not point to $VERSION. Fix with npm dist-tag; do not republish."; exit 1; }
+            sleep 10
+          done
+          if [[ "$VERSION" == *-* ]] && [ "$(npm view "$PACKAGE@latest" version --registry="$REGISTRY" 2>/dev/null)" = "$VERSION" ]; then
+            echo "Prerelease $VERSION must not be latest"; exit 1
+          fi
+          npm view "$PACKAGE" dist-tags --registry="$REGISTRY"
+          echo "- npm: https://www.npmjs.com/package/$PACKAGE/v/$VERSION (\`$DIST_TAG\`)" >> "$GITHUB_STEP_SUMMARY"
+
+  github:
+    needs: [verify, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-${{ inputs.version }}
+          path: release
+      - name: Create the tag and the GitHub release (idempotent)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          COMMIT: ${{ inputs.commit }}
+          FILE: ${{ needs.verify.outputs.filename }}
+          SHA256: ${{ needs.verify.outputs.sha256 }}
+          INTEGRITY: ${{ needs.verify.outputs.integrity }}
+        run: |
+          TAG="v$VERSION"
+          EXISTING=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null || true)
+          if [ -n "$EXISTING" ]; then
+            # An annotated tag points to a tag object; resolve it to the commit.
+            TYPE=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.type)
+            [ "$TYPE" = tag ] && EXISTING=$(gh api "repos/$GH_REPO/git/tags/$EXISTING" --jq .object.sha)
+            [ "$EXISTING" = "$COMMIT" ] || { echo "Tag $TAG already points to $EXISTING, not $COMMIT. Stopping."; exit 1; }
+            echo "Tag $TAG already exists at $COMMIT."
+          else
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$COMMIT" > /dev/null
+            echo "Created tag $TAG at $COMMIT."
+          fi
+          NOTES="docs/release/v$VERSION-notes.md"
+          {
+            if [ -f "$NOTES" ]; then sed '/^> Draft for the GitHub/d' "$NOTES"; else echo "Release $VERSION"; fi
+            echo
+            echo "## Package"
+            echo
+            echo "- npm: https://www.npmjs.com/package/$PACKAGE/v/$VERSION"
+            echo "- Tarball SHA-256: \`$SHA256\`"
+            echo "- npm integrity: \`$INTEGRITY\`"
+            echo "- Commit: \`$COMMIT\`"
+            echo "- Workflow run: $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+          } > "$RUNNER_TEMP/notes.md"
+          PRE=""; [[ "$VERSION" == *-* ]] && PRE="--prerelease"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "Release $TAG already exists; adding any missing assets."
+            gh release upload "$TAG" "release/$FILE" release/release-evidence.json 2>/dev/null || true
+          else
+            gh release create "$TAG" "release/$FILE" release/release-evidence.json \
+              --verify-tag $PRE --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+          echo "- GitHub release: $GITHUB_SERVER_URL/$GH_REPO/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+
+  smoke:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read-only smoke test of the published package
+        env:
+          VERSION: ${{ inputs.version }}
+          DIST_TAG: ${{ inputs.dist_tag }}
+        run: |
+          set -euo pipefail
+          W=$(mktemp -d); cd "$W"
+          export DSA_HOME_DIR="$W/home" DSA_DATA_DIR="$W/data" npm_config_cache="$W/npm-cache"
+          mkdir -p "$DSA_HOME_DIR/Projects/app/node_modules/x" "$DSA_DATA_DIR"
+          echo '{"name":"app","version":"1.0.0"}' > "$DSA_HOME_DIR/Projects/app/package.json"
+          echo '{}' > "$DSA_HOME_DIR/Projects/app/package-lock.json"
+          head -c 65536 /dev/zero > "$DSA_HOME_DIR/Projects/app/node_modules/x/index.js"
+          npm install --no-audit --no-fund --prefix "$W/install" "$PACKAGE@$DIST_TAG"
+          BIN="$W/install/node_modules/.bin/dsa"
+          test "$("$BIN" --version)" = "$VERSION"
+          "$BIN" doctor --json > doctor.json
+          set +e; "$BIN" scan --path "$DSA_HOME_DIR/Projects" --json --redact --no-progress > scan.json; S=$?; set -e
+          [ $S -eq 0 ] || [ $S -eq 4 ] || { echo "scan exited $S"; exit 1; }
+          node -e 'const s=require("./scan.json"); if(!s.candidates?.length) throw new Error("no candidates"); console.log("candidates:", s.candidates.length)'
+          set +e; "$BIN" clean --dry-run --yes --json --path "$DSA_HOME_DIR/Projects" > dry.json; C=$?; set -e
+          echo "dry-run exit $C"
+          test -f "$DSA_HOME_DIR/Projects/app/node_modules/x/index.js" || { echo "dry run changed files"; exit 1; }
+          echo "- Smoke test: \`$PACKAGE@$DIST_TAG\` = $VERSION; doctor, scan (exit $S) and clean --dry-run (exit $C) ran; nothing changed" >> "$GITHUB_STEP_SUMMARY"

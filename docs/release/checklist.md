@@ -62,6 +62,8 @@ Only `README.md` and `CHANGELOG.md` inside the tarball may differ. If anything u
 
 ## Publishing (maintainer only, after explicit approval)
 
+Preferred: the automated [release workflow](automated-release.md), which runs every gate below, publishes the verified tarball and creates the tag and pre-release. The manual commands are the fallback.
+
 Run these from a clean checkout of the merged release commit:
 
 ```sh
