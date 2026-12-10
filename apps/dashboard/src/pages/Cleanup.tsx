@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import type { CleanupMode } from '@dsa/contracts';
+import type { CleanupMode, ExecutionReport } from '@dsa/contracts';
 import { api } from '../api';
 import { useStore } from '../store';
-import { bytes, tildify } from '../format';
+import { useDisplayPath } from '../privacy';
+import { bytes } from '../format';
 import { RecoveryBreakdown } from '../components/Recovery';
 import { Empty, Modal, Notice, RiskBadge, Section } from '../components/ui';
 
@@ -17,7 +18,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
     setReport,
     session,
     settings,
-    refreshHistory,
+    applyExecution,
     live,
   } = useStore();
   const [mode, setMode] = useState<CleanupMode>(settings?.defaultCleanupMode ?? 'trash');
@@ -26,7 +27,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
   const [busy, setBusy] = useState<null | 'plan' | 'dry' | 'run'>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const home = session?.homeDir ?? '';
+  const dp = useDisplayPath();
   const selected = useMemo(
     () => scan?.candidates.filter((c) => selection.has(c.id)) ?? [],
     [scan, selection],
@@ -80,8 +81,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
         acknowledgeHighRisk: ackHigh,
         acknowledgePermanent: ackPermanent.trim().toLowerCase() === 'delete',
       });
-      setReport(r);
-      await refreshHistory();
+      await applyExecution(r);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -134,9 +134,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
                   <tr key={c.id}>
                     <td>
                       <div className="font-medium">{c.displayName}</div>
-                      <div className="muted text-xs">
-                        {c.path ? tildify(c.path, home) : c.resourceId}
-                      </div>
+                      <div className="muted text-xs">{c.path ? dp(c.path) : c.resourceId}</div>
                       <div className="muted text-xs">Regenerate: {c.regeneration}</div>
                     </td>
                     <td>{bytes(c.sizes.reclaimableBytes)}</td>
@@ -267,7 +265,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
                   ) : (
                     'Move to Trash'
                   )}{' '}
-                  {a.path && `· ${tildify(a.path, home)}`}
+                  {a.path && `· ${dp(a.path)}`}
                 </div>
                 <ul className="mt-1 list-disc pl-5 text-xs">
                   {a.consequences.map((c, i) => (
@@ -394,6 +392,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
               />
             )}
           </div>
+          {!report.dryRun && <SelectionSync report={report} />}
           <ul className="muted mt-2 list-disc pl-5 text-xs">
             {report.caveats.map((c) => (
               <li key={c}>{c}</li>
@@ -443,5 +442,19 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
         )}
       </Modal>
     </div>
+  );
+}
+
+function SelectionSync({ report }: { report: ExecutionReport }) {
+  const n = (s: string) => report.results.filter((r) => r.status === s).length;
+  const cleaned = n('succeeded');
+  const remaining = n('failed') + n('skipped') + n('cancelled');
+  return (
+    <p className="mt-2 text-sm" data-testid="selection-sync">
+      {cleaned > 0 &&
+        `${cleaned} cleaned item(s) were removed from your selection and from the scan totals. `}
+      {remaining > 0 &&
+        `${remaining} item(s) that failed, were skipped or were cancelled stay selected so you can review them.`}
+    </p>
   );
 }

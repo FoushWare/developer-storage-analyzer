@@ -25,6 +25,7 @@ Stacked milestone branches, each with a PR targeting the previous milestone bran
 | M06       | `claude/m06-testing-security`   | #47 | In review |
 | M07       | `claude/m07-release-docs`       | #48 | In review |
 | M08       | `claude/m08-acceptance`         | #49 | In review |
+| M08 fixes | `claude/project-thread-qb6tmt`  | #50 | In review |
 
 ## Current state
 
@@ -41,9 +42,10 @@ Stacked milestone branches, each with a PR targeting the previous milestone bran
   - fixed `report --json --redact` history redaction;
   - added the Personal files page, the macOS acceptance script and procedure, the local run guide and the coverage matrix;
   - bumped the version to 0.1.0-beta.1 with `publishConfig.tag=beta`.
+- **Pre-release remediation (PR #50, on top of #49):** fixed the four acceptance findings: F1 native cleanup isolation (release blocker), F2 storage map colours and contrast, F3 stale selection after cleanup, F4 path privacy mode. Added the read-only Files & folders explorer and `macos-acceptance.mjs --isolation-test`. Evidence: 188/188 unit and integration tests (non-root), 18/18 E2E, 14/14 package checks. The macOS M2 acceptance must be rerun on this build.
 - **Verification:** `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm build && pnpm test:pack && pnpm test:e2e`, all green in the dev container and in CI.
 - **Blockers needing the maintainer:**
-  - run the macOS acceptance test on the M2;
+  - rerun the macOS acceptance test on the M2 with the PR #50 build (`--isolation-test`);
   - confirm the license;
   - record the #16 approval;
   - review and merge PRs #42 to M08 in order;
@@ -52,16 +54,19 @@ Stacked milestone branches, each with a PR targeting the previous milestone bran
 
 ## Decisions log
 
-| Date       | Decision                                                       | Reason                                                              |
-| ---------- | -------------------------------------------------------------- | ------------------------------------------------------------------- |
-| 2026-12-09 | Bootstrap commit to `master`                                   | Empty repo cannot host PRs; maintainer approved                     |
-| 2026-12-09 | TypeScript 6.0.3 instead of 7.0.2                              | typescript-eslint does not support TS 7                             |
-| 2026-12-09 | Node `>=22.12`                                                 | Node 20 EOL; Commander 15 requirement                               |
-| 2026-12-09 | Add `packages/app` composition root                            | Avoid duplicated orchestration between CLI and server               |
-| 2026-12-09 | MIT license proposed                                           | No license existed; maintainer to confirm                           |
-| 2026-12-09 | Evidence scores, opt-in scanners, personal data (ADR-0007)     | Heuristic discovery must stay review-only unless evidence is strong |
-| 2026-12-09 | npm name `developer-storage-analyzer` unclaimed (registry 404) | Re-check right before publishing                                    |
-| 2026-12-09 | THIRD_PARTY_NOTICES generated at build from bundled modules    | MIT/ISC/BSD notices must ship with bundled code                     |
-| 2026-12-09 | Disable `docker container prune` and `ollama rm` in the beta   | Data-bearing; cannot be verified safely before macOS acceptance     |
-| 2026-12-09 | Device backups scanner made opt-in; personal totals separate   | Personal discovery strictly opt-in and separate (maintainer ask)    |
-| 2026-12-09 | Publish beta under the npm `beta` dist-tag                     | A prerelease must not become `latest`                               |
+| Date       | Decision                                                                          | Reason                                                              |
+| ---------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| 2026-12-09 | Bootstrap commit to `master`                                                      | Empty repo cannot host PRs; maintainer approved                     |
+| 2026-12-09 | TypeScript 6.0.3 instead of 7.0.2                                                 | typescript-eslint does not support TS 7                             |
+| 2026-12-09 | Node `>=22.12`                                                                    | Node 20 EOL; Commander 15 requirement                               |
+| 2026-12-09 | Add `packages/app` composition root                                               | Avoid duplicated orchestration between CLI and server               |
+| 2026-12-09 | MIT license proposed                                                              | No license existed; maintainer to confirm                           |
+| 2026-12-09 | Evidence scores, opt-in scanners, personal data (ADR-0007)                        | Heuristic discovery must stay review-only unless evidence is strong |
+| 2026-12-09 | npm name `developer-storage-analyzer` unclaimed (registry 404)                    | Re-check right before publishing                                    |
+| 2026-12-09 | THIRD_PARTY_NOTICES generated at build from bundled modules                       | MIT/ISC/BSD notices must ship with bundled code                     |
+| 2026-12-09 | Disable `docker container prune` and `ollama rm` in the beta                      | Data-bearing; cannot be verified safely before macOS acceptance     |
+| 2026-12-09 | Device backups scanner made opt-in; personal totals separate                      | Personal discovery strictly opt-in and separate (maintainer ask)    |
+| 2026-12-09 | Publish beta under the npm `beta` dist-tag                                        | A prerelease must not become `latest`                               |
+| 2026-12-09 | Remediation as PR #50 stacked on #49, version unchanged                           | RC not published; keeps the milestone stack and review order intact |
+| 2026-12-09 | Native cleanup in an isolated home: confine and verify, or refuse                 | A fixture run must never touch the real caches (finding F1)         |
+| 2026-12-09 | Explorer browsing is read-only; TCC and credential folders are listed, not opened | No permission prompts, no new cleanup eligibility                   |

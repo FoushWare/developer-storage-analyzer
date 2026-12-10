@@ -172,7 +172,10 @@ export function SettingsPage() {
               aria-label="Theme"
               className="input"
               value={draft.theme}
-              onChange={(e) => set('theme', e.target.value as Settings['theme'])}
+              onChange={(e) => {
+                set('theme', e.target.value as Settings['theme']);
+                setTheme(e.target.value as Settings['theme']); // preview immediately
+              }}
             >
               <option value="system">System</option>
               <option value="light">Light</option>
@@ -212,6 +215,24 @@ export function SettingsPage() {
             <span className="font-medium">Open the browser automatically</span>
           </label>
         </div>
+      </Section>
+      <Section title="Privacy" description="For screen sharing, screenshots and recordings.">
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={draft.privacyMode}
+            onChange={(e) => set('privacyMode', e.target.checked)}
+          />
+          <span>
+            <span className="font-medium">Privacy mode (presentation)</span>
+            <span className="muted block text-xs">
+              Masks your home folder, user names and e-mail addresses in every path the dashboard
+              shows. Copy path still copies the real local path. Saved reports can be exported
+              redacted from History. Off by default; file contents, credentials and environment
+              variables are never shown either way.
+            </span>
+          </span>
+        </label>
       </Section>
       <div>
         <button className="btn btn-primary" type="submit">

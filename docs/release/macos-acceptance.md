@@ -31,6 +31,12 @@ It installs the tarball into a temporary folder and uses a temporary data folder
 - a cleanup dry run, followed by a check that every scanned path still exists
 - the dashboard: the one-time link, cookie flags, CSP, CSRF, DNS-rebinding and cross-origin rejection, and that the dashboard can't be reached from your network address
 
+Add `--isolation-test` to also prove that native cleanup is confined: it builds a throw-away home under the system temp folder with its own npm and Homebrew caches, cleans them there, and checks that npm stayed inside it, that `brew cleanup` was refused, and that your real `~/.npm/_cacache` and `~/Library/Caches/Homebrew` were not modified.
+
+```sh
+node scripts/macos-acceptance.mjs "$TGZ" --isolation-test
+```
+
 Expected result: `PASS: 0 failed`. Warnings are acceptable if you can explain them, for example `doctor: Trash access` before you have ever used the Trash. The script writes `dsa-acceptance-report-<time>.md` to the current folder. Attach it to #34. Home paths in it are shown as `~`.
 
 ## 2. macOS permission prompts (manual)
@@ -52,6 +58,9 @@ Check each item in Safari and in Chrome:
 - [ ] Overview shows disk capacity and available space that match > About This Mac > Storage within a few GB.
 - [ ] Scan: a scan streams progress and can be cancelled.
 - [ ] Explorer: there are no "Large files" or "Device backups" categories. Item details open, and Reveal in Finder opens the right folder.
+- [ ] Explorer › Files & folders: open a project, turn on **Show hidden files**, sort by size, **Calculate folder sizes**, go Up to `~`. Documents, Desktop and Downloads show _Privacy-protected_ and no macOS permission prompt appears. `.ssh` shows _Credential store_. **Reveal** on a regular file opens Finder; **Copy path** pastes the full path.
+- [ ] Storage map: tiles are coloured by family in both themes, labels are readable, a legend chip zooms in.
+- [ ] Privacy: turn it on in the sidebar; no page shows your user name (Explorer, details, Projects, Scan, Cleanup). Turn it off again.
 - [ ] Personal files: shows "No personal files to review" until you enable the opt-in scanners in Settings and rescan. Then nothing is checked and there is no "select all".
 - [ ] Cleanup: choose one low-risk item, generate a plan, then run **Dry run** only. Do not run the cleanup here.
 - [ ] Dark theme, a narrow window of about 400 px, and keyboard-only navigation with Tab and Enter all work.

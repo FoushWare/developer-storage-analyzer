@@ -213,10 +213,20 @@ describe('plan execution', () => {
       mode: 'trash',
       policy: policyFor(fx),
     });
-    const runner = fakeRunner({ npm: () => ({}) });
+    // The fixture home is isolated, so npm is first asked where its cache is.
+    const runner = fakeRunner({
+      npm: (a) => (a[0] === 'config' ? { stdout: path.join(fx.home, '.npm') } : {}),
+    });
     const report = await executePlan(plan, approve(plan), deps({ runner }));
     expect(report.results[0]!.status).toBe('succeeded');
-    expect(runner.calls).toEqual([{ file: '/fake/bin/npm', args: ['cache', 'clean', '--force'] }]);
+    expect(runner.calls).toEqual([
+      { file: '/fake/bin/npm', args: ['config', 'get', 'cache'] },
+      { file: '/fake/bin/npm', args: ['cache', 'clean', '--force'] },
+    ]);
+    expect(runner.envs[1]).toMatchObject({
+      HOME: fx.home,
+      npm_config_cache: path.join(fx.home, '.npm'),
+    });
   });
 
   it('reports native failures per action without retrying', async () => {
@@ -228,10 +238,15 @@ describe('plan execution', () => {
       mode: 'trash',
       policy: policyFor(fx),
     });
-    const runner = fakeRunner({ npm: () => ({ exitCode: 1, stderr: 'EACCES' }) });
+    const runner = fakeRunner({
+      npm: (a) =>
+        a[0] === 'config'
+          ? { stdout: path.join(fx.home, '.npm') }
+          : { exitCode: 1, stderr: 'EACCES' },
+    });
     const report = await executePlan(plan, approve(plan), deps({ runner }));
     expect(report.results[0]!.status).toBe('failed');
-    expect(runner.calls).toHaveLength(1);
+    expect(runner.calls.filter((c) => c.args[0] === 'cache')).toHaveLength(1);
   });
 
   it('marks remaining actions cancelled when aborted', async () => {

@@ -149,7 +149,12 @@ describe('cleanup validation on fixtures', () => {
   it('failed native commands are never counted as freed', async () => {
     const failing = new App({
       platform: fx.platform,
-      runner: fakeRunner({ npm: () => ({ exitCode: 1, stderr: 'boom' }) }),
+      runner: fakeRunner({
+        npm: (a) =>
+          a[0] === 'config'
+            ? { stdout: path.join(fx.home, '.npm') }
+            : { exitCode: 1, stderr: 'boom' },
+      }),
       toolVersion: 'test',
     });
     const { done } = await failing.startScan({ roots: [fx.projects] });

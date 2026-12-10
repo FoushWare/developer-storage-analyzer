@@ -14,7 +14,12 @@
  *   4. Proves nothing was touched: every path reported by the scan still exists afterwards.
  *   5. Starts the dashboard on 127.0.0.1, signs in with the one-time link and checks the
  *      API, the CSRF guard, DNS-rebinding protection and that no other interface is listening.
- *   6. With --trash-test only: creates its OWN sandbox project under
+ *   6. With --isolation-test only: proves native cleanup is confined to an isolated home.
+ *      It creates a throw-away home under the system temp folder with its own npm and
+ *      Homebrew caches, runs `clean` for them with DSA_HOME_DIR pointing there, and checks
+ *      that npm was confined to that folder, that brew was refused, and that your real
+ *      ~/.npm and ~/Library/Caches/Homebrew were not modified (entry count and mtime).
+ *   7. With --trash-test only: creates its OWN sandbox project under
  *      ~/dsa-acceptance-<time>/, then moves that sandbox's node_modules to the Trash
  *      and checks that the source file next to it survived. No other file is touched.
  *
@@ -31,13 +36,16 @@ import path from 'node:path';
 const args = process.argv.slice(2);
 const tgzArg = args.find((a) => !a.startsWith('--'));
 const TRASH_TEST = args.includes('--trash-test');
+const ISOLATION_TEST = args.includes('--isolation-test');
 const ALLOW_NON_MAC = args.includes('--allow-non-mac'); // for maintainers testing the script on Linux
 const NEVER_AUTO = ['large-files', 'backups', 'app-leftovers', 'ai', 'runtimes'];
 const PERSONAL = ['large-files', 'backups'];
 const HOME = os.homedir();
 
 if (!tgzArg) {
-  console.error('Usage: node scripts/macos-acceptance.mjs <path-to-.tgz> [--trash-test]');
+  console.error(
+    'Usage: node scripts/macos-acceptance.mjs <path-to-.tgz> [--trash-test] [--isolation-test]',
+  );
   process.exit(2);
 }
 if (process.getuid?.() === 0) {
@@ -415,6 +423,101 @@ try {
   child.kill('SIGINT');
 }
 
+// ---------------------------------------------------------------- 7. optional native isolation test
+if (ISOLATION_TEST) {
+  console.log('\n== Native cleanup isolation (throw-away home only)');
+  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'dsa-isolated-home-'));
+  const fhome = await fs.realpath(fakeHome);
+  const npmBlob = path.join(fhome, '.npm', '_cacache', 'content-v2', 'blob');
+  const brewRel = isMac ? ['Library', 'Caches', 'Homebrew'] : ['.cache', 'Homebrew'];
+  const brewBlob = path.join(fhome, ...brewRel, 'downloads', 'bottle.tar.gz');
+  for (const f of [npmBlob, brewBlob]) {
+    await fs.mkdir(path.dirname(f), { recursive: true });
+    await fs.writeFile(f, Buffer.alloc(64 * 1024, 1));
+  }
+  await fs.mkdir(path.join(fhome, 'Projects'), { recursive: true });
+  const fingerprint = async (dir) => {
+    try {
+      const st = await fs.stat(dir);
+      const entries = await fs.readdir(dir);
+      return `${entries.length} entries, mtime ${Math.trunc(st.mtimeMs)}`;
+    } catch {
+      return 'absent';
+    }
+  };
+  const realDirs = [
+    path.join(HOME, '.npm', '_cacache'),
+    path.join(HOME, ...brewRel),
+    path.join(HOME, ...brewRel, 'downloads'),
+  ];
+  const before = await Promise.all(realDirs.map(fingerprint));
+  const isoEnv = { ...env, DSA_HOME_DIR: fhome, DSA_DATA_DIR: path.join(fhome, '.dsa-data') };
+  const iso = (argv) => run(process.execPath, [cli, ...argv], { env: isoEnv });
+  const s = JSON.parse(
+    (
+      await iso([
+        'scan',
+        '--json',
+        '--no-progress',
+        '--path',
+        path.join(fhome, 'Projects'),
+        '--scanner',
+        'node-caches',
+        '--scanner',
+        'homebrew',
+      ])
+    ).stdout || '{"candidates":[]}',
+  );
+  const npmC = s.candidates.find((c) => c.path === path.dirname(path.dirname(npmBlob)));
+  const brewC = s.candidates.find((c) => c.path === path.join(fhome, ...brewRel));
+  record('isolated npm cache found', Boolean(npmC), npmC ? `${npmC.cleanup.method}` : '');
+  record('isolated Homebrew cache found', Boolean(brewC), brewC ? `${brewC.cleanup.method}` : '');
+  const ids = [npmC, brewC].filter((c) => c && c.eligible).map((c) => c.id);
+  if (ids.length) {
+    const cl = await iso([
+      'clean',
+      '--json',
+      '--no-progress',
+      '--path',
+      path.join(fhome, 'Projects'),
+      '--scanner',
+      'node-caches',
+      '--scanner',
+      'homebrew',
+      ...ids.flatMap((id) => ['--select', id]),
+      '--yes',
+    ]);
+    let report = null;
+    try {
+      ({ report } = JSON.parse(cl.stdout));
+    } catch {
+      record('isolation clean returns JSON', false, cl.stderr.slice(-300));
+    }
+    if (report) {
+      const by = (c) => report.results.find((r) => r.candidateId === c?.id);
+      const n = by(npmC);
+      const b = by(brewC);
+      if (npmC?.cleanup.method === 'native')
+        record(
+          'npm ran confined to the isolated home (or was refused)',
+          n?.status === 'succeeded' || (n?.status === 'skipped' && /Refused/.test(n.reason ?? '')),
+          `${n?.status} ${n?.reason ?? ''}`,
+        );
+      if (brewC?.cleanup.method === 'native')
+        record(
+          'brew cleanup refused in an isolated home',
+          b?.status === 'skipped' && /Refused/.test(b.reason ?? ''),
+          `${b?.status} ${b?.reason ?? ''}`,
+        );
+    }
+  }
+  const after = await Promise.all(realDirs.map(fingerprint));
+  realDirs.forEach((d, i) =>
+    record(`real ${redact(d)} unchanged`, before[i] === after[i], `${before[i]} → ${after[i]}`),
+  );
+  notes.push(`The throw-away home ${fhome} can be removed with: rm -r "${fhome}"`);
+}
+
 // ---------------------------------------------------------------- 8. optional Trash test
 if (TRASH_TEST) {
   console.log('\n== Trash test on a sandbox created by this script');
@@ -504,6 +607,7 @@ const md = [
   `- Date: ${new Date().toISOString()}`,
   `- Machine: ${process.platform} ${os.release()} · ${process.arch} · ${ramGb.toFixed(1)} GB RAM · Node ${process.versions.node}`,
   `- Trash test: ${TRASH_TEST ? 'yes (sandbox only)' : 'not run'}`,
+  `- Native isolation test: ${ISOLATION_TEST ? 'yes (throw-away home only)' : 'not run'}`,
   `- Result: **${failed.length === 0 ? 'PASS' : 'FAIL'}** (${failed.length} failed, ${warned.length} warnings)`,
   ``,
   `| Check | Result | Detail |`,

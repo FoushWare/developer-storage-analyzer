@@ -7,6 +7,7 @@ import {
   CATEGORIES,
   EXIT_CODES,
   NEVER_AUTO_SELECT_CATEGORIES,
+  redactPath,
   type Candidate,
   type Category,
   type CleanupMode,
@@ -573,7 +574,7 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
           if (c) {
             err(style.bold(c.displayName));
             err(
-              `  Path: ${d.redact ? redactHome(c.path ?? '', d.home) : (c.path ?? c.resourceId)}`,
+              `  Path: ${d.redact ? redactPath(c.path ?? '', d.home) : (c.path ?? c.resourceId)}`,
             );
             err(`  Risk: ${c.risk} — ${c.reason}`);
             err(`  Evidence: ${c.evidence.join('; ')}`);
@@ -641,9 +642,14 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
   }
 }
 
-/** Replaces every occurrence of the home directory in a JSON-serialisable value with `~`. */
+/**
+ * Masks personal information in every string of a JSON-serialisable value: the home
+ * directory becomes `~`, other user folders `/Users/<user>`, e-mail addresses `<email>`.
+ */
 function redactJson<T>(value: T, home: string): T {
-  return JSON.parse(JSON.stringify(value).split(JSON.stringify(home).slice(1, -1)).join('~')) as T;
+  return JSON.parse(JSON.stringify(value), (_k, v) =>
+    typeof v === 'string' ? redactPath(v, home) : v,
+  ) as T;
 }
 const redactResult = (r: ScanResult, home: string): ScanResult => redactJson(r, home);
 

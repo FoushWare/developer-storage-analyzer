@@ -1,11 +1,12 @@
 import {
   CATEGORY_LABELS,
+  redactPath,
   type Candidate,
   type CleanupPlan,
   type ExecutionReport,
   type ScanResult,
 } from '@dsa/contracts';
-import { formatBytes, redactHome } from '@dsa/core';
+import { formatBytes } from '@dsa/core';
 
 export interface Style {
   bold(s: string): string;
@@ -57,7 +58,7 @@ export interface Display {
 }
 
 export const showPath = (p: string | null, d: Display) =>
-  p ? (d.redact ? redactHome(p, d.home) : p) : '';
+  p ? (d.redact ? redactPath(p, d.home) : p) : '';
 
 export function renderScanSummary(r: ScanResult, d: Display, verbose = false): string {
   const s = d.style;

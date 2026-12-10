@@ -383,6 +383,7 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
           !NEVER_AUTO_SELECT_CATEGORIES.includes(raw.category),
         personalData: Boolean(raw.personalData),
         confidence: raw.confidence ?? null,
+        artifactKind: raw.artifactKind ?? null,
       };
     }
     phase('done');
@@ -564,6 +565,46 @@ function buildProjects(
     .sort(
       (a, b) => b.reclaimableBytes + b.dependencyBytes - (a.reclaimableBytes + a.dependencyBytes),
     );
+}
+
+/**
+ * Bring a scan result in line with a completed cleanup: candidates whose action
+ * succeeded are removed, and totals and project summaries are recomputed from the
+ * remaining candidates. Failed, skipped and cancelled actions leave their candidate
+ * in place. Returns the same object when nothing changed.
+ */
+export function reconcileScanAfterCleanup(
+  scan: ScanResult,
+  succeededCandidateIds: ReadonlySet<string>,
+): ScanResult {
+  if (!scan.candidates.some((c) => succeededCandidateIds.has(c.id))) return scan;
+  const candidates = scan.candidates.filter((c) => !succeededCandidateIds.has(c.id));
+  const projects = scan.projects.map((p) => {
+    const own = candidates.filter((c) => c.project?.root === p.root);
+    const removed = scan.candidates.filter(
+      (c) => c.project?.root === p.root && succeededCandidateIds.has(c.id),
+    );
+    if (!removed.length) return p;
+    const sub = (kind: Candidate['artifactKind'], current: number, fallback: boolean) =>
+      Math.max(
+        0,
+        current -
+          removed
+            .filter((c) => c.artifactKind === kind || (fallback && c.artifactKind === null))
+            .reduce((a, c) => a + (c.sizes.allocatedBytes ?? 0), 0),
+      );
+    return {
+      ...p,
+      dependencyBytes: sub('dependencies', p.dependencyBytes, false),
+      buildBytes: sub('build', p.buildBytes, true),
+      cacheBytes: sub('cache', p.cacheBytes, false),
+      reclaimableBytes: own
+        .filter((c) => c.eligible)
+        .reduce((a, c) => a + (c.sizes.reclaimableBytes ?? 0), 0),
+      candidateIds: own.map((c) => c.id),
+    };
+  });
+  return { ...scan, candidates, projects, totals: computeTotals(candidates) };
 }
 
 export { CancelledError };

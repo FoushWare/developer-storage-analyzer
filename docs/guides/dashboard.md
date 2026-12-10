@@ -13,17 +13,36 @@ The CLI prints a one-time launch link (`http://127.0.0.1:<port>/auth/<token>`). 
 
 ## Pages
 
-| Page     | What it does                                                                                                                                                          |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Overview | Disk capacity, estimated reclaimable space, storage by category (chart with table view), risk distribution, largest items, recent cleanups                            |
-| Scan     | Choose roots and categories, start or cancel a scan, live progress, warnings and per-scanner status                                                                   |
-| Explorer | Search, filter by category/risk/size, sort, group, treemap view, item details and Reveal in Finder (macOS)                                                            |
-| Projects | Detected projects with their artifacts and reclaimable size                                                                                                           |
-| Cleanup  | Review selection, choose Trash or permanent deletion, build an immutable plan, acknowledge high-risk and permanent actions, dry run, confirm and see per-item results |
-| History  | Past scans and cleanups, export as JSON, clear history                                                                                                                |
-| Settings | Scan roots, exclusions, disabled scanners, concurrency, theme, retention, default cleanup mode                                                                        |
+| Page     | What it does                                                                                                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview | Disk capacity, estimated reclaimable space, storage by category (chart with table view), risk distribution, largest items, recent cleanups                                                        |
+| Scan     | Choose roots and categories, start or cancel a scan, live progress, warnings and per-scanner status                                                                                               |
+| Explorer | Two tabs. **Cleanup candidates**: search, filter by category/risk/size, sort, group, storage map, item details, Reveal in Finder (macOS). **Files & folders**: read-only file browser (see below) |
+| Projects | Detected projects with their artifacts, risk, reclaimable size, item details and a "Browse files" shortcut                                                                                        |
+| Cleanup  | Review selection, choose Trash or permanent deletion, build an immutable plan, acknowledge high-risk and permanent actions, dry run, confirm and see per-item results                             |
+| History  | Past scans and cleanups, export as JSON (full or redacted), clear history                                                                                                                         |
+| Settings | Scan roots, exclusions, disabled scanners, concurrency, theme, retention, default cleanup mode                                                                                                    |
 
 ![Overview](../screenshots/overview-light.png)
+
+## Files & folders
+
+A genuine, **read-only** filesystem view. It starts in your first scan root and can go up to your home folder; other scan roots appear under **Location**.
+
+- Regular and hidden entries (toggle **Show hidden files**), breadcrumbs and **Up**.
+- Sort by name, size, kind or modification date; filter the current folder; show only folders, files or cleanup candidates.
+- File sizes come from the filesystem (allocated blocks). Folder sizes come from the latest scan, or are measured on demand with **Measure** / **Calculate folder sizes** (no links followed, one filesystem, read-only).
+- **Copy path** copies the full local path; **Reveal** opens Finder on macOS.
+- States: _Permission denied_, _Privacy-protected_ (Desktop, Documents, Downloads, Mail, Messages, other apps' containers, iCloud Drive… are listed but never opened, so browsing never triggers a macOS prompt), _Credential store_ (`.ssh`, `.gnupg`, `.aws`, Keychains…), _Symbolic link_ (target shown, never followed) and _Other volume_.
+- Each row is either a **Cleanup candidate** (verified by a scanner, with its risk and eligibility), **Report only**, or **Discovered**. Seeing a file never makes it cleanable; only candidates from the latest scan can be selected.
+
+## Storage map
+
+The treemap colours tiles by storage family (JavaScript, package caches, build output, Apple & Android, AI & containers, language toolchains, editors & tools, other) in a fixed order checked for colour-vision deficiencies in both themes. Hatched tiles are report-only. Click a legend chip or a group to zoom in; click a tile for its details. The table view lists the same items.
+
+## Privacy mode
+
+Turn on **Privacy** in the sidebar (or Settings › Privacy) before screen sharing or recording. Every path is then masked: your home folder becomes `~`, other `/Users/<name>` folders become `/Users/<user>` and e-mail addresses `<email>`. Copy path still copies the real path for local use. History › **Export redacted report** applies the same rules to the JSON export, as does `--redact` in the CLI. File contents, credentials and environment variables are never shown in any mode.
 
 ## Size terms
 

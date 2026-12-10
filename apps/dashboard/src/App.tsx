@@ -37,7 +37,9 @@ function usePage(): [Page, (p: string) => void] {
 }
 
 export function App() {
-  const { session, authError, live, selection, theme, setTheme } = useStore();
+  const { session, authError, live, selection, theme, setTheme, settings, setPrivacyMode } =
+    useStore();
+  const privacy = Boolean(settings?.privacyMode);
   const [page, go] = usePage();
 
   const first = useRef(true);
@@ -112,9 +114,18 @@ export function App() {
             )}
           </a>
         ))}
-        <div className="mt-auto hidden px-2 pt-4 md:block">
+        <div className="flex shrink-0 items-center gap-1 md:mt-auto md:flex-col md:items-stretch md:gap-2 md:px-2 md:pt-4">
           <button
-            className="btn w-full justify-center"
+            className="btn whitespace-nowrap md:w-full md:justify-center"
+            onClick={() => setPrivacyMode(!privacy)}
+            aria-pressed={privacy}
+            title="Mask user names and home paths for screen sharing and recordings"
+          >
+            <span aria-hidden="true">{privacy ? '◉' : '○'}</span>
+            Privacy{privacy ? ' on' : ''}
+          </button>
+          <button
+            className="btn whitespace-nowrap md:w-full md:justify-center"
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
           >

@@ -22,6 +22,10 @@ Moving to Trash is recoverable, so the space is still used until you empty the T
 - Docker Desktop stores data in a disk image that does not shrink immediately.
 - Other applications write to the disk at the same time.
 
+## Native tools in an isolated home
+
+When the tool runs against an isolated home (`DSA_HOME_DIR`, as in tests, fixture demos and `macos-acceptance.mjs --isolation-test`), every subprocess sees that folder as `HOME`. Native cleanup commands are confined further: npm, pnpm, Yarn, Go and uv get their cache locations redirected into the isolated home, and the tool is first asked where it will act (`npm config get cache`, `go env GOCACHE`, …). If the answer is outside the isolated home, or cannot be verified, the action is **refused** and nothing runs. `brew cleanup`, `xcrun simctl`, Docker and Ollama act on shared state that cannot be redirected, so they are always refused in an isolated home. In normal use (your real home) the tools run as documented.
+
 ## Dry run
 
 `--dry-run` (CLI) or **Dry run** (dashboard) performs every check including revalidation and shows what would happen, without changing anything.

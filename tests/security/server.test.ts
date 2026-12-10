@@ -293,3 +293,46 @@ describe('dashboard server security', () => {
     expect(r.body).not.toContain(fx.root);
   });
 });
+
+describe('file explorer and privacy routes', () => {
+  it('lists directories only with a session and CSRF token', async () => {
+    const q = `/api/fs/list?path=${encodeURIComponent(fx.home)}`;
+    expect((await req(server.port, q)).status).toBe(401);
+    expect((await req(server.port, q, { headers: { cookie } })).status).toBe(403);
+    const ok = await req(server.port, q, { headers: authed() });
+    expect(ok.status).toBe(200);
+    expect(JSON.parse(ok.body).path).toBe(fx.home);
+  });
+
+  it('refuses to list or measure outside the approved roots', async () => {
+    const out = await req(server.port, `/api/fs/list?path=${encodeURIComponent('/etc')}`, {
+      headers: authed(),
+    });
+    expect(out.status).toBe(403);
+    const m = await req(server.port, '/api/fs/measure', {
+      method: 'POST',
+      headers: authed({ 'content-type': 'application/json' }),
+      body: JSON.stringify({ path: '/etc' }),
+    });
+    expect(m.status).toBe(403);
+  });
+
+  it('redacted exports contain no home path', async () => {
+    await req(server.port, '/api/scans', {
+      method: 'POST',
+      headers: authed({ 'content-type': 'application/json' }),
+      body: JSON.stringify({ roots: [fx.projects] }),
+    });
+    for (let i = 0; i < 50; i++) {
+      const s = await req(server.port, '/api/scans/latest', { headers: authed() });
+      if (s.status === 200) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const plain = await req(server.port, '/api/history/export', { headers: authed() });
+    expect(plain.body).toContain(fx.home);
+    const red = await req(server.port, '/api/history/export?redact=1', { headers: authed() });
+    expect(red.status).toBe(200);
+    expect(red.body).not.toContain(fx.home);
+    expect(JSON.parse(red.body).redacted).toBe(true);
+  });
+});

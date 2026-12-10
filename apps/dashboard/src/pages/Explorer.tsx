@@ -1,24 +1,75 @@
 import { useMemo, useState } from 'react';
-import { ResponsiveContainer, Tooltip, Treemap } from 'recharts';
 import type { Candidate, RiskLevel } from '@dsa/contracts';
 import { api } from '../api';
 import { useStore } from '../store';
-import {
-  DEVELOPER_CATEGORIES,
-  bytes,
-  CATEGORY_LABELS,
-  RISKS,
-  sizeLabel,
-  tildify,
-  when,
-} from '../format';
+import { useDisplayPath } from '../privacy';
+import { DEVELOPER_CATEGORIES, bytes, CATEGORY_LABELS, RISKS, sizeLabel, when } from '../format';
 import { Empty, Modal, Notice, RiskBadge, Section } from '../components/ui';
+import { FileBrowser } from '../components/FileBrowser';
+import { StorageTreemap } from '../components/StorageTreemap';
+import { copyText } from '../privacy';
 
 type SortKey = 'size' | 'name' | 'risk' | 'modified';
 const MIN_SIZES = [0, 1e6, 1e7, 1e8, 1e9];
 
 export function Explorer({ go }: { go: (p: string) => void }) {
-  const { scan, selection, toggle, setSelection, session } = useStore();
+  const [tab, setTab] = useState<'files' | 'candidates'>(
+    () => (localStorage.getItem('dsa-explorer-tab') as 'files' | 'candidates') ?? 'candidates',
+  );
+  const [detail, setDetail] = useState<Candidate | null>(null);
+  const pick = (t: 'files' | 'candidates') => {
+    setTab(t);
+    localStorage.setItem('dsa-explorer-tab', t);
+  };
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="seg" role="tablist" aria-label="Explorer view">
+          <button
+            role="tab"
+            id="tab-candidates"
+            aria-selected={tab === 'candidates'}
+            aria-controls="panel-explorer"
+            onClick={() => pick('candidates')}
+          >
+            Cleanup candidates
+          </button>
+          <button
+            role="tab"
+            id="tab-files"
+            aria-selected={tab === 'files'}
+            aria-controls="panel-explorer"
+            onClick={() => pick('files')}
+          >
+            Files &amp; folders
+          </button>
+        </div>
+        <p className="muted text-sm">
+          {tab === 'files'
+            ? 'Browse everything on disk, including hidden files. Read-only.'
+            : 'Verified items the scanners recognised, with risk and cleanup eligibility.'}
+        </p>
+      </div>
+      <div id="panel-explorer" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        {tab === 'files' ? (
+          <FileBrowser onDetails={setDetail} />
+        ) : (
+          <CandidatesView go={go} onDetails={setDetail} />
+        )}
+      </div>
+      <CandidateDetails candidate={detail} onClose={() => setDetail(null)} />
+    </div>
+  );
+}
+
+function CandidatesView({
+  go,
+  onDetails: setDetail,
+}: {
+  go: (p: string) => void;
+  onDetails: (c: Candidate) => void;
+}) {
+  const { scan, selection, toggle, setSelection } = useStore();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
   const [risk, setRisk] = useState('');
@@ -26,9 +77,8 @@ export function Explorer({ go }: { go: (p: string) => void }) {
   const [eligibleOnly, setEligibleOnly] = useState(false);
   const [sort, setSort] = useState<SortKey>('size');
   const [group, setGroup] = useState<'none' | 'category' | 'project'>('none');
-  const [detail, setDetail] = useState<Candidate | null>(null);
   const [view, setView] = useState<'table' | 'treemap'>('table');
-  const home = session?.homeDir ?? '';
+  const dp = useDisplayPath();
 
   const rows = useMemo(() => {
     if (!scan) return [];
@@ -86,18 +136,6 @@ export function Explorer({ go }: { go: (p: string) => void }) {
     );
 
   const selectedInView = rows.filter((r) => selection.has(r.id)).length;
-  const treeData = Object.entries(
-    rows.reduce<Record<string, Candidate[]>>((acc, c) => {
-      (acc[c.category] ??= []).push(c);
-      return acc;
-    }, {}),
-  ).map(([k, items]) => ({
-    name: CATEGORY_LABELS[k as keyof typeof CATEGORY_LABELS],
-    children: items
-      .filter((i) => (i.sizes.allocatedBytes ?? 0) > 0)
-      .map((i) => ({ name: i.displayName, size: i.sizes.allocatedBytes ?? 0, risk: i.risk })),
-  }));
-
   return (
     <div className="flex flex-col gap-4">
       <Section
@@ -198,19 +236,11 @@ export function Explorer({ go }: { go: (p: string) => void }) {
             />{' '}
             Cleanable only
           </label>
-          <div className="ml-auto flex gap-2 pb-0.5" role="group" aria-label="View">
-            <button
-              className="btn"
-              aria-pressed={view === 'table'}
-              onClick={() => setView('table')}
-            >
+          <div className="seg ml-auto mb-0.5" role="group" aria-label="View">
+            <button aria-pressed={view === 'table'} onClick={() => setView('table')}>
               Table
             </button>
-            <button
-              className="btn"
-              aria-pressed={view === 'treemap'}
-              onClick={() => setView('treemap')}
-            >
+            <button aria-pressed={view === 'treemap'} onClick={() => setView('treemap')}>
               Treemap
             </button>
           </div>
@@ -250,44 +280,7 @@ export function Explorer({ go }: { go: (p: string) => void }) {
       </div>
 
       {view === 'treemap' ? (
-        <Section
-          title="Treemap"
-          description="Area = size on disk, grouped by category. Hover for details; use the table view for exact values."
-        >
-          {treeData.length === 0 ? (
-            <p className="muted text-sm">Nothing to show.</p>
-          ) : (
-            <div
-              style={{ height: 460 }}
-              role="img"
-              aria-label="Treemap of storage by category and item. The table view lists the same data."
-            >
-              <ResponsiveContainer>
-                <Treemap
-                  data={treeData}
-                  dataKey="size"
-                  stroke="var(--surface)"
-                  fill="var(--series-1)"
-                  isAnimationActive={false}
-                  content={<TreeCell />}
-                >
-                  <Tooltip
-                    contentStyle={{
-                      background: 'var(--surface)',
-                      border: '1px solid var(--hair)',
-                      color: 'var(--ink)',
-                      borderRadius: 8,
-                    }}
-                    formatter={(v, _n, item) => [
-                      bytes(Number(v)),
-                      (item.payload as { name: string }).name,
-                    ]}
-                  />
-                </Treemap>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </Section>
+        <StorageTreemap items={rows} onDetails={setDetail} />
       ) : rows.length === 0 ? (
         <Empty title="No items match these filters" />
       ) : (
@@ -349,8 +342,11 @@ export function Explorer({ go }: { go: (p: string) => void }) {
                           </span>
                         )}
                       </div>
-                      <div className="muted truncate text-xs" title={c.path ?? c.resourceId ?? ''}>
-                        {c.path ? tildify(c.path, home) : c.resourceId}
+                      <div
+                        className="muted truncate text-xs"
+                        title={dp(c.path ?? c.resourceId ?? '')}
+                      >
+                        {c.path ? dp(c.path) : c.resourceId}
                       </div>
                     </td>
                     <td className="whitespace-nowrap">{sizeLabel(c)}</td>
@@ -379,72 +375,12 @@ export function Explorer({ go }: { go: (p: string) => void }) {
           </section>
         ))
       )}
-      <CandidateDetails candidate={detail} onClose={() => setDetail(null)} />
     </div>
   );
 }
 
 function total(items: Candidate[]) {
   return items.reduce((a, c) => a + (c.sizes.allocatedBytes ?? 0), 0);
-}
-
-function TreeCell(props: {
-  x?: number;
-  y?: number;
-  width?: number;
-  height?: number;
-  name?: string;
-  depth?: number;
-  size?: number;
-  risk?: RiskLevel;
-}) {
-  const { x = 0, y = 0, width = 0, height = 0, name, depth, size } = props;
-  if (depth === 1) {
-    return (
-      <g>
-        <rect
-          x={x}
-          y={y}
-          width={width}
-          height={height}
-          fill="none"
-          stroke="var(--surface)"
-          strokeWidth={4}
-        />
-        {width > 90 && height > 18 && (
-          <text x={x + 6} y={y + 15} fill="var(--ink)" fontSize={12} fontWeight={600}>
-            {name}
-          </text>
-        )}
-      </g>
-    );
-  }
-  if (depth !== 2) return null;
-  return (
-    <g>
-      <rect
-        x={x}
-        y={y}
-        width={width}
-        height={height}
-        rx={4}
-        fill="var(--series-1)"
-        fillOpacity={0.85}
-        stroke="var(--surface)"
-        strokeWidth={2}
-      />
-      {width > 80 && height > 34 && (
-        <>
-          <text x={x + 6} y={y + 30} fill="#fff" fontSize={11}>
-            {(name ?? '').slice(0, Math.floor(width / 7))}
-          </text>
-          <text x={x + 6} y={y + 44} fill="#fff" fontSize={11} opacity={0.85}>
-            {bytes(size ?? 0)}
-          </text>
-        </>
-      )}
-    </g>
-  );
 }
 
 export function CandidateDetails({
@@ -455,7 +391,8 @@ export function CandidateDetails({
   onClose: () => void;
 }) {
   const { session, toggle, selection } = useStore();
-  const [msg, setMsg] = useState<string | null>(null);
+  const dp = useDisplayPath();
+  const [msg, setMsg] = useState<{ tone: 'success' | 'warning'; text: string } | null>(null);
   return (
     <Modal
       open={Boolean(c)}
@@ -473,8 +410,8 @@ export function CandidateDetails({
                 onClick={() =>
                   api
                     .reveal(c.path!)
-                    .then(() => setMsg('Revealed in Finder'))
-                    .catch((e) => setMsg(e.message))
+                    .then(() => setMsg({ tone: 'success', text: 'Revealed in Finder' }))
+                    .catch((e) => setMsg({ tone: 'warning', text: e.message }))
                 }
               >
                 Reveal in Finder
@@ -491,7 +428,7 @@ export function CandidateDetails({
     >
       {c && (
         <div className="flex flex-col gap-3">
-          {msg && <Notice tone="info">{msg}</Notice>}
+          {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
           <div className="flex flex-wrap gap-2">
             <RiskBadge risk={c.risk} />
             <span className="muted text-xs">{CATEGORY_LABELS[c.category]}</span>
@@ -509,7 +446,27 @@ export function CandidateDetails({
           )}
           <dl className="grid grid-cols-[140px_1fr] gap-x-3 gap-y-2">
             <dt className="muted">Location</dt>
-            <dd className="break-all font-mono text-xs">{c.path ?? c.resourceId}</dd>
+            <dd className="flex flex-wrap items-start gap-2">
+              <span className="break-all font-mono text-xs" data-testid="detail-location">
+                {c.path ? dp(c.path) : c.resourceId}
+              </span>
+              {c.path && (
+                <button
+                  className="linklike text-xs"
+                  onClick={() =>
+                    copyText(c.path!).then((ok) =>
+                      setMsg(
+                        ok
+                          ? { tone: 'success', text: 'Full path copied to the clipboard' }
+                          : { tone: 'warning', text: 'Could not copy' },
+                      ),
+                    )
+                  }
+                >
+                  Copy path
+                </button>
+              )}
+            </dd>
             <dt className="muted">On disk</dt>
             <dd>
               {sizeLabel(c)}{' '}
@@ -537,7 +494,8 @@ export function CandidateDetails({
               <>
                 <dt className="muted">Project</dt>
                 <dd>
-                  {c.project.name} <span className="muted break-all text-xs">{c.project.root}</span>
+                  {c.project.name}{' '}
+                  <span className="muted break-all text-xs">{dp(c.project.root)}</span>
                 </dd>
               </>
             )}
