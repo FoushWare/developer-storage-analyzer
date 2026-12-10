@@ -15,25 +15,40 @@ Persistent, resumable record of implementation progress. Update this file in eve
 
 Stacked milestone branches, each with a PR targeting the previous milestone branch (first targets `master`). Nothing is merged without the maintainer.
 
-| Milestone | Branch                          | PR           | Status    |
-| --------- | ------------------------------- | ------------ | --------- |
-| M00 + M01 | `claude/project-thread-lj3omk`  | #42          | In review |
-| M02       | `claude/m02-safety-cleanup`     | #43          | In review |
-| M03       | `claude/m03-cli`                | #44          | In review |
-| M04       | `claude/m04-dashboard`          | #45          | In review |
-| M05       | `claude/m05-advanced-discovery` | #46          | In review |
-| M06       | `claude/m06-testing-security`   | #47          | In review |
-| M07       | `claude/m07-release-docs`       | (see GitHub) | In review |
+| Milestone | Branch                          | PR  | Status    |
+| --------- | ------------------------------- | --- | --------- |
+| M00 + M01 | `claude/project-thread-lj3omk`  | #42 | In review |
+| M02       | `claude/m02-safety-cleanup`     | #43 | In review |
+| M03       | `claude/m03-cli`                | #44 | In review |
+| M04       | `claude/m04-dashboard`          | #45 | In review |
+| M05       | `claude/m05-advanced-discovery` | #46 | In review |
+| M06       | `claude/m06-testing-security`   | #47 | In review |
+| M07       | `claude/m07-release-docs`       | #48 | In review |
+| M08       | `claude/m08-acceptance`         | #49 | In review |
 
 ## Current state
 
-- **Current milestone:** all milestones implemented; awaiting maintainer review and approvals.
-- **Completed issues (implementation done, awaiting review/merge):** #2–#10 (PR #42); #11–#15 (PR #43); #17–#20 (PR #44); #21, #23–#27 (M04 PR: secure loopback server, React dashboard, 13 Playwright E2E tests, 12 server security tests, 12/12 packaging checks); #28–#32 (M05 PR: runtime inventory with usage confidence, app leftovers with evidence scores, opt-in large files, report-only device backups, AI rule catalogue); #33, #35–#37 (M06 PR: regression suite, privacy and cross-origin tests, freed-space validation, coverage gates, audit, benchmark, release checklist). #34 partially: matrix and checklist written; macOS hardware run pending. #38–#40 and the preparation part of #41 (M07 PR: README, FAQ, troubleshooting, scanner matrix generated from code, contributor and security policy, changelog, license, third-party notices, issue templates, beta plan, release dry-run workflow, release notes draft). Publishing (#41) not done: needs explicit approval.
-- **Awaiting maintainer:** #16 requires a recorded manual approval before destructive commands are considered enabled for release; the code keeps read-only default and dry-run everywhere.
-- **Partially blocked:** #1 (legacy script not supplied; category audit done).
-- **Verification:** `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test` — see PR for output.
-- **Blockers:** none for implementation. Approval needed later for: npm publish, release tags, real cleanup on the maintainer's Mac, macOS hardware verification.
-- **Next action (maintainer):** review and merge PRs #42→M07 in order; confirm MIT license; run the macOS checklist (#34); record #16 approval; approve or decline npm publish.
+- **Current milestone:** M08 beta acceptance, the release candidate for **v0.1.0-beta.1**. All implementation is done; it is waiting on the maintainer's acceptance test and approvals.
+- **Coverage:** see [coverage-matrix.md](coverage-matrix.md). Every issue is either done, partial or waiting on the maintainer:
+  - #1 is partial: the legacy script was never supplied.
+  - #34 is partial: it needs a run on real macOS.
+  - #16 and #41 need maintainer decisions.
+- **M08 delivered:**
+  - personal files are strictly opt-in and kept separate;
+  - personal files, backups, app data, model weights and runtimes are never auto-selected;
+  - Trash is reported separately from freed space;
+  - `docker container prune` and `ollama rm` are disabled for the beta;
+  - fixed `report --json --redact` history redaction;
+  - added the Personal files page, the macOS acceptance script and procedure, the local run guide and the coverage matrix;
+  - bumped the version to 0.1.0-beta.1 with `publishConfig.tag=beta`.
+- **Verification:** `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm build && pnpm test:pack && pnpm test:e2e`, all green in the dev container and in CI.
+- **Blockers needing the maintainer:**
+  - run the macOS acceptance test on the M2;
+  - confirm the license;
+  - record the #16 approval;
+  - review and merge PRs #42 to M08 in order;
+  - approve the npm publish and the GitHub release.
+- **Next action:** maintainer runs [release/macos-acceptance.md](release/macos-acceptance.md).
 
 ## Decisions log
 
@@ -47,3 +62,6 @@ Stacked milestone branches, each with a PR targeting the previous milestone bran
 | 2026-12-09 | Evidence scores, opt-in scanners, personal data (ADR-0007)     | Heuristic discovery must stay review-only unless evidence is strong |
 | 2026-12-09 | npm name `developer-storage-analyzer` unclaimed (registry 404) | Re-check right before publishing                                    |
 | 2026-12-09 | THIRD_PARTY_NOTICES generated at build from bundled modules    | MIT/ISC/BSD notices must ship with bundled code                     |
+| 2026-12-09 | Disable `docker container prune` and `ollama rm` in the beta   | Data-bearing; cannot be verified safely before macOS acceptance     |
+| 2026-12-09 | Device backups scanner made opt-in; personal totals separate   | Personal discovery strictly opt-in and separate (maintainer ask)    |
+| 2026-12-09 | Publish beta under the npm `beta` dist-tag                     | A prerelease must not become `latest`                               |

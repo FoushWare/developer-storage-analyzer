@@ -6,7 +6,7 @@ import type {
   PlanAction,
   ScanResult,
 } from '@dsa/contracts';
-import { SCHEMA_VERSION } from '@dsa/contracts';
+import { BETA_DISABLED_NATIVE_ADAPTERS, SCHEMA_VERSION } from '@dsa/contracts';
 import { canonicalJson, deepFreeze, isStrictlyWithin, randomId, sha256 } from '@dsa/core';
 import { checkPathPolicy, fingerprint, type PolicyOptions } from '@dsa/safety';
 import { NATIVE_ADAPTERS } from './native.ts';
@@ -96,6 +96,13 @@ export async function createPlan(input: CreatePlanInput): Promise<CleanupPlan> {
         !NATIVE_ADAPTERS[n.adapterId]!.validateParams(n.params)
       ) {
         rejected.push({ candidateId: c.id, reason: 'Native cleanup adapter is not allowlisted' });
+        continue;
+      }
+      if (BETA_DISABLED_NATIVE_ADAPTERS.includes(n.adapterId)) {
+        rejected.push({
+          candidateId: c.id,
+          reason: 'This cleanup command is disabled in the beta',
+        });
         continue;
       }
       const key = `${n.adapterId}:${n.params.join('\u0000')}`;

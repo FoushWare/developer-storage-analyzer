@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useStore } from '../store';
-import { ALL_CATEGORIES, bytes, CATEGORY_LABELS, duration, tildify } from '../format';
+import { DEVELOPER_CATEGORIES, bytes, CATEGORY_LABELS, duration, tildify } from '../format';
 import { Notice, ProgressBar, Section } from '../components/ui';
 
 const PHASES: Record<string, string> = {
@@ -94,7 +94,7 @@ export function Scan() {
           disabled={running}
         >
           <legend className="sr-only">Categories</legend>
-          {ALL_CATEGORIES.filter((c) => c !== 'other').map((c) => (
+          {DEVELOPER_CATEGORIES.filter((c) => c !== 'other').map((c) => (
             <label key={c} className="flex items-center gap-2">
               <input
                 type="checkbox"

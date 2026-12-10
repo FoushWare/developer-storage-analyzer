@@ -3,6 +3,7 @@ import { api } from '../api';
 import { useStore } from '../store';
 import { bytes, duration, when } from '../format';
 import { Empty, Modal, Notice, Section } from '../components/ui';
+import { measuredLabel, recoverySummary } from '../components/Recovery';
 
 export function HistoryPage() {
   const { history, refreshHistory, refresh } = useStore();
@@ -52,8 +53,8 @@ export function HistoryPage() {
                 <th scope="col">Mode</th>
                 <th scope="col">Status</th>
                 <th scope="col">Actions</th>
-                <th scope="col">Estimated</th>
-                <th scope="col">Measured</th>
+                <th scope="col">Trash vs freed (est.)</th>
+                <th scope="col">Measured free-space change</th>
               </tr>
             </thead>
             <tbody>
@@ -77,10 +78,8 @@ export function HistoryPage() {
                       </ul>
                     </details>
                   </td>
-                  <td>{bytes(c.estimatedSucceededBytes)}</td>
-                  <td>
-                    {c.measuredRecoveredBytes === null ? '—' : bytes(c.measuredRecoveredBytes)}
-                  </td>
+                  <td>{c.dryRun ? '—' : recoverySummary(c.breakdown)}</td>
+                  <td>{measuredLabel(c.measuredRecoveredBytes)}</td>
                 </tr>
               ))}
             </tbody>

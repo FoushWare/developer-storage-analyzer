@@ -58,6 +58,12 @@ async function permanentDelete(
   return null;
 }
 
+function sumBy(results: ActionResult[], method: ActionResult['method']): number {
+  return results
+    .filter((r) => r.method === method)
+    .reduce((a, r) => a + (r.estimatedBytes ?? 0), 0);
+}
+
 export async function executePlan(
   plan: CleanupPlan,
   approval: Approval,
@@ -227,6 +233,11 @@ export async function executePlan(
     results,
     estimatedBytes: plan.estimatedBytes,
     estimatedSucceededBytes: succeeded.reduce((a, r) => a + (r.estimatedBytes ?? 0), 0),
+    breakdown: {
+      movedToTrashBytes: sumBy(succeeded, 'trash'),
+      deletedBytes: sumBy(succeeded, 'delete'),
+      toolCleanedBytes: sumBy(succeeded, 'native'),
+    },
     disk:
       before && after
         ? {

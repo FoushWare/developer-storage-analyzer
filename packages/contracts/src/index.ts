@@ -59,6 +59,21 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   other: 'Other',
 };
 
+/** Personal files: discovered only by opt-in scanners and reviewed separately from developer cleanup. */
+export const PERSONAL_CATEGORIES: readonly Category[] = ['large-files', 'backups'];
+
+/**
+ * Categories that are never preselected, whatever the risk preference: personal files,
+ * phone backups, application data, AI model weights and installed runtimes.
+ */
+export const NEVER_AUTO_SELECT_CATEGORIES: readonly Category[] = [
+  'large-files',
+  'backups',
+  'app-leftovers',
+  'ai',
+  'runtimes',
+];
+
 export const Platform = z.enum(['darwin', 'linux', 'win32']);
 export type Platform = z.infer<typeof Platform>;
 
@@ -201,6 +216,10 @@ export const Totals = z.object({
     z.string(),
     z.object({ count: z.number(), allocatedBytes: z.number(), reclaimableBytes: z.number() }),
   ),
+  /** Personal files are counted here only, never in the developer totals above. */
+  personal: z
+    .object({ count: z.number(), allocatedBytes: z.number() })
+    .default({ count: 0, allocatedBytes: 0 }),
 });
 export type Totals = z.infer<typeof Totals>;
 
@@ -361,6 +380,14 @@ export const ExecutionReport = z.object({
   results: z.array(ActionResult),
   estimatedBytes: z.number().nonnegative(),
   estimatedSucceededBytes: z.number().nonnegative(),
+  /** Succeeded bytes by method: Trash moves do not free space until the Trash is emptied. */
+  breakdown: z
+    .object({
+      movedToTrashBytes: z.number().nonnegative(),
+      deletedBytes: z.number().nonnegative(),
+      toolCleanedBytes: z.number().nonnegative(),
+    })
+    .default({ movedToTrashBytes: 0, deletedBytes: 0, toolCleanedBytes: 0 }),
   disk: z
     .object({
       freeBeforeBytes: z.number(),
@@ -436,6 +463,14 @@ export const CleanupHistoryEntry = z.object({
   skipped: z.number(),
   estimatedBytes: z.number(),
   estimatedSucceededBytes: z.number(),
+  /** Succeeded bytes by method: Trash moves do not free space until the Trash is emptied. */
+  breakdown: z
+    .object({
+      movedToTrashBytes: z.number().nonnegative(),
+      deletedBytes: z.number().nonnegative(),
+      toolCleanedBytes: z.number().nonnegative(),
+    })
+    .default({ movedToTrashBytes: 0, deletedBytes: 0, toolCleanedBytes: 0 }),
   measuredRecoveredBytes: z.number().nullable(),
   results: z.array(ActionResult),
 });
@@ -481,4 +516,15 @@ export const EXIT_CODES = {
 } as const;
 
 /** Ollama model references: name[:tag], optionally namespaced; no leading dash or shell metacharacters. */
+/**
+ * Native cleanup adapters that are disabled in the 0.1 beta because their effect cannot be
+ * verified safely without real macOS acceptance testing: stopped Docker containers can hold
+ * data, and removing an Ollama model deletes AI model weights. Items using them are
+ * report-only; the command is shown so people can run it themselves after reviewing.
+ */
+export const BETA_DISABLED_NATIVE_ADAPTERS: readonly string[] = Object.freeze([
+  'docker-container-prune',
+  'ollama-rm',
+]);
+
 export const OLLAMA_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\-/]*(:[A-Za-z0-9._-]+)?$/;

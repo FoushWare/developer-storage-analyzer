@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { CleanupPlan, ScanResult } from '@dsa/contracts';
+import type { Candidate, CleanupPlan, ScanResult } from '@dsa/contracts';
 import { createPlan, executePlan, NATIVE_ADAPTERS, runNativeAdapter } from '@dsa/cleanup';
 import {
   createFixture,
@@ -206,5 +206,35 @@ describe('command injection', () => {
   it('no adapter removes Docker volumes', () => {
     for (const a of Object.values(NATIVE_ADAPTERS))
       expect(a.args([]).join(' ')).not.toMatch(/volume|system prune|--volumes|-a\b|--all/);
+  });
+});
+
+describe('beta-disabled native adapters', () => {
+  it('createPlan rejects them even if a tampered scan marks them eligible', async () => {
+    const native = scan.candidates.find((c) => c.eligible);
+    expect(native).toBeDefined();
+    const forged: Candidate = {
+      ...native!,
+      id: 'forged',
+      eligible: true,
+      cleanup: {
+        ...native!.cleanup,
+        method: 'native' as const,
+        native: {
+          adapterId: 'docker-container-prune',
+          params: [],
+          preview: 'docker container prune --force',
+          description: 'Remove all stopped containers',
+        },
+      },
+    };
+    const plan = await createPlan({
+      scan: { ...scan, candidates: [...scan.candidates, forged] },
+      candidateIds: ['forged'],
+      mode: 'trash',
+      policy: policyFor(fx),
+    });
+    expect(plan.actions).toHaveLength(0);
+    expect(plan.rejected[0]!.reason).toMatch(/disabled in the beta/);
   });
 });

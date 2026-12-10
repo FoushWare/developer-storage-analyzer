@@ -3,7 +3,15 @@ import { ResponsiveContainer, Tooltip, Treemap } from 'recharts';
 import type { Candidate, RiskLevel } from '@dsa/contracts';
 import { api } from '../api';
 import { useStore } from '../store';
-import { ALL_CATEGORIES, bytes, CATEGORY_LABELS, RISKS, sizeLabel, tildify, when } from '../format';
+import {
+  DEVELOPER_CATEGORIES,
+  bytes,
+  CATEGORY_LABELS,
+  RISKS,
+  sizeLabel,
+  tildify,
+  when,
+} from '../format';
 import { Empty, Modal, Notice, RiskBadge, Section } from '../components/ui';
 
 type SortKey = 'size' | 'name' | 'risk' | 'modified';
@@ -27,6 +35,7 @@ export function Explorer({ go }: { go: (p: string) => void }) {
     const needle = q.trim().toLowerCase();
     const list = scan.candidates.filter(
       (c) =>
+        !c.personalData &&
         (!needle ||
           c.displayName.toLowerCase().includes(needle) ||
           (c.path ?? '').toLowerCase().includes(needle) ||
@@ -116,7 +125,7 @@ export function Explorer({ go }: { go: (p: string) => void }) {
               onChange={(e) => setCat(e.target.value)}
             >
               <option value="">All</option>
-              {ALL_CATEGORIES.map((c) => (
+              {DEVELOPER_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
                   {CATEGORY_LABELS[c]}
                 </option>

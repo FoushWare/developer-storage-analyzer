@@ -1,5 +1,9 @@
 import path from 'node:path';
-import type { RiskLevel } from '@dsa/contracts';
+import {
+  BETA_DISABLED_NATIVE_ADAPTERS,
+  NEVER_AUTO_SELECT_CATEGORIES,
+  type RiskLevel,
+} from '@dsa/contracts';
 import {
   isWithin,
   normalizeAbsolute,
@@ -145,7 +149,16 @@ export function createSafetyPolicy(opts: PolicyOptions): SafetyPolicy {
         risk = 'medium';
         notes.push('Size could not be measured; raised to medium risk');
       }
+      const betaDisabled =
+        raw.method === 'native' &&
+        Boolean(raw.native) &&
+        BETA_DISABLED_NATIVE_ADAPTERS.includes(raw.native!.adapterId);
+      if (betaDisabled)
+        notes.push(
+          `Disabled in this beta: review it and run \`${raw.native!.preview}\` yourself if you want to remove it`,
+        );
       const eligible =
+        !betaDisabled &&
         risk !== 'protected' &&
         raw.method !== 'none' &&
         (raw.method !== 'native' || Boolean(raw.native));
@@ -156,7 +169,12 @@ export function createSafetyPolicy(opts: PolicyOptions): SafetyPolicy {
         eligible,
         reason,
         safetyNotes: notes,
-        selectedByDefault: eligible && preselect && RISK_ORDER[risk] < RISK_ORDER.high,
+        selectedByDefault:
+          eligible &&
+          preselect &&
+          RISK_ORDER[risk] < RISK_ORDER.high &&
+          !raw.personalData &&
+          !NEVER_AUTO_SELECT_CATEGORIES.includes(raw.category),
       };
     },
   };

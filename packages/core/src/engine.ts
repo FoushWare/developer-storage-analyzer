@@ -11,7 +11,7 @@ import type {
   ScanWarning,
   Totals,
 } from '@dsa/contracts';
-import { SCHEMA_VERSION } from '@dsa/contracts';
+import { NEVER_AUTO_SELECT_CATEGORIES, PERSONAL_CATEGORIES, SCHEMA_VERSION } from '@dsa/contracts';
 import type { CommandRunner } from './command.ts';
 import { CancelledError, isCancelled, Limiter, throwIfAborted } from './concurrency.ts';
 import { randomId, stableId } from './ids.ts';
@@ -377,7 +377,10 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
         modifiedAt,
         cleanup: { method: decision.eligible ? raw.method : 'none', native: raw.native ?? null },
         regeneration: raw.regeneration,
-        selectedByDefault: decision.selectedByDefault && !raw.personalData,
+        selectedByDefault:
+          decision.selectedByDefault &&
+          !raw.personalData &&
+          !NEVER_AUTO_SELECT_CATEGORIES.includes(raw.category),
         personalData: Boolean(raw.personalData),
         confidence: raw.confidence ?? null,
       };
@@ -467,15 +470,22 @@ export function dedupe(raws: RawCandidate[], warn?: (w: ScanWarning) => void): R
 
 export function computeTotals(candidates: Candidate[]): Totals {
   const totals: Totals = {
-    candidateCount: candidates.length,
+    candidateCount: 0,
     logicalBytes: 0,
     allocatedBytes: 0,
     reclaimableBytes: 0,
     unknownSizeCount: 0,
     byCategory: {},
     byRisk: {},
+    personal: { count: 0, allocatedBytes: 0 },
   };
   for (const c of candidates) {
+    if (c.personalData || PERSONAL_CATEGORIES.includes(c.category)) {
+      totals.personal.count++;
+      totals.personal.allocatedBytes += c.sizes.allocatedBytes ?? 0;
+      continue;
+    }
+    totals.candidateCount++;
     const alloc = c.sizes.allocatedBytes ?? 0;
     const recl = c.eligible ? (c.sizes.reclaimableBytes ?? 0) : 0;
     if (c.sizes.allocatedBytes === null) totals.unknownSizeCount++;

@@ -22,6 +22,9 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   other: 'Other',
 };
 export const ALL_CATEGORIES = Object.keys(CATEGORY_LABELS) as Category[];
+export const PERSONAL_CATEGORIES: Category[] = ['large-files', 'backups'];
+/** Developer storage categories (personal files are reviewed on their own page). */
+export const DEVELOPER_CATEGORIES = ALL_CATEGORIES.filter((c) => !PERSONAL_CATEGORIES.includes(c));
 export const RISKS: RiskLevel[] = ['low', 'medium', 'high', 'protected'];
 
 export function bytes(n: number | null | undefined, digits = 1): string {

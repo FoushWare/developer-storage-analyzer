@@ -3,6 +3,7 @@ import type { CleanupMode } from '@dsa/contracts';
 import { api } from '../api';
 import { useStore } from '../store';
 import { bytes, tildify } from '../format';
+import { RecoveryBreakdown } from '../components/Recovery';
 import { Empty, Modal, Notice, RiskBadge, Section } from '../components/ui';
 
 export function Cleanup({ go }: { go: (p: string) => void }) {
@@ -380,17 +381,18 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
               </li>
             ))}
           </ul>
-          <div className="mt-3 grid gap-3 md:grid-cols-2">
-            <div className="card p-3">
-              <div className="muted text-xs uppercase">Estimated recovered</div>
-              <div className="text-xl font-semibold">{bytes(report.estimatedSucceededBytes)}</div>
-            </div>
-            <div className="card p-3">
-              <div className="muted text-xs uppercase">Measured free-space change</div>
-              <div className="text-xl font-semibold">
-                {report.disk ? bytes(report.disk.measuredRecoveredBytes) : '—'}
-              </div>
-            </div>
+          <div className="mt-3">
+            {report.dryRun ? (
+              <p className="text-sm">
+                Dry run: nothing changed. The plan would affect an estimated{' '}
+                {bytes(report.estimatedBytes)}.
+              </p>
+            ) : (
+              <RecoveryBreakdown
+                breakdown={report.breakdown}
+                measured={report.disk ? report.disk.measuredRecoveredBytes : null}
+              />
+            )}
           </div>
           <ul className="muted mt-2 list-disc pl-5 text-xs">
             {report.caveats.map((c) => (
