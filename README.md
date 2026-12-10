@@ -6,9 +6,11 @@ Developer Storage Analyzer scans for `node_modules`, build outputs, package-mana
 
 **Scans are read-only.** Nothing is ever deleted unless you review and approve a cleanup plan, and the default action moves items to the Trash.
 
-> **Status: public beta candidate (0.1.0-beta.1, not yet published).** Verified on one Apple Silicon Mac (Apple M2, macOS 26.6.2); other Macs and macOS versions are expected to work but are not verified yet. Linux support is experimental. See [compatibility](docs/compatibility.md) and the [known beta limitations](#beta-limitations).
+> **Status: public beta.** Verified on one Apple Silicon Mac (Apple M2, macOS 26.6.2); other Macs and macOS versions are expected to work but are not verified yet. Linux support is experimental. See [compatibility](docs/compatibility.md) and the [known beta limitations](#beta-limitations).
 
-![Overview page of the dashboard](docs/screenshots/overview-light.png)
+![Developer Storage Analyzer dashboard in dark mode: the Overview page after a scan, with five figures from storage discovered to space actually recovered, and a Recommended cleanup list of nine low-risk items such as rusty/target, next-site/.next and Xcode DerivedData, each with its estimated size and the reason it is recommended.](docs/images/readme/00-dashboard-overview.webp)
+
+<sub>All screenshots show the dashboard on a synthetic demo home folder with Privacy Mode on. The sizes are demo data, not real savings.</sub>
 
 ## Requirements
 
@@ -18,7 +20,7 @@ Developer Storage Analyzer scans for `node_modules`, build outputs, package-mana
 
 ## Install and run
 
-Once the beta is published (it is tagged `beta`, so the `@beta` suffix is required):
+The beta is published on npm under the `beta` tag:
 
 ```sh
 npx developer-storage-analyzer@beta          # opens the dashboard
@@ -27,7 +29,7 @@ npx developer-storage-analyzer@beta scan     # terminal report
 
 Or install globally: `npm install -g developer-storage-analyzer@beta`, then use `developer-storage-analyzer` or the short alias `dsa`.
 
-Before publication, build the tarball and run it locally: [Run the unpublished beta locally](docs/local-run.md).
+To build and run an unreleased version from source, see [Run locally from source](docs/local-run.md).
 
 ## Quick start
 
@@ -110,18 +112,62 @@ Risk is a judgement about regeneration cost, not a promise. Nothing here is "alw
 - Runtime and app-leftover results are evidence-based estimates, not certainties.
 - The tool never empties the Trash; space from Trash cleanups is released only when you empty it.
 
-## Screenshots
+## Visual walkthrough
 
-| Cleanup plan and result                       | Personal files (opt-in)                          | History                                  |
-| --------------------------------------------- | ------------------------------------------------ | ---------------------------------------- |
-| ![Cleanup](docs/screenshots/cleanup-plan.png) | ![Personal files](docs/screenshots/personal.png) | ![History](docs/screenshots/history.png) |
+### 1. Scan automatically when the dashboard opens
 
-Screenshots come from the automated test fixture on Linux, not from a real Mac.
+`dsa dashboard` starts one read-only scan of your project folders and the standard developer cache locations. Progress is shown as activity, not an invented percentage, and you can cancel and keep a partial result. Personal-file scanners never run automatically.
+
+![Overview page during the automatic scan: phase “Measuring sizes”, the current scanner, elapsed time, 581.6 KB found so far, per-category bars for package manager caches, Homebrew, Rust and Cargo, Python and AI tools, a “Recently found” list and a Cancel scan button.](docs/images/readme/01-auto-scan.webp)
+
+### 2. Review the recommended cleanup
+
+Only verified low-risk items that tools can regenerate and that go to the Trash are recommended. They are marked **★ Recommended** in the Explorer, next to medium- and high-risk items that are never preselected. Nothing is cleaned until you review a plan and confirm it.
+
+![Explorer's Cleanup candidates table: nine items ticked with a “Recommended” badge, such as rusty/target, next-site/.next and Xcode DerivedData, alongside unticked medium- and high-risk items like a Hugging Face model and Xcode Archives, each with its size and risk level.](docs/images/readme/02-recommended-cleanup.webp)
+
+### 3. See why each item was flagged
+
+Details show where an item is, its size on disk, the evidence the scanner found, how it would be removed and the command that regenerates it. Reveal it in Finder or deselect it from here.
+
+![Details dialog for rusty/target: low risk, Rust and Cargo, location ~/Projects/rusty/target, 413.7 KB on disk, evidence “Cargo.toml beside target/” and “CACHEDIR.TAG written by Cargo”, cleanup method Move to Trash, regenerate with cargo build, and Reveal in Finder and Deselect buttons.](docs/images/readme/03-candidate-details.webp)
+
+### 4. Explore the storage map
+
+The treemap sizes every rectangle by space on disk and colors it by category, so the largest items stand out. Click a group to zoom in; hatched areas are report-only.
+
+![Storage map treemap with a legend for JavaScript, package caches, build output, Apple and Android, AI and containers, language toolchains, and editors and tools, showing labelled rectangles such as web-app/node_modules, Hugging Face model, rusty/target and Xcode DerivedData.](docs/images/readme/04-storage-map.webp)
+
+### 5. Browse files and folders
+
+Files & folders browses everything on disk, including hidden files, and measures folders only when you ask. Browsing is read-only and never makes a file cleanable.
+
+![Files and folders view of ~/Projects listing six project folders with Measure links, modified dates, how many cleanup candidates each contains, and Copy and Reveal buttons.](docs/images/readme/05-files-and-folders.webp)
+
+### 6. Check each project
+
+Projects groups generated folders by project with the command that regenerates them. Source code, lockfiles, `.env` files and Git data are never cleanup candidates.
+
+![Projects page with cards for next-site, rusty, web-app and py-tool, each showing estimated reclaimable space, technologies, dependency, build output and cache sizes, risk badges for folders like .next and node_modules, and a “Regenerate with” command.](docs/images/readme/06-projects.webp)
+
+### 7. Preview the cleanup plan
+
+The cleanup page lists exactly what will be removed, its risk and method. **Move to Trash** is the default and recoverable; permanent deletion needs its own typed confirmation. You can dry-run the plan before anything changes.
+
+![Cleanup page step 1, Review selection: nine recommended low-risk items totalling an estimated 1.3 MB, each with its path, regenerate command, Move to Trash method and a Deselect button; step 2 offers Move to Trash (recommended) or Delete permanently.](docs/images/readme/07-cleanup-preview.webp)
+
+### 8. Keep a history of scans and cleanups
+
+History records every scan and cleanup on this computer, keeping the estimate separate from the measured change in free space. Export a full or redacted report.
+
+![History page with a dry-run cleanup entry, “56 checked, nothing changed”, and a completed scan of 74 items, 92.0 MB on disk, plus Export report (JSON), Export redacted report and Delete history buttons.](docs/images/readme/08-history.webp)
+
+Screenshots were captured from the 0.1.0-beta.1 dashboard in its presentation mode (dark theme, Privacy Mode on, real disk capacity hidden) in a Linux test environment, not on a real Mac.
 
 ## Documentation
 
 - [CLI guide](docs/guides/cli.md) · [Dashboard guide](docs/guides/dashboard.md) · [Cleanup safety](docs/guides/cleanup-safety.md) · [Advanced discovery](docs/guides/advanced-discovery.md)
-- [Run locally before publication](docs/local-run.md) · [macOS acceptance test](docs/release/macos-acceptance.md) · [Coverage matrix](docs/coverage-matrix.md)
+- [Run locally from source](docs/local-run.md) · [macOS acceptance test](docs/release/macos-acceptance.md) · [Coverage matrix](docs/coverage-matrix.md)
 - [FAQ](docs/faq.md) · [Troubleshooting](docs/troubleshooting.md) · [Compatibility](docs/compatibility.md) · [Performance](docs/performance.md)
 - [Architecture](docs/architecture/README.md) · [Threat model](docs/security/threat-model.md) · [Writing a scanner](docs/guides/scanner-development.md) · [Testing](docs/testing.md)
 

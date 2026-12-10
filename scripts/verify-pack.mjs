@@ -56,6 +56,20 @@ try {
   );
   check('unpacked size under 5 MB', info.unpackedSize < 5 * 1024 * 1024);
 
+  // README images must load for logged-out npm visitors: every image is a jsDelivr URL
+  // pinned to this exact version and names a file that is inside this tarball.
+  const readmeText = await fs.readFile(path.join(pkgDir, 'README.md'), 'utf8');
+  const imageRefs = [...readmeText.matchAll(/!\[[^\]]*\]\(([^)\s]+)/g)].map((m) => m[1]);
+  const cdnPrefix = `https://cdn.jsdelivr.net/npm/${info.name}@${info.version}/`;
+  const badImages = imageRefs.filter(
+    (u) => !u.startsWith(cdnPrefix) || !files.includes(u.slice(cdnPrefix.length)),
+  );
+  check(
+    'README images are version-pinned and shipped in the package',
+    imageRefs.length > 0 && badImages.length === 0,
+    badImages.slice(0, 3).join('; '),
+  );
+
   // Private path / secret scan over packed text files.
   const extract = path.join(work, 'extract');
   await fs.mkdir(extract);

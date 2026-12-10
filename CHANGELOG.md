@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Documentation
+
+- README: dark dashboard hero and an eight-step visual walkthrough (auto scan, recommended cleanup, item details, storage map, files and folders, projects, cleanup preview, history). The nine screenshots (about 380 KB, lossless WebP) ship in the package under `docs/images/readme/` and the packaged README loads them from jsDelivr's mirror of the same npm version, so they render on npmjs.com while the repository is private. No change to the CLI or dashboard.
+
 ## [0.1.0-beta.1] - unreleased
 
 First public beta. Published with the npm `beta` dist-tag (not `latest`) once approved.

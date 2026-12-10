@@ -82,3 +82,4 @@ Stacked milestone branches, each with a PR targeting the previous milestone bran
 | 2026-12-10 | Recommendations: low risk + Trash-able + measured, unshared sizes only             | Preselection must never include data that may be unique or permanent |
 | 2026-12-10 | `--presentation` preset instead of a dark default for everyone                     | Dark-first demos without overriding real users' theme preferences    |
 | 2026-12-10 | Settings fix backported to #50, merged into #51 (no rebase)                        | The bug must not stay in the release stack; keep history intact      |
+| 2026-12-10 | README screenshots ship in the package and load from jsDelivr (version-pinned)     | Private repo: GitHub raw URLs 404 on npm; no visibility change       |
