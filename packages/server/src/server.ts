@@ -46,6 +46,11 @@ export interface ServerOptions {
   runner?: CommandRunner;
   /** Fall back to nearby / random ports when the requested port is busy. */
   portFallback?: boolean;
+  /**
+   * Recording preset (`dsa dashboard --presentation`): the dashboard uses the dark theme
+   * and masks paths for this server's sessions. Saved settings are not changed.
+   */
+  presentation?: boolean;
 }
 
 export interface RunningServer {
@@ -191,6 +196,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         homeDir: app.platform.homeDir,
         trashSupported: Boolean(app.platform.trashDir),
         revealSupported: app.platform.platform === 'darwin',
+        presentation: Boolean(opts.presentation),
       });
     }
 
@@ -229,11 +235,18 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         return send(res, 200, await app.platform.diskUsage(app.platform.homeDir));
       case 'GET /api/scans/default-roots':
         return send(res, 200, { roots: await app.defaultRoots() });
+      case 'POST /api/scans/auto':
+        return send(res, 200, await app.autoScan());
+      case 'GET /api/scans/launch-roots':
+        return send(res, 200, { roots: await app.launchRoots() });
       case 'GET /api/scans/active':
         return send(res, 200, { active: app.activeScan });
       case 'POST /api/scans': {
         const body = parse(ScanRequest, await readJson(req));
-        const { scanId, done } = await app.startScan(body);
+        const { scanId, done } =
+          body.scope === 'launch'
+            ? await app.startScan({}, { launch: { roots: await app.launchRoots() } })
+            : await app.startScan(body);
         done.catch(() => undefined);
         return send(res, 202, { scanId });
       }

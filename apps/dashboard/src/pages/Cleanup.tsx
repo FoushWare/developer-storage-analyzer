@@ -6,6 +6,8 @@ import { useDisplayPath } from '../privacy';
 import { bytes } from '../format';
 import { RecoveryBreakdown } from '../components/Recovery';
 import { Empty, Modal, Notice, RiskBadge, Section } from '../components/ui';
+import { selectionEstimate } from '@dsa/contracts/selection';
+import { OriginBadge, SelectionControls } from '../components/Recommended';
 
 export function Cleanup({ go }: { go: (p: string) => void }) {
   const {
@@ -45,7 +47,8 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
       />
     );
 
-  const est = selected.reduce((a, c) => a + (c.sizes.reclaimableBytes ?? 0), 0);
+  // Nested selections are counted once (the planner also keeps only the outer item).
+  const est = selectionEstimate(selected).bytes;
   const high = selected.filter((c) => c.risk === 'high');
 
   const makePlan = async () => {
@@ -101,8 +104,11 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
     <div className="flex flex-col gap-4">
       <Section
         title="1. Review selection"
-        description="Deselect anything you want to keep. High-risk items are never preselected."
+        description="Deselect anything you want to keep. Only verified low-risk items are ever preselected (★ Recommended); items you added yourself are marked ✓."
       >
+        <div className="mb-3">
+          <SelectionControls candidates={scan?.candidates ?? []} />
+        </div>
         {selected.length === 0 ? (
           <p className="muted text-sm">
             Nothing selected. Choose items in the{' '}
@@ -133,7 +139,9 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
                 {selected.map((c) => (
                   <tr key={c.id}>
                     <td>
-                      <div className="font-medium">{c.displayName}</div>
+                      <div className="font-medium">
+                        {c.displayName} <OriginBadge id={c.id} />
+                      </div>
                       <div className="muted text-xs">{c.path ? dp(c.path) : c.resourceId}</div>
                       <div className="muted text-xs">Regenerate: {c.regeneration}</div>
                     </td>

@@ -39,7 +39,8 @@ function usePage(): [Page, (p: string) => void] {
 export function App() {
   const { session, authError, live, selection, theme, setTheme, settings, setPrivacyMode } =
     useStore();
-  const privacy = Boolean(settings?.privacyMode);
+  const presentation = Boolean(session?.presentation);
+  const privacy = Boolean(settings?.privacyMode) || presentation;
   const [page, go] = usePage();
 
   const first = useRef(true);
@@ -119,7 +120,12 @@ export function App() {
             className="btn whitespace-nowrap md:w-full md:justify-center"
             onClick={() => setPrivacyMode(!privacy)}
             aria-pressed={privacy}
-            title="Mask user names and home paths for screen sharing and recordings"
+            disabled={presentation}
+            title={
+              presentation
+                ? 'Always on in presentation mode (dsa dashboard --presentation)'
+                : 'Mask user names and home paths for screen sharing and recordings'
+            }
           >
             <span aria-hidden="true">{privacy ? '◉' : '○'}</span>
             Privacy{privacy ? ' on' : ''}

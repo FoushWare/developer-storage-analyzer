@@ -47,6 +47,14 @@ export default async function globalSetup() {
   const res = await ctx.get(new URL(launch).pathname, { maxRedirects: 0 });
   if (res.status() !== 302) throw new Error(`auth failed: ${res.status()}`);
   await ctx.storageState({ path: path.join(STATE, 'storage.json') });
+  // The main suite drives scans itself; the scan on launch has its own spec
+  // (auto-scan.spec.ts) with a separate dashboard and default settings.
+  const { csrfToken } = await (await ctx.get('/api/session')).json();
+  const put = await ctx.put('/api/settings', {
+    data: { autoScanOnLaunch: false },
+    headers: { 'X-DSA-CSRF': csrfToken },
+  });
+  if (!put.ok()) throw new Error(`settings failed: ${put.status()}`);
   await ctx.dispose();
   await fs.writeFile(
     path.join(STATE, 'env.json'),

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { recommendCandidates } from './recommend.ts';
 import {
   BETA_DISABLED_NATIVE_ADAPTERS,
   NEVER_AUTO_SELECT_CATEGORIES,
@@ -116,6 +117,7 @@ export function checkPathPolicy(
 
 export function createSafetyPolicy(opts: PolicyOptions): SafetyPolicy {
   return {
+    recommend: recommendCandidates,
     classify(raw: RawCandidate, ctx): SafetyDecision {
       const notes = [...(raw.safetyNotes ?? [])];
       let risk: RiskLevel = raw.proposedRisk;

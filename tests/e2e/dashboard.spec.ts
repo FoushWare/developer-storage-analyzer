@@ -27,7 +27,16 @@ test.describe.configure({ mode: 'serial' });
 test('starts with an empty state and no deletion', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-  await expect(page.getByText('No scan yet')).toBeVisible();
+  // Automatic scan is turned off for this suite: nothing starts on its own.
+  await expect(page.getByText('Automatic scan is off')).toBeVisible();
+  await page.waitForTimeout(500);
+  const active = await page.evaluate(async () => {
+    const { csrfToken } = await (await fetch('/api/session')).json();
+    return (
+      await (await fetch('/api/scans/active', { headers: { 'X-DSA-CSRF': csrfToken } })).json()
+    ).active;
+  });
+  expect(active).toBeNull();
   expect(await exists(path.join(env().projects, 'web-app', 'node_modules'))).toBe(true);
 });
 
@@ -39,7 +48,8 @@ test('runs a scan with live progress and shows real fixture results', async ({ p
   await expect(page.getByRole('cell', { name: 'Node.js project artifacts' })).toBeVisible();
   await shot(page, 'scan');
   await page.goto('/#/overview');
-  await expect(page.getByText('Estimated reclaimable', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('2 · Estimated reclaimable', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('recommended-summary')).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Hugging Face model org/tiny-model' })).toBeVisible();
   await shot(page, 'overview-light');
 });

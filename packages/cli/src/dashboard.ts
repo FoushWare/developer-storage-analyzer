@@ -17,9 +17,12 @@ function findAssets(): string | null {
   return null;
 }
 
-export const launchDashboard: DashboardLauncher = async (app, { port, open, io, signal }) => {
+export const launchDashboard: DashboardLauncher = async (
+  app,
+  { port, open, io, signal, presentation },
+) => {
   const assetsDir = findAssets();
-  const server = await startServer({ app, port, assetsDir });
+  const server = await startServer({ app, port, assetsDir, presentation });
   const launch = server.createLaunchUrl();
   io.stdout.write(`Developer Storage Analyzer dashboard running at ${server.url}\n`);
   io.stdout.write(`Open this one-time link to sign in: ${launch}\n`);

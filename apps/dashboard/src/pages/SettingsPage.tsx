@@ -134,10 +134,13 @@ export function SettingsPage() {
               value={draft.riskPreference}
               onChange={(e) => set('riskPreference', e.target.value as Settings['riskPreference'])}
             >
-              <option value="conservative">Conservative — preselect low risk only</option>
-              <option value="balanced">Balanced — preselect low and medium</option>
+              <option value="conservative">Conservative — CLI preselects low risk only</option>
+              <option value="balanced">Balanced — CLI also preselects medium</option>
             </select>
-            <span className="muted text-xs">High-risk items are never preselected.</span>
+            <span className="muted text-xs">
+              Applies to <code>dsa clean</code>. The dashboard only ever recommends low risk;
+              high-risk items are never preselected.
+            </span>
           </label>
           <label className="flex flex-col gap-1">
             <span className="font-medium">Default cleanup mode</span>
@@ -213,6 +216,45 @@ export function SettingsPage() {
               onChange={(e) => set('autoOpenBrowser', e.target.checked)}
             />
             <span className="font-medium">Open the browser automatically</span>
+          </label>
+        </div>
+      </Section>
+      <Section
+        title="Scanning and recommendations"
+        description="Scans are always read-only. Cleanup never starts on its own."
+      >
+        <div className="flex flex-col gap-3 text-sm">
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={draft.autoScanOnLaunch}
+              onChange={(e) => set('autoScanOnLaunch', e.target.checked)}
+            />
+            <span>
+              <span className="font-medium">Scan automatically on launch</span>
+              <span className="muted block text-xs">
+                When the dashboard opens, scan the folders above (or ~/Projects, ~/Developer, ~/code
+                and similar if you set none) and the standard developer cache locations. Excluded
+                folders and disabled scanners are skipped. Personal-file scanners never run
+                automatically.
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={draft.recommendSelection}
+              onChange={(e) => set('recommendSelection', e.target.checked)}
+            />
+            <span>
+              <span className="font-medium">Preselect recommended items after a scan</span>
+              <span className="muted block text-xs">
+                Only verified low-risk items that tools can regenerate. You still review the plan,
+                can dry-run it, and must confirm. Items you deselect stay deselected on later scans.
+              </span>
+            </span>
           </label>
         </div>
       </Section>

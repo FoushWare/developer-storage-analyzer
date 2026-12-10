@@ -1,5 +1,6 @@
 import type {
   Approval,
+  AutoScanStatus,
   CleanupPlan,
   ExecutionReport,
   History,
@@ -22,6 +23,8 @@ export interface SessionInfo {
   homeDir: string;
   trashSupported: boolean;
   revealSupported: boolean;
+  /** Recording preset (`dsa dashboard --presentation`): dark theme + privacy masking. */
+  presentation?: boolean;
 }
 
 export class ApiError extends Error {
@@ -68,6 +71,8 @@ export const api = {
   saveSettings: (patch: SettingsPatch) => request<Settings>('PUT', '/api/settings', patch),
   scanners: () => request<ScannerInfo[]>('GET', '/api/scanners'),
   disk: () => request<DiskUsage | null>('GET', '/api/disk'),
+  autoScan: () => request<AutoScanStatus>('POST', '/api/scans/auto', {}),
+  launchRoots: () => request<{ roots: string[] }>('GET', '/api/scans/launch-roots'),
   defaultRoots: () => request<{ roots: string[] }>('GET', '/api/scans/default-roots'),
   startScan: (req: ScanRequest) => request<{ scanId: string }>('POST', '/api/scans', req),
   cancelScan: () => request<{ cancelled: boolean }>('POST', '/api/scans/cancel', {}),

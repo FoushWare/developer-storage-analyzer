@@ -384,6 +384,7 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
         personalData: Boolean(raw.personalData),
         confidence: raw.confidence ?? null,
         artifactKind: raw.artifactKind ?? null,
+        recommendation: { recommended: false, reason: 'Decided when the scan finishes' },
       };
     }
     phase('done');
@@ -403,6 +404,12 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
     }
   }
 
+  const verdicts = opts.policy.recommend?.(candidates);
+  for (const c of candidates)
+    c.recommendation = verdicts?.get(c.id) ?? {
+      recommended: false,
+      reason: 'No recommendation policy',
+    };
   candidates.sort((a, b) => (b.sizes.allocatedBytes ?? -1) - (a.sizes.allocatedBytes ?? -1));
   progress(true);
   const disk = await opts.platform.diskUsage(opts.platform.homeDir);
