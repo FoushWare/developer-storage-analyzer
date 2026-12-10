@@ -120,7 +120,17 @@ test('a deselected recommendation stays deselected across reloads and rescans', 
   await page.getByRole('button', { name: /Select recommended/ }).click();
   await expect(page.getByRole('checkbox', { name: 'Select rusty/target' })).toBeChecked();
   await page.getByRole('button', { name: 'Select none' }).click();
-  await expect(page.getByTestId('selection-summary').first()).toContainText('0 selected');
+  await expect(page.getByTestId('selection-summary').first()).toHaveText(/^0 selected/);
+  // "Select none" is deliberate: a later scan must not select the recommended items again.
+  await page.goto('/#/overview');
+  const prev = (await api(page, '/api/scans/latest')).scanId;
+  await page.getByRole('button', { name: 'Rescan' }).click();
+  await expect
+    .poll(async () => (await api(page, '/api/scans/latest')).scanId, { timeout: 30_000 })
+    .not.toBe(prev);
+  await waitIdle(page);
+  await page.goto('/#/explorer');
+  await expect(page.getByTestId('selection-summary').first()).toHaveText(/^0 selected/);
   await page.context().close();
 });
 

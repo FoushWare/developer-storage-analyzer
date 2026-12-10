@@ -470,8 +470,22 @@ export const Settings = z.object({
 });
 export type Settings = z.infer<typeof Settings>;
 
-export const SettingsPatch = Settings.omit({ schemaVersion: true }).partial();
-export type SettingsPatch = z.infer<typeof SettingsPatch>;
+/**
+ * A partial settings update. Fields left out must stay untouched, so the defaults of
+ * `Settings` are removed first: with Zod 4, `.partial()` alone still fills every missing
+ * field with its default, and saving one setting would reset all the others.
+ */
+const settingsFields = Settings.omit({ schemaVersion: true }).shape;
+type SettingsFields = Omit<Settings, 'schemaVersion'>;
+export type SettingsPatch = Partial<SettingsFields>;
+export const SettingsPatch = z.object(
+  Object.fromEntries(
+    Object.entries(settingsFields).map(([k, s]) => [
+      k,
+      (s instanceof z.ZodDefault ? s.unwrap() : s).optional(),
+    ]),
+  ),
+) as unknown as z.ZodType<SettingsPatch>;
 
 export const ScanHistoryEntry = z.object({
   scanId: z.string(),

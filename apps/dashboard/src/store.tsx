@@ -222,6 +222,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const recommended = useMemo(() => recommendedIds(scan), [scan]);
 
+  /** Recommended items the user removes are remembered as exclusions; re-added ones are not. */
+  const excludeRecommended = useCallback(
+    (before: string[], after: Iterable<string>) => {
+      const now = new Set(after);
+      const removed = before.filter((id) => recommended.has(id) && !now.has(id));
+      const added = [...now].filter((id) => recommended.has(id));
+      if (!removed.length && !added.length) return;
+      setExcluded((ex) => {
+        const n = new Set([...ex, ...removed].filter((id) => !added.includes(id)));
+        saveExcluded(n);
+        return n;
+      });
+    },
+    [recommended],
+  );
+
   const refreshHistory = useCallback(async () => setHistory(await api.history()), []);
 
   const refresh = useCallback(async () => {
@@ -326,6 +342,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setPlan(null);
       },
       selectNone() {
+        // Deliberate: recommended items cleared here stay excluded on later scans too.
+        excludeRecommended([...selection], []);
         setSel(new Set());
         setPlan(null);
       },
@@ -386,6 +404,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setPlan(null);
       },
       setSelection(ids) {
+        excludeRecommended([...selection], ids);
         setSel(new Set(ids));
         setPlan(null);
       },
@@ -439,6 +458,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       theme,
       refresh,
       refreshHistory,
+      excludeRecommended,
     ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
