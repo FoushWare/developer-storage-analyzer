@@ -122,7 +122,9 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   };
   const onScan = (e: unknown) => broadcast('scan', e);
   const onCleanup = (e: unknown) => broadcast('cleanup', e);
+  const onSettled = (e: unknown) => broadcast('scan-settled', e);
   app.events.on('scan', onScan);
+  app.events.on('scan-settled', onSettled);
   app.events.on('cleanup', onCleanup);
 
   const send = (
@@ -216,7 +218,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
           'Cache-Control': 'no-store',
           Connection: 'keep-alive',
         });
-        res.write(`event: hello\ndata: ${JSON.stringify({ activeScan: app.activeScan })}\n\n`);
+        res.write(`event: hello\ndata: ${JSON.stringify({ activeScan: app.liveScan })}\n\n`);
         sseClients.add(res);
         const ping = setInterval(() => res.write(': ping\n\n'), 15_000);
         req.on('close', () => {
@@ -240,7 +242,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       case 'GET /api/scans/launch-roots':
         return send(res, 200, { roots: await app.launchRoots() });
       case 'GET /api/scans/active':
-        return send(res, 200, { active: app.activeScan });
+        return send(res, 200, { active: app.liveScan });
       case 'POST /api/scans': {
         const body = parse(ScanRequest, await readJson(req));
         const { scanId, done } =
@@ -427,6 +429,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     },
     async close() {
       app.events.off('scan', onScan);
+      app.events.off('scan-settled', onSettled);
       app.events.off('cleanup', onCleanup);
       app.cancelScan();
       executionController?.abort();

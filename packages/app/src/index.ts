@@ -227,9 +227,37 @@ export class App {
 
   // ------------------------------------------------------------ scanning
 
-  get activeScan(): { scanId: string; startedAt: string; events: readonly ScanEvent[] } | null {
+  /**
+   * The scan this process is busy with, including the short window after scanning
+   * while its result is being saved (`finishing`). Use `liveScan` for what a newly
+   * connected page should show as in progress.
+   */
+  get activeScan(): {
+    scanId: string;
+    startedAt: string;
+    events: readonly ScanEvent[];
+    finishing: boolean;
+  } | null {
     return this.active
-      ? { scanId: this.active.scanId, startedAt: this.active.startedAt, events: this.active.events }
+      ? {
+          scanId: this.active.scanId,
+          startedAt: this.active.startedAt,
+          events: this.active.events,
+          finishing: Boolean(this.active.finishing),
+        }
+      : null;
+  }
+
+  /**
+   * The scan a page should show live progress for: null once scanning has ended, even
+   * while the result is still being saved. Its "finished" event has already been sent,
+   * so a page that connects now would otherwise wait for it forever (#52). The result
+   * is already the latest scan at that point.
+   */
+  get liveScan(): { scanId: string; startedAt: string; events: readonly ScanEvent[] } | null {
+    const a = this.activeScan;
+    return a && !a.finishing
+      ? { scanId: a.scanId, startedAt: a.startedAt, events: a.events }
       : null;
   }
 
@@ -274,7 +302,8 @@ export class App {
       return this.launchScan.then(async (first) => {
         if (first.state === 'disabled') return first;
         const roots = first.roots;
-        const a = this.active;
+        // A scan that is only saving its result has finished: report it as already run.
+        const a = this.liveScan;
         return a
           ? { state: 'running', scanId: a.scanId, roots, personalScannersIncluded: false }
           : {
@@ -373,6 +402,9 @@ export class App {
       })
       .finally(() => {
         this.active = null;
+        // Pages that connected after the "finished" event learn here that the scan is
+        // over and its result and history entry are saved.
+        this.events.emit('scan-settled', { scanId });
       });
     this.active = { scanId, controller, startedAt: this.now().toISOString(), events, done };
     return { scanId, done };
