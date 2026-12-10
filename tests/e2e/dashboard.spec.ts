@@ -276,6 +276,7 @@ test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page
   await expect(confirm).toBeVisible();
   await confirm.getByRole('button', { name: 'Move to Trash' }).click();
   await expect(page.getByRole('heading', { name: /Result: completed/ })).toBeVisible();
+  if (await exists(nm)) console.log('DIAG main text:\n' + (await page.locator('main').innerText()));
   expect(await exists(nm)).toBe(false);
   // F3: the cleaned item leaves the selection, the badge and the scan totals.
   await expect(page.getByTestId('selection-sync')).toContainText('removed from your selection');
