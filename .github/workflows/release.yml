@@ -283,7 +283,14 @@ jobs:
             sleep 10
           done
           if [[ "$VERSION" == *-* ]] && [ "$(npm view "$PACKAGE@latest" version --registry="$REGISTRY" 2>/dev/null)" = "$VERSION" ]; then
-            echo "Prerelease $VERSION must not be latest"; exit 1
+            # npm always sets latest on a package's first real version and does not allow removing it,
+            # so that case is accepted with a warning. Any later prerelease on latest is an error.
+            REAL=$(npm view "$PACKAGE" versions --json --registry="$REGISTRY" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const v=[].concat(JSON.parse(d));console.log(v.filter(x=>!/-stage$/.test(x)).length)})')
+            if [ "$REAL" = 1 ]; then
+              echo "::warning::npm set latest to $VERSION because it is the package's first version; latest moves with the first stable release."
+            else
+              echo "Prerelease $VERSION must not be latest"; exit 1
+            fi
           fi
           npm view "$PACKAGE" dist-tags --registry="$REGISTRY"
           echo "- npm: https://www.npmjs.com/package/$PACKAGE/v/$VERSION (\`$DIST_TAG\`)" >> "$GITHUB_STEP_SUMMARY"
