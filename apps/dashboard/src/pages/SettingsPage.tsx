@@ -82,18 +82,30 @@ export function SettingsPage() {
                 <input
                   type="checkbox"
                   disabled={!s.supported}
-                  checked={!draft.disabledScanners.includes(s.id)}
+                  checked={
+                    s.optIn
+                      ? draft.enabledScanners.includes(s.id)
+                      : !draft.disabledScanners.includes(s.id)
+                  }
                   onChange={(e) =>
-                    set(
-                      'disabledScanners',
-                      e.target.checked
-                        ? draft.disabledScanners.filter((x) => x !== s.id)
-                        : [...draft.disabledScanners, s.id],
-                    )
+                    s.optIn
+                      ? set(
+                          'enabledScanners',
+                          e.target.checked
+                            ? [...draft.enabledScanners, s.id]
+                            : draft.enabledScanners.filter((x) => x !== s.id),
+                        )
+                      : set(
+                          'disabledScanners',
+                          e.target.checked
+                            ? draft.disabledScanners.filter((x) => x !== s.id)
+                            : [...draft.disabledScanners, s.id],
+                        )
                   }
                 />
                 <span>
                   <strong>{s.name}</strong>{' '}
+                  {s.optIn && <span className="muted">(opt-in, off by default)</span>}{' '}
                   {!s.supported && <span className="muted">(not supported on this platform)</span>}
                   <span className="muted block text-xs">{s.description}</span>
                   <span className="muted block text-xs">Risk policy: {s.riskPolicy}</span>

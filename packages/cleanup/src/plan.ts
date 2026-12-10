@@ -105,6 +105,12 @@ export async function createPlan(input: CreatePlanInput): Promise<CleanupPlan> {
       }
       nativeSeen.add(key);
       method = 'native';
+    } else if (c.personalData && input.mode === 'permanent') {
+      rejected.push({
+        candidateId: c.id,
+        reason: 'Personal files can only be moved to the Trash, never deleted permanently',
+      });
+      continue;
     } else {
       method = input.mode === 'permanent' ? 'delete' : 'trash';
     }

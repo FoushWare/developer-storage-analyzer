@@ -15,6 +15,10 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   go: 'Go',
   ruby: 'Ruby',
   ai: 'AI tools & models',
+  runtimes: 'SDKs & runtimes',
+  'app-leftovers': 'App leftovers',
+  'large-files': 'Large files & archives',
+  backups: 'Device backups',
   other: 'Other',
 };
 export const ALL_CATEGORIES = Object.keys(CATEGORY_LABELS) as Category[];

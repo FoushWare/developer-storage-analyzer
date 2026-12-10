@@ -21,6 +21,10 @@ export interface PlatformAdapter {
   defaultExclusions(): string[];
   /** Conventional developer project directories to scan by default. */
   conventionalProjectRoots(): string[];
+  /** Directories holding installed application bundles (macOS), read-only inventory. */
+  applicationDirs(): string[];
+  /** Installer receipts directory (macOS `/var/db/receipts`), listed by name only. */
+  readonly receiptsDir: string | null;
 }
 
 export function currentPlatform(): Platform {
@@ -32,6 +36,8 @@ export interface AdapterOptions {
   platform?: Platform;
   homeDir?: string;
   dataDir?: string;
+  applicationDirs?: string[];
+  receiptsDir?: string | null;
 }
 
 export function createPlatformAdapter(opts: AdapterOptions = {}): PlatformAdapter {
@@ -59,11 +65,33 @@ export function createPlatformAdapter(opts: AdapterOptions = {}): PlatformAdapte
   const supportLevel: SupportLevel =
     platform === 'darwin' ? 'supported' : platform === 'linux' ? 'experimental' : 'unsupported';
 
+  // DSA_APPLICATIONS_DIRS is a test-only hook (fixture apps for E2E); path-delimited.
+  const appDirsEnv = process.env.DSA_APPLICATIONS_DIRS;
+  const applicationDirs =
+    opts.applicationDirs ??
+    (appDirsEnv
+      ? appDirsEnv.split(path.delimiter).filter(Boolean)
+      : platform === 'darwin'
+        ? ['/Applications', h('Applications')]
+        : []);
+  const receiptsDir =
+    opts.receiptsDir !== undefined
+      ? opts.receiptsDir
+      : appDirsEnv
+        ? null
+        : platform === 'darwin'
+          ? '/var/db/receipts'
+          : null;
+
   return {
     platform,
     supportLevel,
     homeDir,
     dataDir,
+    receiptsDir,
+    applicationDirs() {
+      return [...applicationDirs];
+    },
     trashDir:
       platform === 'darwin'
         ? h('.Trash')

@@ -100,6 +100,28 @@ test('explorer filters, sorts, groups and shows details accessibly', async ({ pa
   await expect(page.getByRole('img', { name: /Treemap/ })).toBeVisible();
 });
 
+test('advanced discovery shows evidence scores and protects personal data', async ({ page }) => {
+  await page.goto('/#/explorer');
+  await page.getByLabel('Category', { exact: true }).selectOption('app-leftovers');
+  await page.getByRole('button', { name: 'Details for com.gone.OldApp (Caches)' }).click();
+  const leftover = page.getByRole('dialog', { name: 'com.gone.OldApp (Caches)' });
+  await expect(leftover.getByText(/high \(\d+\/100\)/)).toBeVisible();
+  await expect(leftover.getByText(/never a certainty/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Category', { exact: true }).selectOption('runtimes');
+  await expect(
+    page.getByRole('checkbox', { name: 'Select Node.js v22.12.0 (nvm)' }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole('checkbox', { name: 'Select Node.js v18.19.0 (nvm)' }),
+  ).not.toBeChecked();
+  await page.getByLabel('Category', { exact: true }).selectOption('backups');
+  await expect(page.getByRole('checkbox', { name: /Select Device backup/ })).toBeDisabled();
+  await expect(page.getByText('Personal', { exact: true })).toBeVisible();
+  await page.goto('/#/settings');
+  await expect(page.getByText('(opt-in, off by default)')).toBeVisible();
+});
+
 test('projects view lists detected projects', async ({ page }) => {
   await page.goto('/#/projects');
   await expect(page.getByRole('article', { name: 'Project web-app' })).toBeVisible();

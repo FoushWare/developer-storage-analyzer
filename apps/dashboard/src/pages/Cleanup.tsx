@@ -221,6 +221,12 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
             Tool-managed storage (npm, Docker, Homebrew, …) always uses the tool’s own cleanup
             command, which cannot be undone.
           </p>
+          {mode === 'permanent' && selected.some((c) => c.personalData) && (
+            <Notice tone="warning">
+              {selected.filter((c) => c.personalData).length} personal item(s) in your selection can
+              only be moved to the Trash. They will be left out of a permanent-deletion plan.
+            </Notice>
+          )}
         </fieldset>
         <button
           className="btn btn-primary mt-3"

@@ -38,6 +38,8 @@ export async function createFixture(
     platform: opts.platform ?? 'darwin',
     homeDir: home,
     dataDir: data,
+    applicationDirs: [path.join(root, 'Applications'), path.join(home, 'Applications')],
+    receiptsDir: path.join(root, 'receipts'),
   });
   return {
     root,
@@ -151,4 +153,34 @@ export function fakeRunner(
       return { exitCode: 0, stdout: '', stderr: '', timedOut: false, ...impl(args) };
     },
   };
+}
+
+/** Extra data for advanced discovery (runtimes, app leftovers, backups). */
+export async function populateDiscoveryFixture(fx: Fixture): Promise<void> {
+  const h = (...s: string[]) => path.join(fx.home, ...s);
+  const old = new Date(Date.now() - 400 * 86_400_000);
+  for (const v of ['v18.19.0', 'v18.20.4', 'v22.12.0'])
+    await write(h('.nvm', 'versions', 'node', v, 'bin', 'node'), 1000);
+  await write(h('.nvm', 'alias', 'default'), '22\n');
+  await fs.utimes(h('.nvm', 'versions', 'node', 'v18.19.0'), old, old);
+  await write(
+    path.join(fx.root, 'Applications', 'Tower.app', 'Contents', 'Info.plist'),
+    '<?xml version="1.0"?><plist><dict><key>CFBundleIdentifier</key><string>com.fournova.Tower3</string></dict></plist>',
+  );
+  for (const d of ['Application Support', 'Caches']) {
+    await write(h('Library', d, 'com.gone.OldApp', 'data'), 5000);
+    await fs.utimes(h('Library', d, 'com.gone.OldApp', 'data'), old, old);
+    await fs.utimes(h('Library', d, 'com.gone.OldApp'), old, old);
+  }
+  await write(
+    h(
+      'Library',
+      'Application Support',
+      'MobileSync',
+      'Backup',
+      '00008030-001A2B3C4D5E',
+      'Manifest.db',
+    ),
+    1000,
+  );
 }
