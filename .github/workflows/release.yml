@@ -320,11 +320,13 @@ jobs:
           INTEGRITY: ${{ needs.verify.outputs.integrity }}
         run: |
           TAG="v$VERSION"
-          EXISTING=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null || true)
-          if [ -n "$EXISTING" ]; then
+          # Decide by the exit status: on a 404 gh can still print the error body on stdout.
+          if REF_JSON=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" 2>/dev/null); then
+            EXISTING=$(jq -r .object.sha <<< "$REF_JSON")
             # An annotated tag points to a tag object; resolve it to the commit.
-            TYPE=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.type)
-            [ "$TYPE" = tag ] && EXISTING=$(gh api "repos/$GH_REPO/git/tags/$EXISTING" --jq .object.sha)
+            if [ "$(jq -r .object.type <<< "$REF_JSON")" = tag ]; then
+              EXISTING=$(gh api "repos/$GH_REPO/git/tags/$EXISTING" --jq .object.sha)
+            fi
             [ "$EXISTING" = "$COMMIT" ] || { echo "Tag $TAG already points to $EXISTING, not $COMMIT. Stopping."; exit 1; }
             echo "Tag $TAG already exists at $COMMIT."
           else
