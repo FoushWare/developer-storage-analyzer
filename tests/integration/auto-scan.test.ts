@@ -124,6 +124,29 @@ describe('scan on launch', () => {
     expect(result.warnings.some((w) => w.message.startsWith('Cancel arrived after'))).toBe(true);
   });
 
+  it('a cancel that arrives while the finished result is being saved is refused, not lost', async () => {
+    const a = app as unknown as { recordScan: (...args: unknown[]) => Promise<void> };
+    const original = a.recordScan.bind(app);
+    let lateCancel: boolean | undefined;
+    a.recordScan = async (...args: unknown[]) => {
+      lateCancel = app.cancelScan(); // the user presses Cancel during the save
+      return original(...args);
+    };
+    const { done } = await app.startScan({ roots: [fx.projects] });
+    const result = await done;
+    expect(lateCancel).toBe(false); // the API answers cancelled:false
+    expect(result.status).toBe('completed');
+    expect(result.partial).toBe(false);
+  });
+
+  it('settle() waits until the scan has saved its result (clean shutdown)', async () => {
+    await app.startScan({ roots: [fx.projects] });
+    app.cancelScan();
+    await app.settle();
+    expect(app.activeScan).toBeNull();
+    expect((await app.getHistory()).scans).toHaveLength(1);
+  });
+
   it('rejects a second manual scan started in the same tick (no duplicates)', async () => {
     const results = await Promise.allSettled([
       app.startScan({ roots: [fx.projects] }),

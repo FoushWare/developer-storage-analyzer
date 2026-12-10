@@ -124,7 +124,7 @@ export function Scan() {
 }
 
 function ScanOutcome() {
-  const { scan } = useStore();
+  const { scan, lateCancel } = useStore();
   if (!scan) return null;
   const dp = useDisplayPath();
   const permission = scan.warnings.filter((w) => w.code === 'permission-denied');
@@ -137,7 +137,8 @@ function ScanOutcome() {
         {scan.totals.candidateCount} items, {bytes(scan.totals.allocatedBytes)} on disk,{' '}
         {bytes(scan.totals.reclaimableBytes)} estimated reclaimable.
       </Notice>
-      {scan.warnings.some((w) => w.message.startsWith('Cancel arrived after')) && (
+      {(lateCancel === scan.scanId ||
+        scan.warnings.some((w) => w.message.startsWith('Cancel arrived after'))) && (
         <Notice tone="info">
           Cancel arrived after the scan had finished, so it was not applied. These results are
           complete.

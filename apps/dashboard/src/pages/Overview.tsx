@@ -34,7 +34,8 @@ function LaunchScope() {
 }
 
 export function Overview({ go }: { go: (page: string) => void }) {
-  const { scan, disk, history, live, launch, rescan, selection, recommended, session } = useStore();
+  const { scan, lateCancel, disk, history, live, launch, rescan, selection, recommended, session } =
+    useStore();
   // Presentation preset: the disk tiles would show the real volume next to fixture data.
   const hideDisk = Boolean(session?.presentation);
   const [showTable, setShowTable] = useState(false);
@@ -108,7 +109,8 @@ export function Overview({ go }: { go: (page: string) => void }) {
         </button>
       </div>
       <LaunchScope />
-      {scan.warnings.some((w) => w.message.startsWith('Cancel arrived after')) && (
+      {(lateCancel === scan.scanId ||
+        scan.warnings.some((w) => w.message.startsWith('Cancel arrived after'))) && (
         <Notice tone="info">
           Cancel arrived after the scan had finished, so it was not applied. These results are
           complete.

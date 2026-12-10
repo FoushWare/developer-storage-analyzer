@@ -13,6 +13,9 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ### Fixed
 
+- A Cancel pressed while a finished scan was being saved was reported as accepted but did nothing. It is now refused (`cancelled: false`) and the result says the Cancel was not applied; the results are complete.
+- Stopping the dashboard now waits for a running scan to save its result, so history is never written after shutdown.
+- Saved scan locations and exclusions must be folder paths (absolute or starting with `~/`). Relative entries and patterns such as `**/x/**` are refused instead of being resolved against the folder the server started in.
 - Two scan requests in the same instant could both start; the second is now rejected.
 - The Cleanup page added nested selections twice in its estimate.
 - A Cancel that arrives after a scan has finished is now reported on the result instead of silently doing nothing.

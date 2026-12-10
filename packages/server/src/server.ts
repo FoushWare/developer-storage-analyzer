@@ -430,6 +430,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       app.events.off('cleanup', onCleanup);
       app.cancelScan();
       executionController?.abort();
+      // Let a cancelled or finishing scan save its result before the server is gone.
+      await app.settle();
       for (const c of sseClients) c.end();
       sseClients.clear();
       await new Promise<void>((resolve) => {

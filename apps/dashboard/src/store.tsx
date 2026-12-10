@@ -111,6 +111,8 @@ interface Store {
   /** Start a new scan with the launch scope (Rescan). */
   rescan(): Promise<void>;
   cancelScan(): Promise<void>;
+  /** Scan ids whose Cancel arrived after the scanning had finished (not applied). */
+  lateCancel: string | null;
   toggle(id: string, on?: boolean): void;
   setSelection(ids: Iterable<string>): void;
   setPlan(p: CleanupPlan | null): void;
@@ -145,6 +147,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [live, setLive] = useState<LiveScan | null>(null);
   const [selection, setSel] = useState<Set<string>>(new Set());
   const [launch, setLaunch] = useState<AutoScanStatus | null>(null);
+  const [lateCancel, setLateCancel] = useState<string | null>(null);
   const [excluded, setExcluded] = useState<Set<string>>(loadExcluded);
   const settingsRef = useRef<Settings | null>(null);
   settingsRef.current = settings;
@@ -383,8 +386,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
       },
       async cancelScan() {
-        await api.cancelScan();
+        const scanId = live?.scanId ?? null;
+        const { cancelled } = await api.cancelScan();
+        // The server refuses a Cancel once every scanner has finished: say so on the result.
+        if (!cancelled && scanId) setLateCancel(scanId);
       },
+      lateCancel,
       toggle(id, on) {
         const turnOn = on ?? !selection.has(id);
         setSel((s) => {
@@ -449,6 +456,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       history,
       live,
       launch,
+      lateCancel,
       selection,
       recommended,
       excluded,

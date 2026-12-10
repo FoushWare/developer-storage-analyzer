@@ -76,6 +76,8 @@ interface ActiveScan {
   startedAt: string;
   events: ScanEvent[];
   done: Promise<ScanResult>;
+  /** Set once every scanner has finished and the result is being saved. */
+  finishing?: boolean;
 }
 
 /**
@@ -144,10 +146,25 @@ export class App {
   async updateSettings(patch: SettingsPatch): Promise<Settings> {
     const current = await this.getSettings();
     const next = Settings.parse({ ...current, ...patch });
-    next.scanRoots = next.scanRoots.map((r) => this.resolveUserPath(r));
-    next.exclusions = next.exclusions.map((r) => this.resolveUserPath(r));
+    next.scanRoots = next.scanRoots.map((r) => this.resolveSettingsPath(r));
+    next.exclusions = next.exclusions.map((r) => this.resolveSettingsPath(r));
     await this.settingsStore.save(next);
     return next;
+  }
+
+  /**
+   * Saved scan roots and exclusions are folders, not patterns. They must be absolute or
+   * start with `~`: a relative entry (such as `node_modules` or a glob) would otherwise be
+   * resolved against whatever folder the server happened to start in.
+   */
+  private resolveSettingsPath(p: string): string {
+    const t = p.trim();
+    if (!(t === '~' || t.startsWith('~/') || path.isAbsolute(t)))
+      throw new AppError(
+        'invalid-path',
+        `"${t}" is not a folder path. Use an absolute path or one starting with ~/ (patterns are not supported).`,
+      );
+    return this.resolveUserPath(t);
   }
 
   /** Expand `~` and validate an absolute path supplied by the user. */
@@ -336,6 +353,8 @@ export class App {
       },
     })
       .then(async (result) => {
+        // From here on a Cancel cannot change anything: cancelScan() says so.
+        if (this.active?.scanId === scanId) this.active.finishing = true;
         if (controller.signal.aborted && result.status === 'completed') {
           // The cancel arrived after the last scanner finished: say so instead of
           // implying the scan stopped early. The results are complete.
@@ -359,10 +378,19 @@ export class App {
     return { scanId, done };
   }
 
+  /**
+   * Cancel the running scan. Returns false when there is none, or when it has already
+   * finished scanning and is only saving its (complete) result.
+   */
   cancelScan(): boolean {
-    if (!this.active) return false;
+    if (!this.active || this.active.finishing) return false;
     this.active.controller.abort();
     return true;
+  }
+
+  /** Resolves once the running scan, if any, has finished and saved its result. */
+  async settle(): Promise<void> {
+    await this.active?.done.catch(() => undefined);
   }
 
   async getLastScan(): Promise<ScanResult | null> {
