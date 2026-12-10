@@ -17,6 +17,7 @@ First public beta. Published with the npm `beta` dist-tag (not `latest`) once ap
 
 ### Fixed
 
+- Saving a single setting (for example with the Privacy button) reset every other setting to its default, including scan locations, exclusions and disabled scanners. Only the fields sent are changed now.
 - `report --json --redact` now redacts home paths inside the cleanup history too.
 - **Native cleanup isolation (release blocker F1):** with an isolated home (`DSA_HOME_DIR`, tests and fixture demos) native tools used to run against the real user's caches. Every subprocess now sees the isolated `HOME`; native adapters redirect their state into it and must prove, by asking the tool where it will act, that the location is inside it. Tools that act on shared state (`brew cleanup`, `xcrun simctl`, Docker, Ollama) are refused there. Fails closed.
 - **Stale selection after cleanup (F3):** cleaned items leave the scan, the selection, totals, project summaries and the Cleanup badge. Failed, skipped and cancelled items stay selected for review. The executed plan is cleared.
