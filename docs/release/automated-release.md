@@ -44,6 +44,7 @@ gh workflow run release.yml -f version=0.1.0-beta.2 -f dist_tag=beta -f commit=<
 - **First publish of a new package.** npm cannot configure trusted publishing for a package that does not exist yet, so the first publish needs a credential from the package owner:
   1. Create a granular access token on npmjs.com with read and write access to packages and a short expiry (7 days is enough). If your account requires 2FA for writes, enable the token's bypass-2FA option.
   2. Store it as the secret `NPM_TOKEN` in the repository's `npm-release` environment (Settings → Environments).
+- **npm and `latest` on a first publish:** npm always points `latest` at a package's first version and does not allow removing that tag. So after the first publish of a prerelease, `latest` also points to it. The workflow accepts this with a warning; `latest` moves when the first stable version is published.
 - **After the first publish:** configure the trusted publisher above, delete the `NPM_TOKEN` secret and revoke the token. Later releases use OIDC only.
 
 ## Recovery
