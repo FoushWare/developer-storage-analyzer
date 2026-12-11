@@ -101,6 +101,10 @@ test('explorer filters, sorts, groups and shows details accessibly', async ({ pa
   await page.getByLabel('Search', { exact: true }).fill('node_modules');
   await expect(page.getByText('web-app/node_modules', { exact: true })).toBeVisible();
   await expect(page.getByText('Xcode DerivedData', { exact: true })).toHaveCount(0);
+  // Every cleanup candidate row can be inspected in Finder before anything is deleted.
+  await expect(
+    page.getByRole('button', { name: 'Reveal web-app/node_modules in Finder' }),
+  ).toBeVisible();
   await page.getByLabel('Search', { exact: true }).fill('');
   await page.getByLabel('Risk', { exact: true }).selectOption('high');
   await expect(page.getByText('Xcode Archives', { exact: true })).toBeVisible();
@@ -287,6 +291,10 @@ test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page
   await page.getByRole('checkbox', { name: 'Select web-app/node_modules' }).check();
   await page.getByRole('button', { name: /Review cleanup/ }).click();
   await expect(page.getByRole('heading', { name: '1. Review selection' })).toBeVisible();
+  // The last look before removal: Reveal sits next to Deselect.
+  await expect(
+    page.getByRole('button', { name: 'Reveal web-app/node_modules in Finder' }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Generate cleanup plan' }).click();
   await expect(page.getByRole('heading', { name: '3. Review plan' })).toBeVisible();
   await page.getByRole('button', { name: 'Dry run' }).click();

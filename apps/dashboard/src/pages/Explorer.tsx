@@ -1,6 +1,6 @@
+import { RevealButton } from '../components/RevealButton';
 import { useMemo, useState } from 'react';
 import type { Candidate, RiskLevel } from '@dsa/contracts';
-import { api } from '../api';
 import { useStore } from '../store';
 import { useDisplayPath } from '../privacy';
 import { DEVELOPER_CATEGORIES, bytes, CATEGORY_LABELS, RISKS, sizeLabel, when } from '../format';
@@ -366,13 +366,16 @@ function CandidatesView({
                       {c.modifiedAt ? new Date(c.modifiedAt).toLocaleDateString() : '—'}
                     </td>
                     <td>
-                      <button
-                        className="btn"
-                        onClick={() => setDetail(c)}
-                        aria-label={`Details for ${c.displayName}`}
-                      >
-                        Details
-                      </button>
+                      <span className="flex flex-wrap items-center gap-1">
+                        <button
+                          className="btn"
+                          onClick={() => setDetail(c)}
+                          aria-label={`Details for ${c.displayName}`}
+                        >
+                          Details
+                        </button>
+                        <RevealButton path={c.path} name={c.displayName} compact />
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -396,7 +399,7 @@ export function CandidateDetails({
   candidate: Candidate | null;
   onClose: () => void;
 }) {
-  const { session, toggle, selection } = useStore();
+  const { toggle, selection } = useStore();
   const dp = useDisplayPath();
   const [msg, setMsg] = useState<{ tone: 'success' | 'warning'; text: string } | null>(null);
   return (
@@ -410,19 +413,11 @@ export function CandidateDetails({
       footer={
         c && (
           <>
-            {session?.revealSupported && c.path && (
-              <button
-                className="btn"
-                onClick={() =>
-                  api
-                    .reveal(c.path!)
-                    .then(() => setMsg({ tone: 'success', text: 'Revealed in Finder' }))
-                    .catch((e) => setMsg({ tone: 'warning', text: e.message }))
-                }
-              >
-                Reveal in Finder
-              </button>
-            )}
+            <RevealButton
+              path={c.path}
+              name={c.displayName}
+              onResult={(ok, text) => setMsg({ tone: ok ? 'success' : 'warning', text })}
+            />
             {c.eligible && (
               <button className="btn btn-primary" onClick={() => toggle(c.id)}>
                 {selection.has(c.id) ? 'Deselect' : 'Select for cleanup'}

@@ -1,3 +1,4 @@
+import { RevealButton } from '../components/RevealButton';
 import { useState } from 'react';
 import type { Candidate } from '@dsa/contracts';
 import { useStore } from '../store';
@@ -113,13 +114,16 @@ export function Personal({ go }: { go: (p: string) => void }) {
                   </td>
                   <td className="muted whitespace-nowrap text-xs">{when(c.modifiedAt)}</td>
                   <td>
-                    <button
-                      className="btn"
-                      onClick={() => setDetail(c)}
-                      aria-label={`Details for ${c.displayName}`}
-                    >
-                      Details
-                    </button>
+                    <span className="flex flex-wrap items-center gap-1">
+                      <button
+                        className="btn"
+                        onClick={() => setDetail(c)}
+                        aria-label={`Details for ${c.displayName}`}
+                      >
+                        Details
+                      </button>
+                      <RevealButton path={c.path} name={c.displayName} compact />
+                    </span>
                   </td>
                 </tr>
               ))}

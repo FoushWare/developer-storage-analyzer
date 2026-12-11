@@ -1,3 +1,4 @@
+import { RevealButton } from '../components/RevealButton';
 import { useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { useDisplayPath } from '../privacy';
@@ -147,7 +148,10 @@ export function Projects({ go }: { go: (p: string) => void }) {
               {cands.length > 0 ? (
                 <ul className="text-sm">
                   {cands.map((c) => (
-                    <li key={c.id} className="flex items-center justify-between gap-2">
+                    <li
+                      key={c.id}
+                      className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"
+                    >
                       <button
                         className="linklike truncate"
                         onClick={() => setDetail(c)}
@@ -155,9 +159,10 @@ export function Projects({ go }: { go: (p: string) => void }) {
                       >
                         {c.displayName.replace(`${p.name}/`, '')}
                       </button>
-                      <span className="tabular flex items-center gap-2 whitespace-nowrap">
+                      <span className="tabular flex flex-wrap items-center justify-end gap-2 whitespace-nowrap">
                         <span className="muted">{bytes(c.sizes.allocatedBytes)}</span>
                         <RiskBadge risk={c.risk} />
+                        <RevealButton path={c.path} name={c.displayName} compact />
                       </span>
                     </li>
                   ))}

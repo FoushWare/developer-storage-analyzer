@@ -64,7 +64,7 @@ A genuine, **read-only** filesystem view. It starts in your first scan root and 
 - Regular and hidden entries (toggle **Show hidden files**), breadcrumbs and **Up**.
 - Sort by name, size, kind or modification date; filter the current folder; show only folders, files or cleanup candidates.
 - File sizes come from the filesystem (allocated blocks). Folder sizes come from the latest scan, or are measured on demand with **Measure** / **Calculate folder sizes** (no links followed, one filesystem, read-only).
-- **Copy path** copies the full local path; **Reveal** opens Finder on macOS.
+- **Copy path** copies the full local path; **Reveal** opens the containing folder with the item selected (Finder on macOS, File Explorer on Windows, the file manager on Linux).
 - States: _Permission denied_, _Privacy-protected_ (Desktop, Documents, Downloads, Mail, Messages, other apps' containers, iCloud Drive… are listed but never opened, so browsing never triggers a macOS prompt), _Credential store_ (`.ssh`, `.gnupg`, `.aws`, Keychains…), _Symbolic link_ (target shown, never followed) and _Other volume_.
 - Each row is either a **Cleanup candidate** (verified by a scanner, with its risk and eligibility), **Report only**, or **Discovered**. Seeing a file never makes it cleanable; only candidates from the latest scan can be selected.
 
@@ -88,7 +88,8 @@ Turn on **Privacy** in the sidebar (or Settings › Privacy) before screen shari
 - Session cookie is `HttpOnly; SameSite=Strict` and is issued only through the one-time launch link.
 - Every API call needs the `X-DSA-CSRF` header; foreign `Origin` and cross-site `Sec-Fetch-Site` requests are rejected.
 - Strict Content Security Policy, no CORS, no external network requests, no telemetry.
-- Reveal in Finder only accepts paths from the latest scan and runs `/usr/bin/open -R` without a shell.
+- **Reveal** sits next to every item that can be cleaned up (Overview recommendations, Explorer rows and details, Projects, Personal, and the Cleanup review) so you can look before you delete. It is read-only: it opens the containing folder with the item selected and never opens, runs or changes the item.
+- Reveal only accepts existing, canonical paths that are scan results or that the read-only explorer may list (never credential stores or privacy-protected folders), and runs a fixed program without a shell: `/usr/bin/open -R <path>` (macOS), `explorer.exe /select,<path>` (Windows), or the freedesktop `FileManager1.ShowItems` D-Bus call with an `xdg-open <containing folder>` fallback (Linux).
 
 See [threat model](../security/threat-model.md) for details.
 

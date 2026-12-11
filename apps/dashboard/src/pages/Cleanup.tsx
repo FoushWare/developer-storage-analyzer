@@ -1,3 +1,4 @@
+import { RevealButton } from '../components/RevealButton';
 import { useMemo, useState } from 'react';
 import type { CleanupMode, ExecutionReport } from '@dsa/contracts';
 import { api } from '../api';
@@ -131,7 +132,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
                   <th scope="col">Risk</th>
                   <th scope="col">Method</th>
                   <th scope="col">
-                    <span className="sr-only">Remove</span>
+                    <span className="sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
@@ -159,13 +160,16 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
                       )}
                     </td>
                     <td>
-                      <button
-                        className="btn"
-                        onClick={() => toggle(c.id, false)}
-                        aria-label={`Deselect ${c.displayName}`}
-                      >
-                        Deselect
-                      </button>
+                      <span className="flex flex-wrap items-center gap-1">
+                        <RevealButton path={c.path} name={c.displayName} compact />
+                        <button
+                          className="btn"
+                          onClick={() => toggle(c.id, false)}
+                          aria-label={`Deselect ${c.displayName}`}
+                        >
+                          Deselect
+                        </button>
+                      </span>
                     </td>
                   </tr>
                 ))}

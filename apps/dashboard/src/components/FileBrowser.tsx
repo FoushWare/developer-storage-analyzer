@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { copyText, useDisplayPath } from '../privacy';
 import { bytes, CATEGORY_LABELS } from '../format';
 import { Notice, RiskBadge } from './ui';
+import { RevealButton } from './RevealButton';
 
 type SortKey = 'name' | 'size' | 'modified' | 'type';
 type Show = 'all' | 'folders' | 'files' | 'candidates';
@@ -562,18 +563,7 @@ function RowMenu({
         Copy
       </button>
       {reveal && entry.restriction !== 'protected' && entry.restriction !== 'privacy-excluded' && (
-        <button
-          className="btn btn-sm"
-          aria-label={`Reveal ${entry.name} in Finder`}
-          onClick={() =>
-            api
-              .reveal(entry.path)
-              .then(() => onToast(true, 'Revealed in Finder'))
-              .catch((err) => onToast(false, (err as Error).message))
-          }
-        >
-          Reveal
-        </button>
+        <RevealButton path={entry.path} name={entry.name} compact onResult={onToast} />
       )}
     </>
   );
