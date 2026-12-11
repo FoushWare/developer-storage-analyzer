@@ -8,6 +8,7 @@ import {
   Approval,
   AppRemovalApproval,
   AppRemovalRequest,
+  DuplicateRequest,
   BrowseRequest,
   PlanRequest,
   redactPath,
@@ -321,6 +322,14 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         );
       case 'POST /api/applications/remove':
         return send(res, 200, await app.removeApps(parse(AppRemovalApproval, await readJson(req))));
+      case 'POST /api/duplicates':
+        return send(
+          res,
+          200,
+          await app.findDuplicates(parse(DuplicateRequest, await readJson(req))),
+        );
+      case 'POST /api/duplicates/cancel':
+        return send(res, 200, { cancelled: app.cancelDuplicates() });
       case 'GET /api/history':
         return send(res, 200, await app.getHistory());
       case 'GET /api/history/compare': {

@@ -761,6 +761,44 @@ export const AppRemovalReport = z.object({
   ),
 });
 export type AppRemovalReport = z.infer<typeof AppRemovalReport>;
+// ---------------------------------------------------------------- duplicates (#62)
+
+export const DuplicateRequest = z.object({
+  /** Folders to search; defaults to the scan roots. */
+  roots: z.array(z.string().min(1).max(4096)).max(16).optional(),
+  /** Smallest file size considered (default 1 MB). */
+  minBytes: z.number().int().min(1).max(1e12).default(1_000_000),
+});
+export type DuplicateRequest = z.infer<typeof DuplicateRequest>;
+
+export const DuplicateReport = z.object({
+  startedAt: z.string(),
+  durationMs: z.number(),
+  status: z.enum(['completed', 'cancelled', 'truncated']),
+  roots: z.array(z.string()),
+  minBytes: z.number(),
+  groups: z.array(
+    z.object({
+      sizeBytes: z.number(),
+      /** First 12 hex characters of the SHA-256 of the content. */
+      hash: z.string(),
+      /** Space the extra copies take: size × (copies − 1). Hard links are not extra copies. */
+      extraBytes: z.number(),
+      files: z.array(z.object({ path: z.string(), mtime: z.string().nullable() })),
+      /** Paths that are hard links to a file already listed (same data, no extra space). */
+      hardLinks: z.array(z.string()),
+    }),
+  ),
+  totals: z.object({ groups: z.number(), extraBytes: z.number() }),
+  stats: z.object({
+    filesSeen: z.number(),
+    candidates: z.number(),
+    bytesHashed: z.number(),
+    skippedFolders: z.number(),
+  }),
+  warnings: z.array(z.string()),
+});
+export type DuplicateReport = z.infer<typeof DuplicateReport>;
 
 // ---------------------------------------------------------------- API helpers
 

@@ -6,6 +6,7 @@ import type {
   ApplicationInventory,
   AppRemovalPlan,
   AppRemovalReport,
+  DuplicateReport,
   History,
   ScanComparison,
   RootCheckResult,
@@ -104,6 +105,9 @@ export const api = {
     request<AppRemovalPlan>('POST', '/api/applications/plan', { appIds }),
   removeApps: (planId: string, confirmation: string) =>
     request<AppRemovalReport>('POST', '/api/applications/remove', { planId, confirmation }),
+  findDuplicates: (roots: string[] | undefined, minBytes: number) =>
+    request<DuplicateReport>('POST', '/api/duplicates', { roots, minBytes }),
+  cancelDuplicates: () => request<{ cancelled: boolean }>('POST', '/api/duplicates/cancel', {}),
   history: () => request<History>('GET', '/api/history'),
   clearHistory: () => request<{ cleared: boolean }>('DELETE', '/api/history'),
   compareScans: (before: string, after: string) =>

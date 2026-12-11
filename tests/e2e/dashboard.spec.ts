@@ -405,6 +405,24 @@ test('apps you tick are reviewed, confirmed and moved to the Trash (#67)', async
   const trash = await fs.readdir(path.join(env().home, '.Trash'));
   expect(trash.some((n) => n.startsWith('Scratch.app'))).toBe(true);
   await expect(page.getByRole('row', { name: /Scratch/ })).toHaveCount(0);
+test('duplicate finder reports copies read-only (#62)', async ({ page }) => {
+  const dir = path.join(env().projects, 'dupes');
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(path.join(dir, 'clip.mov'), Buffer.alloc(2_000_000, 7));
+  await fs.writeFile(path.join(dir, 'clip copy.mov'), Buffer.alloc(2_000_000, 7));
+  await page.goto('/#/duplicates');
+  await page.getByLabel('Folders (one per line)').fill(dir);
+  await page.getByLabel('Smallest file').selectOption({ label: '1 MB' });
+  await page.getByRole('button', { name: 'Find duplicates' }).click();
+  await expect(
+    page.getByRole('heading', { name: /1 duplicate group · 2\.0 MB in extra copies/ }),
+  ).toBeVisible();
+  const table = page.getByRole('table', { name: 'Duplicate files' });
+  await expect(table.getByRole('checkbox')).toHaveCount(0);
+  await table.getByText(/clip/).first().click();
+  await expect(table).toContainText('clip copy.mov');
+  expect(await exists(path.join(dir, 'clip copy.mov'))).toBe(true);
+  await fs.rm(dir, { recursive: true });
 });
 
 test('settings can be changed and persisted', async ({ page }) => {
@@ -454,6 +472,7 @@ test('privacy: the dashboard only talks to the local server', async ({ page }) =
     'projects',
     'personal',
     'applications',
+    'duplicates',
     'cleanup',
     'history',
     'settings',
@@ -500,6 +519,7 @@ test('responsive layout on a phone-sized viewport', async ({ page }) => {
     'projects',
     'personal',
     'applications',
+    'duplicates',
     'cleanup',
     'history',
     'settings',
