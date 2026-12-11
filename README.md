@@ -48,17 +48,19 @@ Exit codes: `0` ok, `1` error, `2` usage error, `3` unsupported platform, `4` pa
 
 ## What it analyzes
 
-| Area                | Scanner                                                                  | Examples                                                                                |
-| ------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| JavaScript projects | Node.js project artifacts, JavaScript build outputs                      | `node_modules`, `.next`, `.nuxt`, `.turbo`, `.nx/cache`, Git-ignored `dist`             |
-| Package caches      | JavaScript package manager caches                                        | npm, pnpm store, Yarn, Bun, Corepack                                                    |
-| Languages           | Python, Gradle & Maven, Rust & Cargo, Go, Ruby                           | virtualenvs, `__pycache__`, `~/.gradle/caches`, `target`, Go build cache, Bundler cache |
-| Apple tools         | Xcode & simulators, Homebrew cache, IDE & editor caches, Android tooling | DerivedData, device support, Homebrew downloads, VS Code and JetBrains caches, AVDs     |
-| Containers          | Docker                                                                   | build cache, dangling images, stopped containers (volumes are never touched)            |
-| AI                  | AI tools & models                                                        | Ollama models, Hugging Face cache, LM Studio (assistant data is report-only)            |
-| Runtimes            | SDKs & runtimes                                                          | nvm, fnm, pyenv, SDKMAN, rustup versions, with usage evidence                           |
-| Leftovers           | App leftovers                                                            | `~/Library` folders of apps that seem to be uninstalled, with evidence scores           |
-| Personal (opt-in)   | Device backups, Large files & archives                                   | iPhone backups (report-only), old installers and archives                               |
+| Area                | Scanner                                                             | Examples                                                                                                                                                         |
+| ------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JavaScript projects | Node.js project artifacts, JavaScript build outputs                 | `node_modules`, `.next`, `.nuxt`, `.turbo`, `.nx/cache`, Git-ignored `dist`                                                                                      |
+| Package caches      | JavaScript package manager caches                                   | npm, pnpm store, Yarn, Bun, Corepack                                                                                                                             |
+| Languages           | Python, Gradle & Maven, Rust & Cargo, Go, Ruby, More languages      | virtualenvs, `__pycache__`, `~/.gradle/caches`, `target`, Go build cache, Bundler cache, Composer, NuGet, conda, Deno, Elixir, Haskell, Scala, Zig, ccache/CMake |
+| Apple & mobile      | Xcode & simulators, Mobile tooling, Android tooling, Homebrew cache | DerivedData, device support, CocoaPods, SwiftPM, Flutter/Dart, Expo, AVDs, Homebrew downloads                                                                    |
+| Editors & testing   | IDE & editor caches, Browser & test tools                           | VS Code, Cursor, Zed, Sublime, JetBrains, Android Studio caches; Playwright, Cypress, Puppeteer browsers                                                         |
+| Containers & DevOps | Docker, DevOps & VMs                                                | build cache, dangling images, Terraform, Helm, kube and minikube caches, Vagrant boxes (VMs and volumes are report-only)                                         |
+| Design              | Design & creative tools                                             | Adobe Media Cache, Camera Raw, Figma, Sketch, DaVinci Resolve render cache                                                                                       |
+| AI                  | AI tools & models                                                   | Ollama, Hugging Face models and datasets, LM Studio, PyTorch, Whisper, Keras (assistant data is report-only)                                                     |
+| Runtimes            | SDKs & runtimes                                                     | nvm, fnm, pyenv, SDKMAN, rustup versions, with usage evidence                                                                                                    |
+| Leftovers           | App leftovers                                                       | `~/Library` folders of apps that seem to be uninstalled, with evidence scores                                                                                    |
+| Personal (opt-in)   | Device backups, Large files & archives                              | iPhone backups (report-only), old installers and archives                                                                                                        |
 
 Every scanner's detection method, permissions and risk policy: [scanner support matrix](docs/scanners/README.md).
 

@@ -1,6 +1,7 @@
 import path from 'node:path';
+import fs from 'node:fs/promises';
 import type { CleanupMethod, NativeCommand, RiskLevel } from '@dsa/contracts';
-import type { ArtifactContext, RawCandidate, ScanContext } from '@dsa/core';
+import type { ArtifactContext, ArtifactRule, RawCandidate, ScanContext } from '@dsa/core';
 
 export interface LocationSpec {
   /** Path relative to the home directory, or absolute. */
@@ -81,3 +82,49 @@ export const has = (ctx: ArtifactContext, ...names: string[]) =>
   names.some((n) => ctx.rootEntries.has(n));
 export const hasMatching = (ctx: ArtifactContext, re: RegExp) =>
   [...ctx.rootEntries].some((n) => re.test(n));
+
+/**
+ * Per-user cache directory for a tool, relative to home: `~/Library/Caches/<mac>` on macOS,
+ * `~/.cache/<linux>` elsewhere.
+ */
+export const userCache = (ctx: ScanContext, mac: string, linux: string = mac): string =>
+  ctx.platform.platform === 'darwin' ? `Library/Caches/${mac}` : `.cache/${linux}`;
+
+/** List sub-directory names (never following links); empty when missing or unreadable. */
+export async function listSubdirs(abs: string): Promise<string[]> {
+  try {
+    const entries = await fs.readdir(abs, { withFileTypes: true });
+    return entries.filter((e) => e.isDirectory()).map((e) => e.name);
+  } catch {
+    return [];
+  }
+}
+
+/** Project rule for a regenerable folder that only counts when a marker file sits beside it. */
+export function besideMarker(opts: {
+  names: string[];
+  technologies?: string[];
+  marker: RegExp;
+  markerLabel: string;
+  label: string;
+  regeneration: string;
+  risk?: RiskLevel;
+  artifactKind?: 'dependencies' | 'build' | 'cache';
+  safetyNotes?: string[];
+}): ArtifactRule {
+  return {
+    names: opts.names,
+    ...(opts.technologies ? { technologies: opts.technologies } : {}),
+    async match(ctx) {
+      if (!hasMatching(ctx, opts.marker)) return null;
+      return {
+        risk: opts.risk ?? 'low',
+        artifactKind: opts.artifactKind ?? 'build',
+        reason: opts.label,
+        evidence: [`${opts.markerLabel} beside ${ctx.name}/`],
+        regeneration: opts.regeneration,
+        ...(opts.safetyNotes ? { safetyNotes: opts.safetyNotes } : {}),
+      };
+    },
+  };
+}

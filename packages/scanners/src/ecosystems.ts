@@ -160,6 +160,14 @@ export const jvmScanner: ScannerDefinition = {
         regeneration: 'Downloaded again by ./gradlew',
       },
       {
+        path: '.gradle/daemon',
+        displayName: 'Gradle daemon logs',
+        risk: 'low',
+        reason: 'Gradle daemon log files and registry',
+        regeneration: 'Recreated by the next Gradle build',
+        safetyNotes: ['Stop running daemons first (./gradlew --stop)'],
+      },
+      {
         path: '.m2/repository',
         displayName: 'Maven local repository',
         risk: 'medium',
