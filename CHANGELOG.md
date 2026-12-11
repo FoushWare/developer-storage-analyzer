@@ -4,13 +4,31 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.1.0-beta.2] - unreleased
+
+Stability and release-infrastructure update. Published with the npm `beta` dist-tag once approved. No change to what is scanned, what is recommended, or how cleanup works.
+
+### Fixed
+
+- After a reload during a very fast scan, the progress panel no longer stays on "Starting · 0 · 0" (#52). A scan that is only saving its result is no longer reported as running; a new `scan-settled` event reaches every open page once the result and history entry are saved; and while the panel is shown the dashboard re-checks every 2 seconds whether the scan is still running.
+
 ### Documentation
 
-- README: dark dashboard hero and an eight-step visual walkthrough (auto scan, recommended cleanup, item details, storage map, files and folders, projects, cleanup preview, history). The nine screenshots (about 380 KB, lossless WebP) ship in the package under `docs/images/readme/` and the packaged README loads them from jsDelivr's mirror of the same npm version, so they render on npmjs.com while the repository is private. No change to the CLI or dashboard.
+- README: dark dashboard hero and an eight-step visual walkthrough (auto scan, recommended cleanup, item details, storage map, files and folders, projects, cleanup preview, history) (#56). The nine screenshots (about 380 KB, lossless WebP, synthetic demo data with Privacy Mode on) ship in the package under `docs/images/readme/`, and the packaged README loads them from jsDelivr's mirror of the same npm version, so they render on npmjs.com while the repository is private. No change to the CLI or dashboard.
+- Backlog reconciliation of the original issues against the shipped beta (#59): `docs/release/backlog-reconciliation.md`.
 
-## [0.1.0-beta.1] - unreleased
+### Release and testing infrastructure
 
-First public beta. Published with the npm `beta` dist-tag (not `latest`) once approved.
+- The macOS acceptance script installs the tarball with its own npm cache (`--cache`, `--offline`) and compares the complete listing of your real npm cache before and after the whole run; a packaging check runs it against a sentinel home (#57).
+- Release workflow (#58): token-free OIDC publishing by default (the bootstrap token is used only when a run asks for it); a tested package gate (`scripts/check-release-package.mjs`) that also requires README images to be pinned to the released version and shipped; a check that a prerelease never moves `latest`; an anonymous check that README images load after publishing; actions pinned to commit SHAs.
+
+### Known issues
+
+- Moving items to the real macOS Trash needs Full Disk Access for the terminal on recent macOS versions; without it the action fails with an explanation and nothing is deleted.
+
+## [0.1.0-beta.1] - 2026-12-10
+
+First public beta, published with the npm `beta` dist-tag. npm also pointed `latest` at it, as it does for a package's first version.
 
 ### Added (scan on launch and recommended selection)
 
@@ -34,7 +52,7 @@ First public beta. Published with the npm `beta` dist-tag (not `latest`) once ap
 
 ### Known issues
 
-- After a reload during a very fast scan, the progress panel can stay on "Starting · 0 · 0" with a Cancel button (about 3 in 40 such reloads on an Apple M2). The scan has finished and its result is saved; reload the page to see it.
+- After a reload during a very fast scan, the progress panel can stay on "Starting · 0 · 0" with a Cancel button (about 3 in 40 such reloads on an Apple M2). The scan has finished and its result is saved; reload the page to see it. Fixed in 0.1.0-beta.2.
 - Moving items to the real macOS Trash needs Full Disk Access for the terminal on recent macOS versions; without it the action fails with an explanation and nothing is deleted.
 
 ### Beta safety changes

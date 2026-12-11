@@ -2,8 +2,8 @@
 /**
  * macOS acceptance smoke test for an UNPUBLISHED tarball of developer-storage-analyzer.
  *
- *   node scripts/macos-acceptance.mjs ./developer-storage-analyzer-0.1.0-beta.1.tgz
- *   node scripts/macos-acceptance.mjs ./developer-storage-analyzer-0.1.0-beta.1.tgz --trash-test
+ *   node scripts/macos-acceptance.mjs ./developer-storage-analyzer-<version>.tgz
+ *   node scripts/macos-acceptance.mjs ./developer-storage-analyzer-<version>.tgz --trash-test
  *
  * What it does (read-only unless --trash-test is given):
  *   1. Checks the machine (macOS, Apple silicon, RAM, Node.js).
