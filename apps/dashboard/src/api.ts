@@ -76,6 +76,9 @@ export const api = {
   defaultRoots: () => request<{ roots: string[] }>('GET', '/api/scans/default-roots'),
   startScan: (req: ScanRequest) => request<{ scanId: string }>('POST', '/api/scans', req),
   cancelScan: () => request<{ cancelled: boolean }>('POST', '/api/scans/cancel', {}),
+  /** The scan still in progress (null once it has finished, even while it is saving). */
+  activeScan: () =>
+    request<{ active: { scanId: string; startedAt: string } | null }>('GET', '/api/scans/active'),
   latestScan: async () => {
     try {
       return await request<ScanResult>('GET', '/api/scans/latest');

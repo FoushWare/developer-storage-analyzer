@@ -179,3 +179,31 @@ test('presentation mode: dark theme and masked paths without changing settings',
     await p.close();
   }
 });
+
+test('the progress panel clears itself when the finish event never arrives (#52)', async ({
+  browser,
+}) => {
+  // Reproduce the reload-during-save race deterministically: the page is told a scan is
+  // running, but its event stream never delivers the end of that scan.
+  const ctx = await browser.newContext({
+    baseURL: d.base,
+    storageState: d.storageState,
+    viewport: { width: 1360, height: 900 },
+  });
+  const page = await ctx.newPage();
+  await page.route('**/api/events*', (r) =>
+    r.fulfill({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' },
+      body: `event: hello\ndata: ${JSON.stringify({
+        activeScan: { scanId: 'scan_e2e_ghost', startedAt: new Date().toISOString() },
+      })}\n\n`,
+    }),
+  );
+  await page.goto('/');
+  await waitIdle(page);
+  // The server says nothing is running, so the panel goes and the stored result shows.
+  await expect(page.getByTestId('live-scan')).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.getByTestId('recommended-summary')).toBeVisible();
+  await ctx.close();
+});
