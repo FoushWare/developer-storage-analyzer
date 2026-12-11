@@ -18,12 +18,14 @@
  *      It creates a throw-away home under the system temp folder with its own npm and
  *      Homebrew caches, runs `clean` for them with DSA_HOME_DIR pointing there, and checks
  *      that npm was confined to that folder, that brew was refused, and that your real
- *      ~/.npm and ~/Library/Caches/Homebrew were not modified (entry count and mtime).
+ *      ~/.npm and ~/Library/Caches/Homebrew were not modified (complete listing).
  *   7. With --trash-test only: creates its OWN sandbox project under
  *      ~/dsa-acceptance-<time>/, then moves that sandbox's node_modules to the Trash
  *      and checks that the source file next to it survived. No other file is touched.
  *
  * It never deletes anything itself, never uses sudo and sends nothing over the network.
+ * Its own `npm install` uses a cache inside the temporary folder (--cache, --offline), and
+ * the complete listing of your real npm cache is compared before and after the whole run.
  * All app state goes to a temporary data folder, so your real settings and history are untouched.
  * A redacted Markdown report is written to the current folder.
  */
@@ -32,6 +34,7 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { describeDiff, diffSnapshots, snapshotTree } from './lib/tree-snapshot.mjs';
 
 const args = process.argv.slice(2);
 const tgzArg = args.find((a) => !a.startsWith('--'));
@@ -77,6 +80,15 @@ const exists = (p) =>
     () => true,
     () => false,
   );
+/** The npm cache folder npm itself would use (honours npm_config_cache and .npmrc). */
+async function realNpmCacheDir() {
+  // No log file and no update check: this lookup must not write to that cache either.
+  const r = await run('npm', ['config', 'get', 'cache', '--logs-max=0', '--no-update-notifier'], {
+    env: { ...process.env, npm_config_update_notifier: 'false', npm_config_logs_max: '0' },
+  });
+  const dir = r.code === 0 ? r.stdout.trim() : '';
+  return dir && path.isAbsolute(dir) ? dir : path.join(HOME, '.npm');
+}
 const fmt = (n) =>
   n == null
     ? 'unknown'
@@ -113,15 +125,34 @@ const prefix = path.join(work, 'prefix');
 const dataDir = path.join(work, 'data');
 await fs.mkdir(prefix, { recursive: true });
 const npmCmd = 'npm';
-const inst = await run(npmCmd, [
-  'install',
-  '--prefix',
-  prefix,
-  '--no-audit',
-  '--no-fund',
-  '--ignore-scripts',
-  tgz,
-]);
+// npm's own records for this install go to a cache inside the temporary folder, never the
+// real one (#57). The real cache's complete listing is compared at the end of the run.
+const isolatedNpmCache = path.join(work, 'npm-cache');
+const realNpmCache = await realNpmCacheDir();
+const realNpmBefore = await snapshotTree(realNpmCache);
+const npmEnv = {
+  ...process.env,
+  npm_config_cache: isolatedNpmCache,
+  npm_config_update_notifier: 'false',
+};
+const inst = await run(
+  npmCmd,
+  [
+    'install',
+    '--prefix',
+    prefix,
+    '--cache',
+    isolatedNpmCache,
+    '--offline',
+    '--no-audit',
+    '--no-fund',
+    '--no-update-notifier',
+    '--ignore-scripts',
+    tgz,
+  ],
+  { env: npmEnv },
+);
+record('npm install used the isolated cache', await exists(isolatedNpmCache), isolatedNpmCache);
 record(
   'npm install (isolated prefix)',
   inst.code === 0,
@@ -436,21 +467,8 @@ if (ISOLATION_TEST) {
     await fs.writeFile(f, Buffer.alloc(64 * 1024, 1));
   }
   await fs.mkdir(path.join(fhome, 'Projects'), { recursive: true });
-  const fingerprint = async (dir) => {
-    try {
-      const st = await fs.stat(dir);
-      const entries = await fs.readdir(dir);
-      return `${entries.length} entries, mtime ${Math.trunc(st.mtimeMs)}`;
-    } catch {
-      return 'absent';
-    }
-  };
-  const realDirs = [
-    path.join(HOME, '.npm', '_cacache'),
-    path.join(HOME, ...brewRel),
-    path.join(HOME, ...brewRel, 'downloads'),
-  ];
-  const before = await Promise.all(realDirs.map(fingerprint));
+  const realDirs = [path.join(HOME, '.npm'), path.join(HOME, ...brewRel)];
+  const before = await Promise.all(realDirs.map((d) => snapshotTree(d)));
   const isoEnv = { ...env, DSA_HOME_DIR: fhome, DSA_DATA_DIR: path.join(fhome, '.dsa-data') };
   const iso = (argv) => run(process.execPath, [cli, ...argv], { env: isoEnv });
   const s = JSON.parse(
@@ -511,10 +529,15 @@ if (ISOLATION_TEST) {
         );
     }
   }
-  const after = await Promise.all(realDirs.map(fingerprint));
-  realDirs.forEach((d, i) =>
-    record(`real ${redact(d)} unchanged`, before[i] === after[i], `${before[i]} → ${after[i]}`),
-  );
+  const after = await Promise.all(realDirs.map((d) => snapshotTree(d)));
+  realDirs.forEach((d, i) => {
+    const diff = diffSnapshots(before[i], after[i]);
+    record(
+      `real ${redact(d)} unchanged by the isolation test (complete listing)`,
+      diff.same,
+      describeDiff(before[i], after[i], diff),
+    );
+  });
   notes.push(`The throw-away home ${fhome} can be removed with: rm -r "${fhome}"`);
 }
 
@@ -593,6 +616,23 @@ if (TRASH_TEST) {
   notes.push(
     `The sandbox ${sandbox} was created by this script. Remove it yourself when done: rm -r "${sandbox}"`,
   );
+}
+
+// ---------------------------------------------------------------- real npm cache
+console.log('\n== Real npm cache');
+{
+  const after = await snapshotTree(realNpmCache);
+  const diff = diffSnapshots(realNpmBefore, after);
+  record(
+    `real npm cache ${redact(realNpmCache)} unchanged by the whole run (complete listing)`,
+    realNpmBefore.truncated || after.truncated ? 'warn' : diff.same,
+    describeDiff(realNpmBefore, after, diff) +
+      (realNpmBefore.truncated || after.truncated ? ' (listing truncated)' : ''),
+  );
+  if (!diff.same)
+    notes.push(
+      'The real npm cache changed during the run. If you used npm elsewhere at the same time, rerun when idle; otherwise this is a harness bug.',
+    );
 }
 
 // ---------------------------------------------------------------- report
