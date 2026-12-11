@@ -361,6 +361,23 @@ test('history shows growth trends from saved scans (#61)', async ({ page }) => {
     'href',
     '#/settings',
   );
+test('applications inventory lists apps read-only with Unknown usage (#67)', async ({ page }) => {
+  await page.goto('/#/applications');
+  await expect(page.getByRole('heading', { name: 'Applications', level: 1 })).toBeVisible();
+  const table = page.getByRole('table', { name: 'Installed applications' });
+  const row = table.getByRole('row', { name: /Tower/ });
+  await expect(row).toBeVisible();
+  // No Spotlight on the test machine: usage is Unknown, never guessed from file dates.
+  await expect(row.getByRole('cell', { name: 'Unknown' }).first()).toBeVisible();
+  await expect(page.getByText(/Spotlight usage data is not available/)).toBeVisible();
+  // Nothing can be selected on this page.
+  await expect(table.getByRole('checkbox')).toHaveCount(0);
+  await row.getByRole('button', { name: 'Tower' }).click();
+  const details = page.getByTestId('app-details');
+  await expect(details).toContainText('com.fournova.Tower3');
+  await page.getByLabel('Search').fill('nothing-matches');
+  await expect(page.getByText('No apps match.')).toBeVisible();
+  await shot(page, 'applications');
 });
 
 test('settings can be changed and persisted', async ({ page }) => {
@@ -409,6 +426,7 @@ test('privacy: the dashboard only talks to the local server', async ({ page }) =
     'explorer',
     'projects',
     'personal',
+    'applications',
     'cleanup',
     'history',
     'settings',
@@ -454,6 +472,7 @@ test('responsive layout on a phone-sized viewport', async ({ page }) => {
     'explorer',
     'projects',
     'personal',
+    'applications',
     'cleanup',
     'history',
     'settings',

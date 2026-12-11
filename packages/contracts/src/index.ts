@@ -665,6 +665,56 @@ export const ScanComparison = z.object({
   ),
 });
 export type ScanComparison = z.infer<typeof ScanComparison>;
+// ---------------------------------------------------------------- applications (#67)
+
+export const AppSource = z.enum(['apple', 'app-store', 'homebrew', 'other']);
+export type AppSource = z.infer<typeof AppSource>;
+
+/**
+ * removable: verified standalone app you own; it can be moved to the Trash after review.
+ * review: keep or remove it yourself (needs a password, managed by a package manager,
+ * running, or not fully verified). protected: Apple or system app; never offered.
+ */
+export const AppEligibility = z.enum(['removable', 'review', 'protected']);
+export type AppEligibility = z.infer<typeof AppEligibility>;
+
+export const InstalledApplication = z.object({
+  id: z.string(),
+  name: z.string(),
+  bundleId: z.string().nullable(),
+  version: z.string().nullable(),
+  path: z.string(),
+  location: z.enum(['applications', 'user-applications', 'other']),
+  source: AppSource,
+  /** Bundle size on disk; null when it could not be measured. */
+  sizeBytes: z.number().nullable(),
+  sizeAccuracy: z.enum(['exact', 'partial', 'unknown']),
+  /** From macOS Spotlight (kMDItemLastUsedDate). Null means Unknown, never "unused". */
+  lastUsedAt: z.string().nullable(),
+  /** From macOS Spotlight (kMDItemUseCount). Null means Unknown. */
+  useCount: z.number().int().nullable(),
+  /** Null when running state could not be checked. */
+  running: z.boolean().nullable(),
+  /** Estimated size of this app's data in ~/Library (never removed with the app). */
+  associatedDataBytes: z.number().nullable(),
+  associatedDataPaths: z.array(z.string()),
+  eligibility: AppEligibility,
+  reasons: z.array(z.string()),
+  /** How to remove it when the app cannot be moved to the Trash from here. */
+  instructions: z.string().nullable(),
+});
+export type InstalledApplication = z.infer<typeof InstalledApplication>;
+
+export const ApplicationInventory = z.object({
+  generatedAt: z.string(),
+  supported: z.boolean(),
+  /** True when Spotlight usage data could be read at all. */
+  usageAvailable: z.boolean(),
+  apps: z.array(InstalledApplication),
+  warnings: z.array(z.string()),
+  durationMs: z.number(),
+});
+export type ApplicationInventory = z.infer<typeof ApplicationInventory>;
 
 // ---------------------------------------------------------------- API helpers
 
