@@ -57,7 +57,7 @@ describe('translation catalogues', () => {
   it('Arabic messages are actually translated (contain Arabic script)', () => {
     // Product and tool names stay as they are in every language.
     const same = new Set(['category.docker', 'category.homebrew', 'category.python']);
-    const allowed = /^(category\.(go|ruby)|family\.js)$/;
+    const allowed = /^(category\.(go|ruby)|family\.js|apps\.source(Apple|AppStore|Homebrew))$/;
     const untranslated = Object.keys(arDict).filter(
       (k) =>
         /\p{L}/u.test(arDict[k]!) && // punctuation-only joiners are fine

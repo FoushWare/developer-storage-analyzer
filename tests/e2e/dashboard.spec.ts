@@ -101,6 +101,10 @@ test('explorer filters, sorts, groups and shows details accessibly', async ({ pa
   await page.getByLabel('Search', { exact: true }).fill('node_modules');
   await expect(page.getByText('web-app/node_modules', { exact: true })).toBeVisible();
   await expect(page.getByText('Xcode DerivedData', { exact: true })).toHaveCount(0);
+  // Every cleanup candidate row can be inspected in Finder before anything is deleted.
+  await expect(
+    page.getByRole('button', { name: 'Reveal web-app/node_modules in Finder' }),
+  ).toBeVisible();
   await page.getByLabel('Search', { exact: true }).fill('');
   await page.getByLabel('Risk', { exact: true }).selectOption('high');
   await expect(page.getByText('Xcode Archives', { exact: true })).toBeVisible();
@@ -287,6 +291,10 @@ test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page
   await page.getByRole('checkbox', { name: 'Select web-app/node_modules' }).check();
   await page.getByRole('button', { name: /Review cleanup/ }).click();
   await expect(page.getByRole('heading', { name: '1. Review selection' })).toBeVisible();
+  // The last look before removal: Reveal sits next to Deselect.
+  await expect(
+    page.getByRole('button', { name: 'Reveal web-app/node_modules in Finder' }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Generate cleanup plan' }).click();
   await expect(page.getByRole('heading', { name: '3. Review plan' })).toBeVisible();
   await page.getByRole('button', { name: 'Dry run' }).click();
@@ -319,6 +327,116 @@ test('history records the cleanup', async ({ page }) => {
   await shot(page, 'history');
 });
 
+test('history compares two saved scans (#60)', async ({ page }) => {
+  // One more scan after the cleanup, so the cleanup falls between two saved scans.
+  await page.goto('/#/history');
+  await waitScanIdle(page);
+  await page.evaluate(async () => {
+    const { csrfToken } = await (await fetch('/api/session')).json();
+    await fetch('/api/scans', {
+      method: 'POST',
+      headers: { 'X-DSA-CSRF': csrfToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+  });
+  await waitScanIdle(page);
+  await page.reload();
+  const section = page.getByRole('region', { name: 'Compare scans' });
+  await expect(section).toBeVisible();
+  // Compare the first scan with the latest one: the cleanup ran in between.
+  const earlier = section.getByLabel('Earlier scan');
+  const options = await earlier.locator('option').count();
+  expect(options).toBeGreaterThanOrEqual(2);
+  await earlier.selectOption({ index: options - 1 });
+  await section.getByRole('button', { name: 'Compare' }).click();
+  const view = section.getByTestId('scan-compare');
+  await expect(view).toBeVisible();
+  await expect(view).toContainText('All sizes are estimates measured at scan time');
+  await expect(view.getByRole('table', { name: 'Cleanups between these scans' })).toBeVisible();
+  await shot(page, 'history-compare');
+});
+
+test('history shows growth trends from saved scans (#61)', async ({ page }) => {
+  await page.goto('/#/history');
+  const section = page.getByRole('region', { name: 'Growth trends' });
+  await section.getByRole('button', { name: 'All' }).click();
+  await expect(section.getByRole('img', { name: /Line chart of on-disk/ })).toBeVisible();
+  await section.getByRole('button', { name: 'Show table' }).click();
+  const rows = section.getByRole('table', { name: 'Scan sizes over time' }).locator('tbody tr');
+  expect(await rows.count()).toBeGreaterThanOrEqual(2);
+  await expect(section).toContainText('History stays on this computer');
+  await expect(section.getByRole('link', { name: 'change in Settings' })).toHaveAttribute(
+    'href',
+    '#/settings',
+  );
+});
+
+test('applications inventory lists apps read-only with Unknown usage (#67)', async ({ page }) => {
+  await page.goto('/#/applications');
+  await expect(page.getByRole('heading', { name: 'Applications', level: 1 })).toBeVisible();
+  const table = page.getByRole('table', { name: 'Installed applications' });
+  const row = table.getByRole('row', { name: /Tower/ });
+  await expect(row).toBeVisible();
+  // No Spotlight on the test machine: usage is Unknown, never guessed from file dates.
+  await expect(row.getByRole('cell', { name: 'Unknown' }).first()).toBeVisible();
+  await expect(page.getByText(/Spotlight usage data is not available/)).toBeVisible();
+  // Only removable apps can be ticked, and nothing is ticked for you.
+  const boxes = table.getByRole('checkbox');
+  expect(await boxes.count()).toBeGreaterThan(0);
+  for (const b of await boxes.all()) await expect(b).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Review removal (0)' })).toBeDisabled();
+  await row.getByRole('button', { name: 'Tower' }).click();
+  const details = page.getByTestId('app-details');
+  await expect(details).toContainText('com.fournova.Tower3');
+  await page.getByLabel('Search').fill('nothing-matches');
+  await expect(page.getByText('No apps match.')).toBeVisible();
+  await shot(page, 'applications');
+});
+
+test('apps you tick are reviewed, confirmed and moved to the Trash (#67)', async ({ page }) => {
+  await page.goto('/#/applications');
+  await page.getByLabel('Select Scratch for removal').check();
+  await page.getByLabel('Select Tower for removal').check();
+  await page.getByRole('button', { name: 'Review removal (2)' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Move apps to the Trash?' });
+  const plan = dialog.getByTestId('app-removal-plan');
+  await expect(plan).toContainText('Scratch');
+  await expect(plan).toContainText('will be moved to the Trash');
+  // Tower lives outside the isolated test home, so it is never touched.
+  await expect(plan).toContainText('will not be moved: Outside the isolated home');
+  const move = dialog.getByRole('button', { name: 'Move to Trash' });
+  await expect(move).toBeDisabled();
+  await dialog.getByLabel('Confirmation').fill('move 1 app to trash');
+  await move.click();
+  const report = page.getByTestId('app-removal-report');
+  await expect(report).toContainText('Scratch: moved to the Trash');
+  await expect(report).toContainText('Tower: not moved');
+  expect(await exists(path.join(env().home, 'Applications', 'Scratch.app'))).toBe(false);
+  const trash = await fs.readdir(path.join(env().home, '.Trash'));
+  expect(trash.some((n) => n.startsWith('Scratch.app'))).toBe(true);
+  await expect(page.getByRole('row', { name: /Scratch/ })).toHaveCount(0);
+});
+
+test('duplicate finder reports copies read-only (#62)', async ({ page }) => {
+  const dir = path.join(env().projects, 'dupes');
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(path.join(dir, 'clip.mov'), Buffer.alloc(2_000_000, 7));
+  await fs.writeFile(path.join(dir, 'clip copy.mov'), Buffer.alloc(2_000_000, 7));
+  await page.goto('/#/duplicates');
+  await page.getByLabel('Folders (one per line)').fill(dir);
+  await page.getByLabel('Smallest file').selectOption({ label: '1 MB' });
+  await page.getByRole('button', { name: 'Find duplicates' }).click();
+  await expect(
+    page.getByRole('heading', { name: /1 duplicate group · 2\.0 MB in extra copies/ }),
+  ).toBeVisible();
+  const table = page.getByRole('table', { name: 'Duplicate files' });
+  await expect(table.getByRole('checkbox')).toHaveCount(0);
+  await table.getByText(/clip/).first().click();
+  await expect(table).toContainText('clip copy.mov');
+  expect(await exists(path.join(dir, 'clip copy.mov'))).toBe(true);
+  await fs.rm(dir, { recursive: true });
+});
+
 test('settings can be changed and persisted', async ({ page }) => {
   await page.goto('/#/settings');
   await page.getByLabel('Filesystem concurrency', { exact: true }).fill('4');
@@ -327,6 +445,29 @@ test('settings can be changed and persisted', async ({ page }) => {
   await page.reload();
   await expect(page.getByLabel('Filesystem concurrency', { exact: true })).toHaveValue('4');
   await shot(page, 'settings');
+});
+
+test('scan roots are checked, and sensitive roots need consent (#63)', async ({ page }) => {
+  await page.goto('/#/settings');
+  const roots = page.getByLabel('Scan roots (one per line)');
+  const before = await roots.inputValue();
+  await roots.fill('/usr\n~/Projects');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('Fix the scan roots marked ✗ before saving.')).toBeVisible();
+  const check = page.getByTestId('root-check');
+  await expect(check).toContainText('Not allowed');
+  await expect(check).toContainText('System location: not scanned.');
+
+  await roots.fill('~\n~/Projects');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Scan these folders?' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Save scan roots' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByTestId('root-check')).toContainText('Already covered by ~');
+  // Nothing was saved.
+  await page.reload();
+  await expect(page.getByLabel('Scan roots (one per line)')).toHaveValue(before);
 });
 
 test('privacy: the dashboard only talks to the local server', async ({ page }) => {
@@ -342,6 +483,8 @@ test('privacy: the dashboard only talks to the local server', async ({ page }) =
     'explorer',
     'projects',
     'personal',
+    'applications',
+    'duplicates',
     'cleanup',
     'history',
     'settings',
@@ -387,6 +530,8 @@ test('responsive layout on a phone-sized viewport', async ({ page }) => {
     'explorer',
     'projects',
     'personal',
+    'applications',
+    'duplicates',
     'cleanup',
     'history',
     'settings',

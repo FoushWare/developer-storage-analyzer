@@ -1,9 +1,62 @@
 import { useEffect, useState } from 'react';
-import type { Settings } from '@dsa/contracts';
+import type { RootCheck, RootCheckResult, Settings } from '@dsa/contracts';
+import { api } from '../api';
 import { useStore } from '../store';
 import { tildify } from '../format';
-import { Notice, Section } from '../components/ui';
-import { LanguageSwitch, useT } from '../i18n';
+import { Modal, Notice, Section } from '../components/ui';
+import { LanguageSwitch, ltr, useT, type MessageKey } from '../i18n';
+
+const STATUS_KEY: Record<RootCheck['status'], MessageKey> = {
+  ok: 'roots.ok',
+  missing: 'roots.missing',
+  'not-directory': 'roots.notDirectory',
+  symlink: 'roots.symlink',
+  'permission-denied': 'roots.permissionDenied',
+  invalid: 'roots.invalid',
+  blocked: 'roots.blocked',
+};
+
+function RootCheckList({ check, home }: { check: RootCheckResult; home: string }) {
+  const t = useT();
+  return (
+    <ul
+      className="mt-2 flex flex-col gap-1 text-xs"
+      aria-label={t('roots.checkLabel')}
+      data-testid="root-check"
+    >
+      {check.roots.map((r, i) => {
+        const bad = ['invalid', 'blocked', 'not-directory', 'symlink'].includes(r.status);
+        const warn = r.status !== 'ok' || r.sensitivity !== 'normal' || r.overlap;
+        return (
+          <li key={`${i}-${r.input}`} className="flex gap-2">
+            <span
+              aria-hidden="true"
+              style={{ color: bad ? 'var(--critical)' : warn ? 'var(--warning)' : 'var(--good)' }}
+            >
+              {bad ? '✗' : warn ? '!' : '✓'}
+            </span>
+            <span className="min-w-0">
+              <span className="font-mono" dir="ltr">
+                {r.path ? tildify(r.path, home) : r.input}
+              </span>{' '}
+              <span className="muted">· {t(STATUS_KEY[r.status])}</span>
+              {r.message && <span className="muted block">{r.message}</span>}
+              {r.overlap && (
+                <span className="muted block">
+                  {r.overlap.kind === 'duplicate'
+                    ? t('roots.duplicate')
+                    : r.overlap.kind === 'inside'
+                      ? t('roots.inside', { path: ltr(tildify(r.overlap.other, home)) })
+                      : t('roots.covers', { path: ltr(tildify(r.overlap.other, home)) })}
+                </span>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 const lines = (s: string) =>
   s
@@ -17,6 +70,11 @@ export function SettingsPage() {
   const [roots, setRoots] = useState('');
   const [excl, setExcl] = useState('');
   const [status, setStatus] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [check, setCheck] = useState<RootCheckResult | null>(null);
+  const [consent, setConsent] = useState<{ open: boolean; agreed: boolean }>({
+    open: false,
+    agreed: false,
+  });
   const home = session?.homeDir ?? '';
   const t = useT();
   useEffect(() => {
@@ -74,16 +132,41 @@ export function SettingsPage() {
     </ul>
   );
 
+  const save = async (confirmRoots: boolean) => {
+    try {
+      const { schemaVersion: _s, ...rest } = draft;
+      await saveSettings(
+        { ...rest, scanRoots: lines(roots), exclusions: lines(excl) },
+        { confirmRoots },
+      );
+      setTheme(draft.theme);
+      setStatus({ tone: 'success', text: t('settings.saved') });
+    } catch (err) {
+      setStatus({ tone: 'error', text: (err as Error).message });
+    }
+  };
+  const sensitive = check?.roots.filter(
+    (r) => r.sensitivity !== 'normal' && r.path && check.effective.includes(r.path),
+  );
+
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={async (e) => {
         e.preventDefault();
+        setStatus(null);
         try {
-          const { schemaVersion: _s, ...rest } = draft;
-          await saveSettings({ ...rest, scanRoots: lines(roots), exclusions: lines(excl) });
-          setTheme(draft.theme);
-          setStatus({ tone: 'success', text: t('settings.saved') });
+          const c = await api.checkRoots(lines(roots));
+          setCheck(c.roots.length ? c : null);
+          if (c.hasErrors) {
+            setStatus({ tone: 'error', text: t('roots.fixFirst') });
+            return;
+          }
+          if (c.needsConfirmation) {
+            setConsent({ open: true, agreed: false });
+            return;
+          }
+          await save(false);
         } catch (err) {
           setStatus({ tone: 'error', text: (err as Error).message });
         }
@@ -107,6 +190,7 @@ export function SettingsPage() {
               placeholder="~/Projects"
             />
             <span className="muted text-xs">{t('settings.rootsHint')}</span>
+            {check && <RootCheckList check={check} home={home} />}
           </label>
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium">{t('settings.excluded')}</span>
@@ -268,6 +352,50 @@ export function SettingsPage() {
           {t('settings.save')}
         </button>
       </div>
+      <Modal
+        open={consent.open}
+        onClose={() => setConsent({ open: false, agreed: false })}
+        title={t('roots.consentTitle')}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setConsent({ open: false, agreed: false })}
+              autoFocus
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!consent.agreed}
+              onClick={async () => {
+                setConsent({ open: false, agreed: false });
+                await save(true);
+              }}
+            >
+              {t('roots.saveRoots')}
+            </button>
+          </>
+        }
+      >
+        <p>{t('roots.consentIntro')}</p>
+        <ul className="my-2 list-disc ps-5 font-mono text-xs" dir="ltr">
+          {sensitive?.map((r) => (
+            <li key={r.path}>{tildify(r.path!, home)}</li>
+          ))}
+        </ul>
+        <p className="text-sm">{t('roots.consentBody')}</p>
+        <label className="mt-2 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={consent.agreed}
+            onChange={(e) => setConsent({ open: true, agreed: e.target.checked })}
+          />
+          {t('roots.consentAgree')}
+        </label>
+      </Modal>
     </form>
   );
 }

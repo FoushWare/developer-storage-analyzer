@@ -1,3 +1,4 @@
+import { RevealButton } from '../components/RevealButton';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { RiskLevel } from '@dsa/contracts';
 import { selectionEstimate } from '@dsa/contracts/selection';
@@ -207,6 +208,9 @@ export function Overview({ go }: { go: (page: string) => void }) {
                   <th scope="col">{t('col.estReclaimable')}</th>
                   <th scope="col">{t('col.whyRecommended')}</th>
                   <th scope="col">{t('col.selection')}</th>
+                  <th scope="col">
+                    <span className="sr-only">{t('files.reveal')}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -221,6 +225,9 @@ export function Overview({ go }: { go: (page: string) => void }) {
                     </td>
                     <td>
                       <OriginBadge id={c.id} />
+                    </td>
+                    <td>
+                      <RevealButton path={c.path} name={c.displayName} compact />
                     </td>
                   </tr>
                 ))}

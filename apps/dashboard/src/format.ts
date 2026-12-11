@@ -15,6 +15,11 @@ const CATEGORIES: Category[] = [
   'rust',
   'go',
   'ruby',
+  'mobile',
+  'languages',
+  'test-tools',
+  'devops',
+  'design',
   'ai',
   'runtimes',
   'app-leftovers',
@@ -121,7 +126,7 @@ export const FAMILIES = [
       return t('family.mobile');
     },
     color: 'var(--cat-4)',
-    categories: ['xcode', 'android'],
+    categories: ['xcode', 'android', 'mobile'],
   },
   {
     id: 'ai',
@@ -129,7 +134,7 @@ export const FAMILIES = [
       return t('family.ai');
     },
     color: 'var(--cat-5)',
-    categories: ['ai', 'docker'],
+    categories: ['ai', 'docker', 'devops'],
   },
   {
     id: 'lang',
@@ -137,7 +142,7 @@ export const FAMILIES = [
       return t('family.lang');
     },
     color: 'var(--cat-6)',
-    categories: ['python', 'jvm', 'rust', 'go', 'ruby', 'runtimes'],
+    categories: ['python', 'jvm', 'rust', 'go', 'ruby', 'languages', 'runtimes'],
   },
   {
     id: 'tools',
@@ -145,7 +150,7 @@ export const FAMILIES = [
       return t('family.tools');
     },
     color: 'var(--cat-7)',
-    categories: ['ide'],
+    categories: ['ide', 'test-tools', 'design'],
   },
   {
     id: 'other',

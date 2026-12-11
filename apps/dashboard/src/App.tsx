@@ -7,6 +7,8 @@ import { Projects } from './pages/Projects';
 import { Personal } from './pages/Personal';
 import { Cleanup } from './pages/Cleanup';
 import { HistoryPage } from './pages/History';
+import { Applications } from './pages/Applications';
+import { Duplicates } from './pages/Duplicates';
 import { SettingsPage } from './pages/SettingsPage';
 import { Notice } from './components/ui';
 import { LanguageSwitch, useT, type MessageKey } from './i18n';
@@ -17,6 +19,8 @@ const PAGES = [
   ['explorer', 'nav.explorer'],
   ['projects', 'nav.projects'],
   ['personal', 'nav.personal'],
+  ['applications', 'nav.applications'],
+  ['duplicates', 'nav.duplicates'],
   ['cleanup', 'nav.cleanup'],
   ['history', 'nav.history'],
   ['settings', 'nav.settings'],
@@ -156,6 +160,8 @@ export function App() {
         {page === 'projects' && <Projects go={go} />}
         {page === 'personal' && <Personal go={go} />}
         {page === 'cleanup' && <Cleanup go={go} />}
+        {page === 'applications' && <Applications />}
+        {page === 'duplicates' && <Duplicates />}
         {page === 'history' && <HistoryPage />}
         {page === 'settings' && <SettingsPage />}
       </main>

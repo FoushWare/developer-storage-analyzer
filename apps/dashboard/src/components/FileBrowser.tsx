@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { copyText, useDisplayPath } from '../privacy';
 import { bytes, CATEGORY_LABELS } from '../format';
 import { Notice, RiskBadge } from './ui';
+import { RevealButton } from './RevealButton';
 import { currentLocale, intlLocale, t, useT, type MessageKey } from '../i18n';
 
 type SortKey = 'name' | 'size' | 'modified' | 'type';
@@ -568,18 +569,7 @@ function RowMenu({
         {t('files.copy')}
       </button>
       {reveal && entry.restriction !== 'protected' && entry.restriction !== 'privacy-excluded' && (
-        <button
-          className="btn btn-sm"
-          aria-label={t('files.revealAria', { name: entry.name })}
-          onClick={() =>
-            api
-              .reveal(entry.path)
-              .then(() => onToast(true, t('details.revealed')))
-              .catch((err) => onToast(false, (err as Error).message))
-          }
-        >
-          {t('files.reveal')}
-        </button>
+        <RevealButton path={entry.path} name={entry.name} compact onResult={onToast} />
       )}
     </>
   );

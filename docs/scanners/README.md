@@ -12,12 +12,17 @@
 | Rust & Cargo | `rust` | Rust & Cargo | yes | experimental | on | Low: fully regenerable build output and download caches. Installed binaries (~/.cargo/bin) are never candidates. |
 | Go | `go` | Go | yes | experimental | on | Build cache low; module cache medium (read-only files, needs network to restore). |
 | Ruby | `ruby` | Ruby | yes | experimental | on | Bundler cache low; vendor/bundle medium. Installed gems (~/.gem, rbenv) are never candidates. |
+| More languages | `more-languages` | More languages | yes | experimental | on | Download and compiler caches are low. NuGet global packages, conda package cache, Haskell Stack snapshots and Bazel output are medium. vendor/ is low only when Git-ignored. |
 | Xcode & simulators | `xcode` | Xcode & simulators | yes | no | on | DerivedData and simulator caches are low; device support medium; archives high (contain dSYMs needed to symbolicate crashes); simulator devices are handled only via `xcrun simctl delete unavailable`. |
+| Mobile tooling | `mobile-tooling` | Mobile tooling | yes | experimental | on | Download caches and project build folders are low. Pods/ is low only when Git-ignored, otherwise medium. CocoaPods spec repositories are medium. |
 | Homebrew cache | `homebrew` | Homebrew | yes | experimental | on | Low risk: downloads only, installed packages are untouched. |
-| IDE & editor caches | `ide-caches` | IDE & editor caches | yes | no | on | Cache folders are low; workspaceStorage (per-workspace editor state, local history) is high; settings and extensions are never candidates. |
-| Android tooling | `android` | Android tooling | yes | no | on | Build cache low; system images medium; AVDs high (emulator user data). |
+| IDE & editor caches | `ide-caches` | IDE & editor caches | yes | experimental | on | Cache folders are low; workspaceStorage (per-workspace editor state, local history) is high; settings and extensions are never candidates. |
+| Android tooling | `android` | Android tooling | yes | experimental | on | Build cache low; system images medium; AVDs high (emulator user data). |
+| Browser & test tools | `test-tools` | Browser & test tools | yes | experimental | on | Low risk: every item is downloaded again by the tool when needed. |
 | Docker | `docker` | Docker | yes | experimental | on | Build cache and dangling images low; stopped containers high; volumes protected. |
+| DevOps & VMs | `devops` | DevOps & VMs | yes | experimental | on | Plugin and chart caches are low. Project .terraform, Vagrant boxes and Pulumi plugins are medium. VM disks, minikube machines, Podman storage and project .vagrant folders are report-only. |
 | AI tools & models | `ai-tools` | AI tools & models | yes | experimental | on | Model weights are high risk and never preselected; assistant data (conversations, credentials) is protected. |
+| Design & creative tools | `design-tools` | Design & creative tools | yes | no | on | Caches are low risk; they only hold previews, conformed audio and render files the apps rebuild. |
 | SDKs & runtimes | `runtimes` | SDKs & runtimes | yes | experimental | on | Default or project-pinned versions are protected. Others are review-only unless the usage-confidence score is high (≥80), and even then high risk and never preselected. Xcode installs are report-only. |
 | App leftovers | `app-leftovers` | App leftovers | yes | no | on | Always high risk and never preselected. Only items with a high evidence score (≥80) are eligible; a name mismatch alone can never reach that. Apple, shared vendor and group folders are excluded. |
 | Device backups | `device-backups` | Device backups | yes | no | opt-in | Backups are protected and report-only (never selectable). Firmware files are medium risk, personal data, Trash only. |
@@ -39,7 +44,7 @@ node_modules folders and framework build caches inside JavaScript projects.
 
 ### JavaScript build outputs (`js-build-artifacts`)
 
-Next.js, Nuxt, SvelteKit, Vite, Parcel, Angular and Git-ignored dist/build folders.
+Next.js, Nuxt, SvelteKit, Vite, Parcel, Angular, Astro, Docusaurus, Vercel output and Git-ignored dist/build folders.
 
 - **Detection:** Project traversal; folder names matched together with package.json and framework configuration files.
 - **Permissions:** Read access to the scan roots.
@@ -121,6 +126,18 @@ Bundler download cache and project vendor/bundle directories.
 - **Cancellation:** Abort checked per directory.
 - **Errors:** Per-item warnings.
 
+### More languages (`more-languages`)
+
+Package caches and build folders for PHP (Composer), .NET (NuGet), conda, Deno, Elixir, Haskell, Scala, Zig and C/C++ (ccache, sccache, Bazel, CMake).
+
+- **Detection:** Known cache locations; project traversal for build folders beside composer.lock, *.csproj, mix.exs, *.cabal, stack.yaml, build.sbt, build.zig or CMakeLists.txt.
+- **Permissions:** Read access to the home directory and scan roots.
+- **Risk policy:** Download and compiler caches are low. NuGet global packages, conda package cache, Haskell Stack snapshots and Bazel output are medium. vendor/ is low only when Git-ignored.
+- **Cleanup:** Move to Trash.
+- **Regeneration:** Restored by the ecosystem’s install/restore/build command (composer install, dotnet restore, mix deps.get, cabal build, sbt compile, zig build, cmake --build).
+- **Cancellation:** Abort checked between locations and per directory.
+- **Errors:** Missing tools are skipped; permission errors become warnings.
+
 ### Xcode & simulators (`xcode`)
 
 DerivedData, archives, device support files and simulator data.
@@ -132,6 +149,18 @@ DerivedData, archives, device support files and simulator data.
 - **Regeneration:** DerivedData is rebuilt by Xcode; device support is re-copied when a device connects; archives cannot be regenerated.
 - **Cancellation:** Abort checked between locations.
 - **Errors:** Missing Xcode is not an error: nothing is reported.
+
+### Mobile tooling (`mobile-tooling`)
+
+CocoaPods, Carthage, Swift Package Manager, Flutter/Dart and Expo caches, plus Pods/, .build, .dart_tool and Flutter build folders inside projects.
+
+- **Detection:** Known cache locations; project traversal for folders beside Podfile.lock, Package.swift, pubspec.yaml or app.json.
+- **Permissions:** Read access to the home directory and scan roots.
+- **Risk policy:** Download caches and project build folders are low. Pods/ is low only when Git-ignored, otherwise medium. CocoaPods spec repositories are medium.
+- **Cleanup:** Move to Trash.
+- **Regeneration:** pod install, swift package resolve, flutter pub get / flutter build, or the next Expo start re-create everything (network needed).
+- **Cancellation:** Abort checked between locations and per directory.
+- **Errors:** Missing tools are skipped; permission errors become warnings.
 
 ### Homebrew cache (`homebrew`)
 
@@ -147,10 +176,10 @@ Downloaded bottles and source archives in the Homebrew cache.
 
 ### IDE & editor caches (`ide-caches`)
 
-VS Code / Cursor / Windsurf caches and JetBrains caches. Editor workspace state is reported as high risk.
+VS Code (and Insiders) / Cursor / Windsurf / VSCodium, Zed, Sublime Text, JetBrains and Android Studio caches. Editor workspace state is reported as high risk.
 
-- **Detection:** Known Application Support and Caches sub-folders.
-- **Permissions:** Read access to ~/Library.
+- **Detection:** Known Application Support / ~/.config and Caches / ~/.cache sub-folders.
+- **Permissions:** Read access to ~/Library (macOS) or ~/.config and ~/.cache (Linux).
 - **Risk policy:** Cache folders are low; workspaceStorage (per-workspace editor state, local history) is high; settings and extensions are never candidates.
 - **Cleanup:** Move to Trash. Quit the editor first.
 - **Regeneration:** Caches are recreated on next launch; workspace state (open tabs, local history) is lost.
@@ -169,6 +198,18 @@ Android SDK system images, emulator AVDs and build caches.
 - **Cancellation:** Abort checked between locations.
 - **Errors:** Missing SDK skipped.
 
+### Browser & test tools (`test-tools`)
+
+Browsers downloaded by Playwright, Cypress and Puppeteer, plus Electron, electron-builder, node-gyp and TypeScript caches.
+
+- **Detection:** Known per-user cache locations.
+- **Permissions:** Read access to the home directory.
+- **Risk policy:** Low risk: every item is downloaded again by the tool when needed.
+- **Cleanup:** Move to Trash.
+- **Regeneration:** npx playwright install, npx cypress install, the next puppeteer install, or the next build.
+- **Cancellation:** Abort checked between locations.
+- **Errors:** Missing tools are skipped.
+
 ### Docker (`docker`)
 
 Build cache, dangling images, stopped containers and volumes via the Docker CLI.
@@ -181,9 +222,21 @@ Build cache, dangling images, stopped containers and volumes via the Docker CLI.
 - **Cancellation:** Command is killed if the scan is cancelled (30 s timeout).
 - **Errors:** Missing CLI or stopped daemon marks the scanner unavailable; never an error for the whole scan.
 
+### DevOps & VMs (`devops`)
+
+Terraform/Terragrunt, Helm, minikube, Vagrant and Pulumi caches, plus the footprint of local container VMs (Podman, Colima, Lima) and desktop virtual machines.
+
+- **Detection:** Known locations in the home directory; project traversal for .terraform beside *.tf, .terragrunt-cache beside terragrunt.hcl and .vagrant beside Vagrantfile.
+- **Permissions:** Read access to the home directory and scan roots. No commands are run.
+- **Risk policy:** Plugin and chart caches are low. Project .terraform, Vagrant boxes and Pulumi plugins are medium. VM disks, minikube machines, Podman storage and project .vagrant folders are report-only.
+- **Cleanup:** Move caches to Trash. VMs and container storage are never removed by this tool: use podman/colima/limactl/minikube/vagrant.
+- **Regeneration:** terraform init, helm repo update, minikube start, vagrant box add and pulumi plugin install download them again.
+- **Cancellation:** Abort checked between locations and per directory.
+- **Errors:** Missing tools are skipped; permission errors become warnings.
+
 ### AI tools & models (`ai-tools`)
 
-Ollama models, Hugging Face cache, LM Studio models, and the footprint of AI coding assistants.
+Ollama models, Hugging Face cache and datasets, LM Studio, PyTorch, Whisper, Keras and GPT4All models, and the footprint of AI coding assistants.
 
 - **Detection:** `ollama list`; Hugging Face hub cache directory names; known LM Studio and assistant directories. No file contents are read.
 - **Permissions:** Read access to the home directory; ollama CLI for per-model management.
@@ -192,6 +245,18 @@ Ollama models, Hugging Face cache, LM Studio models, and the footprint of AI cod
 - **Regeneration:** Models can be downloaded again (network, possibly authentication).
 - **Cancellation:** Commands time out after 15 s and are killed on cancel.
 - **Errors:** Missing tools are skipped; tool errors become warnings.
+
+### Design & creative tools (`design-tools`)
+
+Adobe media and Camera Raw caches, Figma and Sketch caches and the DaVinci Resolve render cache. Documents and libraries are never touched.
+
+- **Detection:** Known cache locations in ~/Library and ~/Movies.
+- **Permissions:** Read access to ~/Library and ~/Movies.
+- **Risk policy:** Caches are low risk; they only hold previews, conformed audio and render files the apps rebuild.
+- **Cleanup:** Move to Trash. Quit the app first.
+- **Regeneration:** Rebuilt by the app when media is opened again (first playback may be slower).
+- **Cancellation:** Abort checked between locations.
+- **Errors:** Missing apps are skipped.
 
 ### SDKs & runtimes (`runtimes`)
 

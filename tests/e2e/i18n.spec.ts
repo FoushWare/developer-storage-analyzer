@@ -29,6 +29,8 @@ const PAGES = [
   'projects',
   'personal',
   'cleanup',
+  'applications',
+  'duplicates',
   'history',
   'settings',
 ] as const;
