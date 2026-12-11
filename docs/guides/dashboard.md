@@ -57,6 +57,21 @@ The Overview keeps five figures apart: **1 Storage discovered**, **2 Estimated r
 
 ![Overview](../screenshots/overview-light.png)
 
+## Growth trends
+
+**History → Growth trends** plots on-disk and estimated reclaimable size for every completed scan in the
+chosen range (7, 30, 90 days or all). **Show table** lists the same values for screen readers and exact
+numbers. Below the chart, a summary gives the change over the range, the average per day, and the
+categories growing most.
+
+- Failed and cancelled scans are never plotted. Partial scans are plotted but left out of the summary.
+- The summary only uses scans of the same folders as the latest scan, so adding a folder to Settings
+  does not look like growth. Points where the folders changed are marked in the table.
+- Category growth needs scans saved by 0.2.0 or later, and only counts categories measured at both ends.
+- Everything is computed in the dashboard from the local history file. Nothing is sent anywhere.
+  **Settings → History retention** controls how long scans are kept (default 90 days, at most 200
+  scans).
+
 ## Comparing scans
 
 **History → Compare scans** compares any two saved scans (needs at least two). It shows the change in

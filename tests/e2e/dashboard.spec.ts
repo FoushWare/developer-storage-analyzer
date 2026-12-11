@@ -348,6 +348,21 @@ test('history compares two saved scans (#60)', async ({ page }) => {
   await shot(page, 'history-compare');
 });
 
+test('history shows growth trends from saved scans (#61)', async ({ page }) => {
+  await page.goto('/#/history');
+  const section = page.getByRole('region', { name: 'Growth trends' });
+  await section.getByRole('button', { name: 'All' }).click();
+  await expect(section.getByRole('img', { name: /Line chart of on-disk/ })).toBeVisible();
+  await section.getByRole('button', { name: 'Show table' }).click();
+  const rows = section.getByRole('table', { name: 'Scan sizes over time' }).locator('tbody tr');
+  expect(await rows.count()).toBeGreaterThanOrEqual(2);
+  await expect(section).toContainText('History stays on this computer');
+  await expect(section.getByRole('link', { name: 'change in Settings' })).toHaveAttribute(
+    'href',
+    '#/settings',
+  );
+});
+
 test('settings can be changed and persisted', async ({ page }) => {
   await page.goto('/#/settings');
   await page.getByLabel('Filesystem concurrency', { exact: true }).fill('4');

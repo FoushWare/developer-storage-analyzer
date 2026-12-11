@@ -6,6 +6,7 @@ import { bytes, duration, when } from '../format';
 import { Empty, Modal, Notice, Section } from '../components/ui';
 import { measuredLabel, recoverySummary } from '../components/Recovery';
 import { ScanCompareView } from '../components/ScanCompare';
+import { TrendsPanel } from '../components/Trends';
 
 function CompareScans() {
   const { history, session } = useStore();
@@ -65,7 +66,7 @@ function CompareScans() {
 }
 
 export function HistoryPage() {
-  const { history, refreshHistory, refresh } = useStore();
+  const { history, refreshHistory, refresh, settings } = useStore();
   const [confirm, setConfirm] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   if (!history) return <Empty title="Loading history…" />;
@@ -151,6 +152,12 @@ export function HistoryPage() {
             </tbody>
           </table>
         )}
+      </Section>
+      <Section
+        title="Growth trends"
+        description="How your developer storage changed across saved scans. Computed on this computer only."
+      >
+        <TrendsPanel scans={history.scans} retentionDays={settings?.historyRetentionDays ?? null} />
       </Section>
       <CompareScans />
       <Section title="Scans">
