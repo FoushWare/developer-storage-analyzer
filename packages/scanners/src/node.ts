@@ -192,7 +192,7 @@ export const jsBuildScanner: ScannerDefinition = {
   name: 'JavaScript build outputs',
   category: 'build-artifacts',
   description:
-    'Next.js, Nuxt, SvelteKit, Vite, Parcel, Angular and Git-ignored dist/build folders.',
+    'Next.js, Nuxt, SvelteKit, Vite, Parcel, Angular, Astro, Docusaurus, Vercel output and Git-ignored dist/build folders.',
   platforms: ['darwin', 'linux'],
   detection:
     'Project traversal; folder names matched together with package.json and framework configuration files.',
@@ -215,6 +215,29 @@ export const jsBuildScanner: ScannerDefinition = {
     ),
     frameworkCache('.angular', 'Angular', /^angular\.json$/, 'Rebuilt by the next ng build'),
     frameworkCache('.vite', 'Vite', /^vite\.config\./, 'Rebuilt by the next vite run'),
+    frameworkCache('.astro', 'Astro', /^astro\.config\./, 'Recreated by astro dev / astro build'),
+    frameworkCache(
+      '.docusaurus',
+      'Docusaurus',
+      /^docusaurus\.config\./,
+      'Recreated by docusaurus start / build',
+    ),
+    frameworkCache('.output', 'Nuxt/Nitro', /^(nuxt|nitro)\.config\./, 'nuxt build'),
+    {
+      names: ['.vercel'],
+      async match(ctx) {
+        if (!has(ctx, 'package.json')) return null;
+        if ((await ctx.exists(`${ctx.path}/output`)) !== 'directory') return null;
+        return {
+          path: `${ctx.path}/output`,
+          risk: 'low',
+          reason: 'Vercel Build Output (local vercel build)',
+          evidence: ['package.json present', '.vercel/output exists'],
+          regeneration: 'vercel build',
+          safetyNotes: ['Only .vercel/output is proposed; the project link in .vercel stays'],
+        };
+      },
+    },
     buildOutput,
   ],
 };

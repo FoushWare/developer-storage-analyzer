@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import type { ScannerDefinition } from '@dsa/core';
-import { probeLocations } from './helpers.ts';
+import { probeLocations, type LocationSpec } from './helpers.ts';
 
 export const xcodeScanner: ScannerDefinition = {
   id: 'xcode',
@@ -40,6 +40,34 @@ export const xcodeScanner: ScannerDefinition = {
         risk: 'medium',
         reason: 'Debug symbols copied from connected devices',
         regeneration: 'Copied again when the device is next connected',
+      },
+      {
+        path: 'Library/Developer/Xcode/tvOS DeviceSupport',
+        displayName: 'tvOS DeviceSupport',
+        risk: 'medium',
+        reason: 'Debug symbols copied from connected devices',
+        regeneration: 'Copied again when the device is next connected',
+      },
+      {
+        path: 'Library/Developer/Xcode/visionOS DeviceSupport',
+        displayName: 'visionOS DeviceSupport',
+        risk: 'medium',
+        reason: 'Debug symbols copied from connected devices',
+        regeneration: 'Copied again when the device is next connected',
+      },
+      {
+        path: 'Library/Developer/Xcode/UserData/Previews',
+        displayName: 'SwiftUI Previews data',
+        risk: 'low',
+        reason: 'Build products and simulators used by Xcode Previews',
+        regeneration: 'Rebuilt the next time a preview runs',
+      },
+      {
+        path: 'Library/Logs/CoreSimulator',
+        displayName: 'Simulator logs',
+        risk: 'low',
+        reason: 'CoreSimulator log files',
+        regeneration: 'Not needed; new logs are written as simulators run',
       },
       {
         path: 'Library/Developer/Xcode/Archives',
@@ -119,10 +147,10 @@ export const ideScanner: ScannerDefinition = {
   name: 'IDE & editor caches',
   category: 'ide',
   description:
-    'VS Code / Cursor / Windsurf caches and JetBrains caches. Editor workspace state is reported as high risk.',
-  platforms: ['darwin'],
-  detection: 'Known Application Support and Caches sub-folders.',
-  permissions: 'Read access to ~/Library.',
+    'VS Code (and Insiders) / Cursor / Windsurf / VSCodium, Zed, Sublime Text, JetBrains and Android Studio caches. Editor workspace state is reported as high risk.',
+  platforms: ['darwin', 'linux'],
+  detection: 'Known Application Support / ~/.config and Caches / ~/.cache sub-folders.',
+  permissions: 'Read access to ~/Library (macOS) or ~/.config and ~/.cache (Linux).',
   riskPolicy:
     'Cache folders are low; workspaceStorage (per-workspace editor state, local history) is high; settings and extensions are never candidates.',
   cleanupStrategy: 'Move to Trash. Quit the editor first.',
@@ -131,11 +159,14 @@ export const ideScanner: ScannerDefinition = {
   cancellation: 'Abort checked between locations.',
   errorHandling: 'Missing editors are skipped.',
   async scan(ctx) {
-    const specs = [];
-    for (const app of ['Code', 'Cursor', 'Windsurf', 'VSCodium']) {
+    const darwin = ctx.platform.platform === 'darwin';
+    const appDir = (app: string) =>
+      darwin ? `Library/Application Support/${app}` : `.config/${app}`;
+    const specs: LocationSpec[] = [];
+    for (const app of ['Code', 'Code - Insiders', 'Cursor', 'Windsurf', 'VSCodium']) {
       for (const sub of ['Cache', 'CachedData', 'CachedExtensionVSIXs', 'Code Cache', 'GPUCache']) {
         specs.push({
-          path: `Library/Application Support/${app}/${sub}`,
+          path: `${appDir(app)}/${sub}`,
           displayName: `${app} ${sub}`,
           risk: 'low' as const,
           reason: `${app} disposable cache`,
@@ -144,7 +175,7 @@ export const ideScanner: ScannerDefinition = {
         });
       }
       specs.push({
-        path: `Library/Application Support/${app}/User/workspaceStorage`,
+        path: `${appDir(app)}/User/workspaceStorage`,
         displayName: `${app} workspaceStorage`,
         risk: 'high' as const,
         reason: 'Per-workspace editor state, including local history and extension data',
@@ -153,30 +184,62 @@ export const ideScanner: ScannerDefinition = {
         safetyNotes: ['Contains editor state, not just cache'],
       });
     }
-    const jetbrains = ctx.home('Library/Caches/JetBrains');
+    const editorCache = (p: string, app: string): LocationSpec => ({
+      path: p,
+      displayName: `${app} cache`,
+      risk: 'low',
+      reason: `${app} disposable cache`,
+      regeneration: `Recreated by ${app} on next launch`,
+      safetyNotes: [`Quit ${app} before cleaning`],
+    });
+    specs.push(
+      editorCache(darwin ? 'Library/Caches/Zed' : '.cache/zed', 'Zed'),
+      editorCache(
+        darwin ? 'Library/Caches/com.sublimetext.4' : '.cache/sublime-text',
+        'Sublime Text',
+      ),
+    );
+    if (darwin)
+      specs.push({
+        path: 'Library/Logs/JetBrains',
+        displayName: 'JetBrains logs',
+        risk: 'low',
+        reason: 'JetBrains IDE log files',
+        regeneration: 'Not needed; new logs are written as you use the IDE',
+      });
     const out = await probeLocations(ctx, specs);
-    if ((await ctx.exists(jetbrains)) === 'directory') {
+    // One candidate per IDE version: JetBrains IDEs and Android Studio (stored under Google/).
+    for (const [rel, vendor, filter] of [
+      [darwin ? 'Library/Caches/JetBrains' : '.cache/JetBrains', 'JetBrains', null],
+      [darwin ? 'Library/Caches/Google' : '.cache/Google', 'Android Studio', /^AndroidStudio/],
+    ] as const) {
+      const root = ctx.home(rel);
+      if ((await ctx.exists(root)) !== 'directory') continue;
+      let names: string[];
       try {
-        for (const name of await fs.readdir(jetbrains)) {
-          out.push(
-            ...(await probeLocations(ctx, [
-              {
-                path: path.join(jetbrains, name),
-                displayName: `JetBrains ${name} cache`,
-                risk: 'low',
-                reason: 'JetBrains IDE caches and indexes',
-                regeneration: 'Re-indexed by the IDE on next launch',
-                safetyNotes: ['Quit the IDE before cleaning'],
-              },
-            ])),
-          );
-        }
+        names = await fs.readdir(root);
       } catch {
         ctx.warn({
           code: 'permission-denied',
-          message: 'Cannot list JetBrains caches',
-          path: jetbrains,
+          message: `Cannot list ${vendor} caches`,
+          path: root,
         });
+        continue;
+      }
+      for (const name of names) {
+        if (filter && !filter.test(name)) continue;
+        out.push(
+          ...(await probeLocations(ctx, [
+            {
+              path: path.join(root, name),
+              displayName: vendor === 'JetBrains' ? `JetBrains ${name} cache` : `${name} cache`,
+              risk: 'low',
+              reason: `${vendor === 'JetBrains' ? 'JetBrains IDE' : 'Android Studio'} caches and indexes`,
+              regeneration: 'Re-indexed by the IDE on next launch',
+              safetyNotes: ['Quit the IDE before cleaning'],
+            },
+          ])),
+        );
       }
     }
     return out;
@@ -188,7 +251,7 @@ export const androidScanner: ScannerDefinition = {
   name: 'Android tooling',
   category: 'android',
   description: 'Android SDK system images, emulator AVDs and build caches.',
-  platforms: ['darwin'],
+  platforms: ['darwin', 'linux'],
   detection: 'Known Android SDK and ~/.android locations.',
   permissions: 'Read access to the home directory.',
   riskPolicy: 'Build cache low; system images medium; AVDs high (emulator user data).',
@@ -198,6 +261,7 @@ export const androidScanner: ScannerDefinition = {
   cancellation: 'Abort checked between locations.',
   errorHandling: 'Missing SDK skipped.',
   async scan(ctx) {
+    const sdk = ctx.platform.platform === 'darwin' ? 'Library/Android/sdk' : 'Android/Sdk';
     return probeLocations(ctx, [
       {
         path: '.android/cache',
@@ -214,7 +278,7 @@ export const androidScanner: ScannerDefinition = {
         regeneration: 'Recreated on next build',
       },
       {
-        path: 'Library/Android/sdk/system-images',
+        path: `${sdk}/system-images`,
         displayName: 'Android system images',
         risk: 'medium',
         reason: 'Emulator system images',
