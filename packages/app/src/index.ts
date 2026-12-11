@@ -13,6 +13,8 @@ import {
   History,
   type PlanRequest,
   type ScanEvent,
+  type DuplicateReport,
+  type DuplicateRequest,
   type ScanHistoryEntry,
   type ScannerInfo,
   type ScanRequest,
@@ -33,6 +35,7 @@ import {
   createPlatformAdapter,
   ensurePrivateDir,
   expandHome,
+  findDuplicates,
   isWithin,
   JsonStore,
   normalizeAbsolute,
@@ -104,6 +107,8 @@ export class App {
   private lastScan: ScanResult | null = null;
   private executing = false;
   private readonly now: () => Date;
+  private duplicates: DuplicateReport | null = null;
+  private duplicateRun: AbortController | null = null;
   /** Recovery notices (e.g. corrupted settings moved aside). */
   readonly notices: string[] = [];
 
@@ -627,9 +632,55 @@ export class App {
     }
   }
 
-  /** Reveal in Finder is allowed for scan results and anything the explorer may list. */
+  /** Reveal in Finder is allowed for scan results, duplicate results and anything the explorer may list. */
   async isRevealablePath(p: string): Promise<boolean> {
-    return (await this.isKnownCandidatePath(p)) || isBrowsablePath(p, await this.browseDeps());
+    return (
+      (await this.isKnownCandidatePath(p)) ||
+      Boolean(this.duplicates?.groups.some((g) => g.files.some((f) => f.path === p))) ||
+      isBrowsablePath(p, await this.browseDeps())
+    );
+  }
+
+  // ------------------------------------------------------------ duplicates (#62, read-only)
+
+  /**
+   * Find duplicate files under the given folders (default: the scan roots). Report only:
+   * results stay in memory and are never selected for cleanup. One search at a time.
+   */
+  async findDuplicates(req: DuplicateRequest): Promise<DuplicateReport> {
+    if (this.duplicateRun)
+      throw new AppError('busy', 'A duplicate search is already running.', 409);
+    const settings = await this.getSettings();
+    const roots = req.roots?.length
+      ? req.roots.map((r) => this.resolveUserPath(r))
+      : await this.defaultRoots(settings);
+    for (const r of roots)
+      if (
+        r === path.parse(r).root ||
+        this.platform.protectedPaths().some((p) => p === r && p !== this.platform.homeDir)
+      )
+        throw new AppError('invalid-path', `"${r}" is a system location and cannot be searched.`);
+    const controller = new AbortController();
+    this.duplicateRun = controller;
+    try {
+      this.duplicates = await findDuplicates({
+        roots,
+        exclusions: [...this.platform.defaultExclusions(), ...settings.exclusions],
+        minBytes: req.minBytes,
+        signal: controller.signal,
+        concurrency: Math.min(4, settings.concurrency),
+        now: this.now,
+      });
+      return this.duplicates;
+    } finally {
+      this.duplicateRun = null;
+    }
+  }
+
+  cancelDuplicates(): boolean {
+    if (!this.duplicateRun) return false;
+    this.duplicateRun.abort();
+    return true;
   }
 }
 

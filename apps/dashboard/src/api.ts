@@ -3,6 +3,7 @@ import type {
   AutoScanStatus,
   CleanupPlan,
   ExecutionReport,
+  DuplicateReport,
   History,
   PlanRequest,
   ScannerInfo,
@@ -90,6 +91,9 @@ export const api = {
   createPlan: (req: PlanRequest) => request<CleanupPlan>('POST', '/api/plans', req),
   execute: (approval: Approval) => request<ExecutionReport>('POST', '/api/executions', approval),
   cancelExecution: () => request<{ cancelled: boolean }>('POST', '/api/executions/cancel', {}),
+  findDuplicates: (roots: string[] | undefined, minBytes: number) =>
+    request<DuplicateReport>('POST', '/api/duplicates', { roots, minBytes }),
+  cancelDuplicates: () => request<{ cancelled: boolean }>('POST', '/api/duplicates/cancel', {}),
   history: () => request<History>('GET', '/api/history'),
   clearHistory: () => request<{ cleared: boolean }>('DELETE', '/api/history'),
   exportHistory: (redact = false) =>

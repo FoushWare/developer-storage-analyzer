@@ -57,6 +57,24 @@ The Overview keeps five figures apart: **1 Storage discovered**, **2 Estimated r
 
 ![Overview](../screenshots/overview-light.png)
 
+## Duplicates
+
+**Duplicates** finds files with identical content under the folders you enter (default: your scan
+roots), from a minimum size of 1, 10 or 100 MB. It is a report: nothing is selected, changed or deleted.
+Use **Reveal** to look at a copy in Finder and decide yourself.
+
+- Files are grouped by size first. Only files that share a size are read: the first 64 KB, then the
+  whole file (SHA-256). Reading large files takes time; **Cancel** stops the search and keeps a partial
+  result.
+- Symbolic links are never followed, other disks or volumes inside a folder are not entered, and hard
+  links to one file count as one copy (listed as "hard link: same data, no extra space").
+- Skipped: version control (`.git`), dependency and build trees (`node_modules`, `.venv`, `Pods`,
+  `DerivedData`, …), app bundles, the Trash, credential folders (`.ssh`, `.aws`, Keychains, …), the
+  private folders excluded from scans (Documents, Desktop, Downloads, Library, …) unless you enter a
+  folder inside one, and your own exclusions. `/` and system folders cannot be searched.
+- The search stops after 500,000 files and shows the 500 groups with the most extra space.
+- Results stay in memory and are never saved to history or reports.
+
 ## Files & folders
 
 A genuine, **read-only** filesystem view. It starts in your first scan root and can go up to your home folder; other scan roots appear under **Location**.

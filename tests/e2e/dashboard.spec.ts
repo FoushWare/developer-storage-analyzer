@@ -319,6 +319,26 @@ test('history records the cleanup', async ({ page }) => {
   await shot(page, 'history');
 });
 
+test('duplicate finder reports copies read-only (#62)', async ({ page }) => {
+  const dir = path.join(env().projects, 'dupes');
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(path.join(dir, 'clip.mov'), Buffer.alloc(2_000_000, 7));
+  await fs.writeFile(path.join(dir, 'clip copy.mov'), Buffer.alloc(2_000_000, 7));
+  await page.goto('/#/duplicates');
+  await page.getByLabel('Folders (one per line)').fill(dir);
+  await page.getByLabel('Smallest file').selectOption({ label: '1 MB' });
+  await page.getByRole('button', { name: 'Find duplicates' }).click();
+  await expect(
+    page.getByRole('heading', { name: /1 duplicate group · 2\.0 MB in extra copies/ }),
+  ).toBeVisible();
+  const table = page.getByRole('table', { name: 'Duplicate files' });
+  await expect(table.getByRole('checkbox')).toHaveCount(0);
+  await table.getByText(/clip/).first().click();
+  await expect(table).toContainText('clip copy.mov');
+  expect(await exists(path.join(dir, 'clip copy.mov'))).toBe(true);
+  await fs.rm(dir, { recursive: true });
+});
+
 test('settings can be changed and persisted', async ({ page }) => {
   await page.goto('/#/settings');
   await page.getByLabel('Filesystem concurrency', { exact: true }).fill('4');
@@ -342,6 +362,7 @@ test('privacy: the dashboard only talks to the local server', async ({ page }) =
     'explorer',
     'projects',
     'personal',
+    'duplicates',
     'cleanup',
     'history',
     'settings',
@@ -387,6 +408,7 @@ test('responsive layout on a phone-sized viewport', async ({ page }) => {
     'explorer',
     'projects',
     'personal',
+    'duplicates',
     'cleanup',
     'history',
     'settings',

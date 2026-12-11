@@ -7,6 +7,7 @@ import { Projects } from './pages/Projects';
 import { Personal } from './pages/Personal';
 import { Cleanup } from './pages/Cleanup';
 import { HistoryPage } from './pages/History';
+import { Duplicates } from './pages/Duplicates';
 import { SettingsPage } from './pages/SettingsPage';
 import { Notice } from './components/ui';
 
@@ -16,6 +17,7 @@ const PAGES = [
   ['explorer', 'Explorer'],
   ['projects', 'Projects'],
   ['personal', 'Personal files'],
+  ['duplicates', 'Duplicates'],
   ['cleanup', 'Cleanup'],
   ['history', 'History'],
   ['settings', 'Settings'],
@@ -155,6 +157,7 @@ export function App() {
         {page === 'projects' && <Projects go={go} />}
         {page === 'personal' && <Personal go={go} />}
         {page === 'cleanup' && <Cleanup go={go} />}
+        {page === 'duplicates' && <Duplicates />}
         {page === 'history' && <HistoryPage />}
         {page === 'settings' && <SettingsPage />}
       </main>

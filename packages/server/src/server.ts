@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { App, AppError } from '@dsa/app';
 import {
   Approval,
+  DuplicateRequest,
   BrowseRequest,
   PlanRequest,
   redactPath,
@@ -292,6 +293,14 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         );
         return send(res, 200, await app.measure(p));
       }
+      case 'POST /api/duplicates':
+        return send(
+          res,
+          200,
+          await app.findDuplicates(parse(DuplicateRequest, await readJson(req))),
+        );
+      case 'POST /api/duplicates/cancel':
+        return send(res, 200, { cancelled: app.cancelDuplicates() });
       case 'GET /api/history':
         return send(res, 200, await app.getHistory());
       case 'DELETE /api/history':
