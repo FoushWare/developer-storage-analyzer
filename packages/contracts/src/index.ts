@@ -588,6 +588,52 @@ export const ApplicationInventory = z.object({
 });
 export type ApplicationInventory = z.infer<typeof ApplicationInventory>;
 
+export const AppRemovalPlan = z.object({
+  planId: z.string(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  /** Type exactly this to confirm. */
+  confirmation: z.string(),
+  items: z.array(
+    z.object({
+      appId: z.string(),
+      name: z.string(),
+      path: z.string(),
+      sizeBytes: z.number().nullable(),
+      /** Dry-run verdict: would this app be moved to the Trash right now? */
+      ok: z.boolean(),
+      reason: z.string(),
+    }),
+  ),
+});
+export type AppRemovalPlan = z.infer<typeof AppRemovalPlan>;
+
+export const AppRemovalRequest = z.object({
+  appIds: z.array(z.string().min(1).max(64)).min(1).max(50),
+});
+export type AppRemovalRequest = z.infer<typeof AppRemovalRequest>;
+
+export const AppRemovalApproval = z.object({
+  planId: z.string().min(1).max(200),
+  confirmation: z.string().max(200),
+});
+export type AppRemovalApproval = z.infer<typeof AppRemovalApproval>;
+
+export const AppRemovalReport = z.object({
+  planId: z.string(),
+  results: z.array(
+    z.object({
+      appId: z.string(),
+      name: z.string(),
+      status: z.enum(['moved-to-trash', 'skipped', 'failed']),
+      reason: z.string().nullable(),
+      trashedTo: z.string().nullable(),
+      sizeBytes: z.number().nullable(),
+    }),
+  ),
+});
+export type AppRemovalReport = z.infer<typeof AppRemovalReport>;
+
 // ---------------------------------------------------------------- API helpers
 
 export const ApiError = z.object({ error: z.object({ code: z.string(), message: z.string() }) });

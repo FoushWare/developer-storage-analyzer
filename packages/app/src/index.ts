@@ -14,6 +14,12 @@ import {
   type PlanRequest,
   type ScanEvent,
   type ApplicationInventory,
+  type AppRemovalApproval,
+  type AppRemovalPlan,
+  type AppRemovalReport,
+  type AppRemovalRequest,
+  type FileFingerprint,
+  type InstalledApplication,
   type ScanHistoryEntry,
   type ScannerInfo,
   type ScanRequest,
@@ -21,7 +27,7 @@ import {
   Settings,
   type SettingsPatch,
 } from '@dsa/contracts';
-import { createPlan, executePlan } from '@dsa/cleanup';
+import { createPlan, executePlan, moveToTrash, PLAN_TTL_MS } from '@dsa/cleanup';
 import {
   BrowseError,
   browseDirectory,
@@ -45,7 +51,7 @@ import {
   type PlatformAdapter,
   type ScannerRegistry,
 } from '@dsa/core';
-import { createSafetyPolicy, type PolicyOptions } from '@dsa/safety';
+import { createSafetyPolicy, fingerprint, verifyAppRemoval, type PolicyOptions } from '@dsa/safety';
 import { createDefaultRegistry, DEFAULT_CASKROOMS, inventoryApplications } from '@dsa/scanners';
 
 export interface AppOptions {
@@ -110,6 +116,10 @@ export class App {
   private readonly caskroomDirs: readonly string[];
   private inventory: ApplicationInventory | null = null;
   private inventoryRun: Promise<ApplicationInventory> | null = null;
+  private readonly appPlans = new Map<
+    string,
+    { plan: AppRemovalPlan; prints: Map<string, FileFingerprint | null> }
+  >();
   /** Recovery notices (e.g. corrupted settings moved aside). */
   readonly notices: string[] = [];
 
@@ -660,6 +670,113 @@ export class App {
     });
     this.inventory = await this.inventoryRun;
     return this.inventory;
+  }
+
+  /** Fresh, unmeasured assessment of specific bundles (used right before acting). */
+  private async assessApps(paths: string[]): Promise<Map<string, InstalledApplication>> {
+    const inv = await inventoryApplications({
+      platform: this.platform,
+      runner: this.runner,
+      caskroomDirs: this.caskroomDirs,
+      onlyPaths: paths,
+      measure: false,
+    });
+    return new Map(inv.apps.map((a) => [a.path, a]));
+  }
+
+  /**
+   * Review (dry run) for moving apps the user ticked to the Trash. Nothing changes here.
+   * Each app is re-assessed and checked by the safety policy; the plan records its identity.
+   */
+  async planAppRemoval(req: AppRemovalRequest): Promise<AppRemovalPlan> {
+    const inv = this.inventory;
+    if (!inv) throw new AppError('no-inventory', 'Open the Applications list first.', 409);
+    const chosen = [...new Set(req.appIds)].map((id) => {
+      const a = inv.apps.find((x) => x.id === id);
+      if (!a)
+        throw new AppError('unknown-app', 'An app in your selection is no longer listed.', 409);
+      return a;
+    });
+    const fresh = await this.assessApps(chosen.map((a) => a.path));
+    const items: AppRemovalPlan['items'] = [];
+    const prints = new Map<string, FileFingerprint | null>();
+    for (const a of chosen) {
+      const fp = await fingerprint(a.path);
+      prints.set(a.id, fp);
+      const v = await verifyAppRemoval(a.path, fresh.get(a.path) ?? null, fp, this.platform);
+      items.push({
+        appId: a.id,
+        name: a.name,
+        path: a.path,
+        sizeBytes: a.sizeBytes,
+        ok: v.ok,
+        reason: v.reason,
+      });
+    }
+    const n = items.filter((i) => i.ok).length;
+    const created = this.now();
+    const plan: AppRemovalPlan = {
+      planId: randomId('apps'),
+      createdAt: created.toISOString(),
+      expiresAt: new Date(created.getTime() + PLAN_TTL_MS).toISOString(),
+      confirmation: `move ${n} app${n === 1 ? '' : 's'} to trash`,
+      items,
+    };
+    this.appPlans.set(plan.planId, { plan, prints });
+    return plan;
+  }
+
+  /**
+   * Move the reviewed apps to the Trash after the typed confirmation. Every app is
+   * re-assessed and re-verified immediately before its move; a plan runs once.
+   */
+  async removeApps(approval: AppRemovalApproval): Promise<AppRemovalReport> {
+    const entry = this.appPlans.get(approval.planId);
+    if (!entry)
+      throw new AppError(
+        'unknown-plan',
+        'This review has expired or was already used. Review again.',
+        409,
+      );
+    const { plan, prints } = entry;
+    if (this.now().getTime() > Date.parse(plan.expiresAt)) {
+      this.appPlans.delete(plan.planId);
+      throw new AppError('plan-expired', 'This review has expired. Review again.', 409);
+    }
+    if (approval.confirmation.trim().toLowerCase() !== plan.confirmation)
+      throw new AppError('confirmation-mismatch', `Type "${plan.confirmation}" to confirm.`, 400);
+    if (!plan.items.some((i) => i.ok))
+      throw new AppError('nothing-to-do', 'No app in this review can be moved to the Trash.', 400);
+    this.appPlans.delete(plan.planId); // single use, even if something below fails
+
+    const results: AppRemovalReport['results'] = [];
+    const todo = plan.items.filter((i) => i.ok);
+    const fresh = await this.assessApps(todo.map((i) => i.path));
+    for (const i of plan.items) {
+      const base = { appId: i.appId, name: i.name, sizeBytes: i.sizeBytes, trashedTo: null };
+      if (!i.ok) {
+        results.push({ ...base, status: 'skipped', reason: i.reason });
+        continue;
+      }
+      const v = await verifyAppRemoval(
+        i.path,
+        fresh.get(i.path) ?? null,
+        prints.get(i.appId) ?? null,
+        this.platform,
+      );
+      if (!v.ok) {
+        results.push({ ...base, status: 'skipped', reason: v.reason });
+        continue;
+      }
+      const r = await moveToTrash(i.path, this.platform.trashDir!, this.now());
+      results.push(
+        r.ok
+          ? { ...base, status: 'moved-to-trash', reason: null, trashedTo: r.trashedTo }
+          : { ...base, status: 'failed', reason: r.reason },
+      );
+    }
+    this.inventory = null; // the list is stale now
+    return { planId: plan.planId, results };
   }
 }
 

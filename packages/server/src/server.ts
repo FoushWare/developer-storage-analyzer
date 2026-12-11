@@ -6,6 +6,8 @@ import { z } from 'zod';
 import { App, AppError } from '@dsa/app';
 import {
   Approval,
+  AppRemovalApproval,
+  AppRemovalRequest,
   BrowseRequest,
   PlanRequest,
   redactPath,
@@ -298,6 +300,14 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
           200,
           await app.applications({ refresh: url.searchParams.get('refresh') === '1' }),
         );
+      case 'POST /api/applications/plan':
+        return send(
+          res,
+          200,
+          await app.planAppRemoval(parse(AppRemovalRequest, await readJson(req))),
+        );
+      case 'POST /api/applications/remove':
+        return send(res, 200, await app.removeApps(parse(AppRemovalApproval, await readJson(req))));
       case 'GET /api/history':
         return send(res, 200, await app.getHistory());
       case 'DELETE /api/history':

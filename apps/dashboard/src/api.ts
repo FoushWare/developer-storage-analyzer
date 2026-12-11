@@ -4,6 +4,8 @@ import type {
   CleanupPlan,
   ExecutionReport,
   ApplicationInventory,
+  AppRemovalPlan,
+  AppRemovalReport,
   History,
   PlanRequest,
   ScannerInfo,
@@ -93,6 +95,10 @@ export const api = {
   cancelExecution: () => request<{ cancelled: boolean }>('POST', '/api/executions/cancel', {}),
   applications: (refresh = false) =>
     request<ApplicationInventory>('GET', `/api/applications${refresh ? '?refresh=1' : ''}`),
+  planAppRemoval: (appIds: string[]) =>
+    request<AppRemovalPlan>('POST', '/api/applications/plan', { appIds }),
+  removeApps: (planId: string, confirmation: string) =>
+    request<AppRemovalReport>('POST', '/api/applications/remove', { planId, confirmation }),
   history: () => request<History>('GET', '/api/history'),
   clearHistory: () => request<{ cleared: boolean }>('DELETE', '/api/history'),
   exportHistory: (redact = false) =>

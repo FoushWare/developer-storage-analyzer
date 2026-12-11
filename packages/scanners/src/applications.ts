@@ -33,6 +33,10 @@ export interface InventoryDeps {
   caskroomDirs?: readonly string[];
   /** Current user id; bundles owned by others need an administrator to remove. */
   uid?: number | null;
+  /** Only assess these bundle paths (fresh re-check before an action). */
+  onlyPaths?: readonly string[];
+  /** Measure bundle and Library sizes (default true). Re-checks skip it. */
+  measure?: boolean;
 }
 
 export const DEFAULT_CASKROOMS = ['/opt/homebrew/Caskroom', '/usr/local/Caskroom'] as const;
@@ -216,7 +220,10 @@ export async function inventoryApplications(deps: InventoryDeps): Promise<Applic
       durationMs: 0,
     };
 
-  const found = await findBundles(platform, warnings);
+  const only = deps.onlyPaths ? new Set(deps.onlyPaths) : null;
+  const measure = deps.measure ?? true;
+  const allFound = await findBundles(platform, warnings);
+  const found = allFound.filter((f) => !only || only.has(f.path));
   const casks = await caskTokens(deps.caskroomDirs ?? DEFAULT_CASKROOMS);
   const executables = await runningExecutables(deps);
   if (!executables) warnings.push('Could not check which apps are running.');
@@ -233,7 +240,7 @@ export async function inventoryApplications(deps: InventoryDeps): Promise<Applic
   const userApps = path.join(platform.homeDir, 'Applications');
 
   const base: Array<{ f: Found; bundleId: string | null; version: string | null }> = [];
-  for (const f of found) {
+  for (const f of allFound) {
     const plist = path.join(f.path, 'Contents', 'Info.plist');
     const rawId = f.symlink
       ? null
@@ -266,7 +273,7 @@ export async function inventoryApplications(deps: InventoryDeps): Promise<Applic
   for (const b of base) if (b.bundleId) ids.set(b.bundleId, (ids.get(b.bundleId) ?? 0) + 1);
 
   const apps: InstalledApplication[] = [];
-  for (const { f, bundleId, version } of base) {
+  for (const { f, bundleId, version } of base.filter((b) => !only || only.has(b.f.path))) {
     if (deps.signal?.aborted) break;
     const reasons: string[] = [];
     let eligibility: AppEligibility = 'removable';
@@ -284,7 +291,7 @@ export async function inventoryApplications(deps: InventoryDeps): Promise<Applic
 
     let sizeBytes: number | null = null;
     let sizeAccuracy: InstalledApplication['sizeAccuracy'] = 'unknown';
-    if (!f.symlink) {
+    if (!f.symlink && measure) {
       try {
         const m = await measurePath(f.path, {
           limiter,
@@ -303,7 +310,7 @@ export async function inventoryApplications(deps: InventoryDeps): Promise<Applic
 
     let associatedDataBytes: number | null = null;
     const assoc = dataPaths.get(f.path) ?? [];
-    if (assoc.length) {
+    if (assoc.length && measure) {
       associatedDataBytes = 0;
       for (const p of assoc) {
         try {
@@ -361,7 +368,7 @@ export async function inventoryApplications(deps: InventoryDeps): Promise<Applic
     }
     if (running === true) demote('Running now: quit it before removing.');
     if (running === null) demote('Could not check whether it is running.');
-    if (sizeBytes === null && !f.symlink) demote('Size could not be measured.');
+    if (measure && sizeBytes === null && !f.symlink) demote('Size could not be measured.');
     if (eligibility === 'removable')
       reasons.push('Standalone app you own: can be moved to the Trash after review.');
 
