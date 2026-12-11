@@ -211,6 +211,27 @@ describe('dashboard server security', () => {
     expect(runner.calls.filter((c) => c.file.endsWith('open'))).toHaveLength(0);
   });
 
+  it('reveals an existing explorer path read-only, with argv only', async () => {
+    const reveal = (p: string) =>
+      req(server.port, '/api/reveal', {
+        method: 'POST',
+        headers: authed({ 'content-type': 'application/json' }),
+        body: JSON.stringify({ path: p }),
+      });
+    const file = path.join(fx.projects, 'web-app', 'package.json');
+    const before = runner.calls.length;
+    const ok = await reveal(file);
+    expect(ok.status).toBe(200);
+    expect(runner.calls.slice(before)).toEqual([{ file: '/usr/bin/open', args: ['-R', file] }]);
+    // Missing items, non-canonical spellings and credential stores run nothing.
+    expect((await reveal(path.join(fx.projects, 'web-app', 'gone.txt'))).status).toBe(404);
+    expect((await reveal(`${path.join(fx.projects, 'web-app')}//package.json`)).status).toBe(400);
+    expect((await reveal(path.join(fx.home, '.ssh', 'id_rsa'))).status).toBe(403);
+    expect(runner.calls).toHaveLength(before + 1);
+    // The file itself is untouched.
+    expect((await fs.stat(file)).isFile()).toBe(true);
+  });
+
   it('cross-origin pages cannot trigger scans or cleanup, even with a valid cookie', async () => {
     const body = JSON.stringify({ planId: 'p', planHash: 'h', dryRun: false });
     const evil: Array<Record<string, string>> = [

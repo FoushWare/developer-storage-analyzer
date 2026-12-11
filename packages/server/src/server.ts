@@ -26,6 +26,7 @@ import {
   SESSION_COOKIE,
   token,
 } from './security.ts';
+import { revealPath, revealSupport } from './reveal.ts';
 
 const MAX_BODY = 256 * 1024;
 const MIME: Record<string, string> = {
@@ -200,7 +201,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         supportLevel: app.platform.supportLevel,
         homeDir: app.platform.homeDir,
         trashSupported: Boolean(app.platform.trashDir),
-        revealSupported: app.platform.platform === 'darwin',
+        revealSupported: (await revealSupport(app.platform.platform, runner)).supported,
         presentation: Boolean(opts.presentation),
       });
     }
@@ -364,18 +365,20 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         });
       }
       case 'POST /api/reveal': {
+        // Read-only: opens the containing folder with the item selected; never opens or changes it.
         const { path: p } = parse(
           z.object({ path: z.string().min(1).max(4096) }),
           await readJson(req),
         );
-        if (app.platform.platform !== 'darwin')
-          return fail(res, 400, 'unsupported', 'Reveal in Finder is only available on macOS');
+        if (!(await revealSupport(app.platform.platform, runner)).supported)
+          return fail(res, 400, 'unsupported', 'Reveal is not available on this platform');
         let target: string;
         try {
           target = normalizeAbsolute(p);
         } catch {
           return fail(res, 400, 'invalid-path', 'Invalid path');
         }
+        if (target !== p) return fail(res, 400, 'invalid-path', 'Invalid path');
         if (!(await app.isRevealablePath(target)))
           return fail(
             res,
@@ -383,10 +386,14 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
             'unknown-path',
             'Only scan results and folders the explorer may open can be revealed',
           );
-        const r = await runner.run('/usr/bin/open', ['-R', target], { timeoutMs: 10_000 });
-        return r.exitCode === 0
-          ? send(res, 200, { revealed: true })
-          : fail(res, 500, 'reveal-failed', 'Could not reveal in Finder');
+        try {
+          await fs.lstat(target);
+        } catch {
+          return fail(res, 404, 'not-found', 'This item no longer exists');
+        }
+        const r = await revealPath(app.platform.platform, target, runner);
+        if (r.ok) return send(res, 200, { revealed: true });
+        return fail(res, r.code === 'reveal-failed' ? 500 : 400, r.code, r.message);
       }
       default:
         return fail(res, 404, 'not-found', 'Unknown API route');
