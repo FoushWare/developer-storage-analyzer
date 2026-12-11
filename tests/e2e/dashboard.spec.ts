@@ -369,6 +369,8 @@ test('history shows growth trends from saved scans (#61)', async ({ page }) => {
     'href',
     '#/settings',
   );
+});
+
 test('applications inventory lists apps read-only with Unknown usage (#67)', async ({ page }) => {
   await page.goto('/#/applications');
   await expect(page.getByRole('heading', { name: 'Applications', level: 1 })).toBeVisible();
@@ -413,6 +415,8 @@ test('apps you tick are reviewed, confirmed and moved to the Trash (#67)', async
   const trash = await fs.readdir(path.join(env().home, '.Trash'));
   expect(trash.some((n) => n.startsWith('Scratch.app'))).toBe(true);
   await expect(page.getByRole('row', { name: /Scratch/ })).toHaveCount(0);
+});
+
 test('duplicate finder reports copies read-only (#62)', async ({ page }) => {
   const dir = path.join(env().projects, 'dupes');
   await fs.mkdir(dir, { recursive: true });

@@ -90,6 +90,7 @@ under **Projects**, the same per project.
   compared.
 - No file contents, candidate lists or personal-file paths are stored in the breakdown; project folder
   paths are, the same as in the last-scan file. Delete history removes them.
+
 ## Scan roots
 
 **Settings → Scan locations → Scan roots** lists the folders searched for projects (one per line; empty
@@ -107,6 +108,7 @@ looked up and opened, nothing inside is read and links are not followed.
 
 Adding a root never relaxes the cleanup rules: personal files, source code, credentials and protected
 locations stay ineligible wherever they are found.
+
 ## Duplicates
 
 **Duplicates** finds files with identical content under the folders you enter (default: your scan

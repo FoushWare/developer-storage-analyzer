@@ -823,15 +823,11 @@ export class App {
     }
   }
 
-  /** Reveal in Finder is allowed for scan results, inventoried apps and anything the explorer may list. */
+  /** Reveal in Finder is allowed for scan results, inventoried apps, duplicate results and anything the explorer may list. */
   async isRevealablePath(p: string): Promise<boolean> {
     return (
       (await this.isKnownCandidatePath(p)) ||
       Boolean(this.inventory?.apps.some((a) => a.path === p)) ||
-  /** Reveal in Finder is allowed for scan results, duplicate results and anything the explorer may list. */
-  async isRevealablePath(p: string): Promise<boolean> {
-    return (
-      (await this.isKnownCandidatePath(p)) ||
       Boolean(this.duplicates?.groups.some((g) => g.files.some((f) => f.path === p))) ||
       isBrowsablePath(p, await this.browseDeps())
     );
@@ -961,6 +957,8 @@ export class App {
     }
     this.inventory = null; // the list is stale now
     return { planId: plan.planId, results };
+  }
+
   // ------------------------------------------------------------ duplicates (#62, read-only)
 
   /**
