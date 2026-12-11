@@ -2,33 +2,35 @@ import type { Candidate } from '@dsa/contracts';
 import { selectionEstimate } from '@dsa/contracts/selection';
 import { useStore } from '../store';
 import { bytes } from '../format';
+import { useT } from '../i18n';
 
 /** Small label telling recommended selections apart from the user's own picks. */
 export function OriginBadge({ id }: { id: string }) {
   const { originOf, recommended, excluded } = useStore();
   const o = originOf(id);
+  const t = useT();
   if (o === 'recommended')
     return (
-      <span className="chip chip-rec" title="Selected by the recommendation (low risk)">
-        ★ Recommended
+      <span className="chip chip-rec" title={t('origin.recommendedTitle')}>
+        ★ {t('origin.recommended')}
       </span>
     );
   if (o === 'user')
     return (
-      <span className="chip chip-user" title="You selected this yourself">
-        ✓ Added by you
+      <span className="chip chip-user" title={t('origin.userTitle')}>
+        ✓ {t('origin.user')}
       </span>
     );
   if (recommended.has(id) && excluded.has(id))
     return (
-      <span className="chip" title="Recommended, but you deselected it; it stays deselected">
-        Excluded by you
+      <span className="chip" title={t('origin.excludedTitle')}>
+        {t('origin.excluded')}
       </span>
     );
   if (recommended.has(id))
     return (
-      <span className="chip" title="Recommended, not selected">
-        ☆ Recommended
+      <span className="chip" title={t('origin.notSelectedTitle')}>
+        ☆ {t('origin.recommended')}
       </span>
     );
   return null;
@@ -39,24 +41,25 @@ export function SelectionControls({ candidates }: { candidates: readonly Candida
   const { selection, recommended, selectRecommended, selectNone, settings } = useStore();
   const selected = candidates.filter((c) => selection.has(c.id));
   const est = selectionEstimate(selected);
+  const t = useT();
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="selection-controls">
       <button
         className="btn"
         onClick={selectRecommended}
         disabled={recommended.size === 0}
-        title="Select every recommended (verified low-risk) item"
+        title={t('selection.selectRecommendedTitle')}
       >
-        Select recommended ({recommended.size})
+        {t('selection.selectRecommended', { n: recommended.size })}
       </button>
       <button className="btn" onClick={selectNone} disabled={selection.size === 0}>
-        Select none
+        {t('selection.selectNone')}
       </button>
       <span className="muted" data-testid="selection-summary">
-        {selection.size} selected for review · est. {bytes(est.bytes)}
-        {est.covered ? ` (${est.covered} inside another selected item, counted once)` : ''}
-        {est.unknown ? ` · ${est.unknown} of unknown size` : ''}
-        {settings && !settings.recommendSelection ? ' · recommendations off' : ''}
+        {t('selection.summary', { count: selection.size, size: bytes(est.bytes) })}
+        {est.covered ? ` ${t('selection.covered', { count: est.covered })}` : ''}
+        {est.unknown ? ` · ${t('selection.unknown', { count: est.unknown })}` : ''}
+        {settings && !settings.recommendSelection ? ` · ${t('selection.recommendationsOff')}` : ''}
       </span>
     </div>
   );

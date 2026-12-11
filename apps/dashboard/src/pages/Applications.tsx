@@ -11,21 +11,22 @@ import { useStore } from '../store';
 import { ago, bytes, when } from '../format';
 import { useDisplayPath } from '../privacy';
 import { Empty, Modal, Notice, ProgressBar, Section } from '../components/ui';
+import { ltr, t, useT, type MessageKey } from '../i18n';
 
 type Sort = 'size' | 'last-used' | 'uses' | 'name';
 type Filter = 'all' | AppEligibility;
 
-const ELIGIBILITY: Record<AppEligibility, { label: string; color: string }> = {
-  removable: { label: 'Can be removed', color: 'var(--good-ink)' },
-  review: { label: 'Review yourself', color: 'var(--warning)' },
-  protected: { label: 'Protected', color: 'var(--protected)' },
+const ELIGIBILITY: Record<AppEligibility, { label: MessageKey; color: string }> = {
+  removable: { label: 'apps.removable', color: 'var(--good-ink)' },
+  review: { label: 'apps.review', color: 'var(--warning)' },
+  protected: { label: 'risk.protected', color: 'var(--protected)' },
 };
 
-const SOURCE: Record<InstalledApplication['source'], string> = {
-  apple: 'Apple',
-  'app-store': 'App Store',
-  homebrew: 'Homebrew',
-  other: 'Downloaded / other',
+const SOURCE: Record<InstalledApplication['source'], MessageKey> = {
+  apple: 'apps.sourceApple',
+  'app-store': 'apps.sourceAppStore',
+  homebrew: 'apps.sourceHomebrew',
+  other: 'apps.sourceOther',
 };
 
 /** Unknown sorts last in both directions: missing evidence is never treated as "old". */
@@ -53,34 +54,43 @@ function compare(sort: Sort) {
 }
 
 export function lastUsedLabel(a: InstalledApplication): string {
-  return a.lastUsedAt ? `${ago(a.lastUsedAt)}` : 'Unknown';
+  return a.lastUsedAt ? `${ago(a.lastUsedAt)}` : t('apps.unknown');
 }
 
 function AppDetails({ a }: { a: InstalledApplication }) {
   const { session } = useStore();
   const display = useDisplayPath();
   const [msg, setMsg] = useState<string | null>(null);
+  const t = useT();
+  const unknown = t('apps.unknown');
   return (
     <div className="flex flex-col gap-2 text-sm" data-testid="app-details">
       <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
-        <dt className="muted">Location</dt>
-        <dd className="font-mono text-xs break-all">{display(a.path)}</dd>
-        <dt className="muted">Bundle ID</dt>
-        <dd className="font-mono text-xs">{a.bundleId ?? 'Unknown'}</dd>
-        <dt className="muted">Version</dt>
-        <dd>{a.version ?? 'Unknown'}</dd>
-        <dt className="muted">Last used</dt>
-        <dd>
-          {a.lastUsedAt ? when(a.lastUsedAt) : 'Unknown'}{' '}
-          <span className="muted text-xs">(from macOS Spotlight)</span>
+        <dt className="muted">{t('details.location')}</dt>
+        <dd className="font-mono text-xs break-all" dir="ltr">
+          {display(a.path)}
         </dd>
-        <dt className="muted">Times opened</dt>
-        <dd>{a.useCount ?? 'Unknown'}</dd>
-        <dt className="muted">App data in ~/Library</dt>
+        <dt className="muted">{t('apps.bundleId')}</dt>
+        <dd className="font-mono text-xs" dir={a.bundleId ? 'ltr' : undefined}>
+          {a.bundleId ?? unknown}
+        </dd>
+        <dt className="muted">{t('apps.version')}</dt>
+        <dd>{a.version ?? unknown}</dd>
+        <dt className="muted">{t('apps.lastUsed')}</dt>
+        <dd>
+          {a.lastUsedAt ? when(a.lastUsedAt) : unknown}{' '}
+          <span className="muted text-xs">{t('apps.fromSpotlight')}</span>
+        </dd>
+        <dt className="muted">{t('apps.timesOpened')}</dt>
+        <dd>{a.useCount ?? unknown}</dd>
+        <dt className="muted">{t('apps.appData')}</dt>
         <dd>
           {a.associatedDataBytes === null
-            ? 'None found'
-            : `~ ${bytes(a.associatedDataBytes)} in ${a.associatedDataPaths.length} folder${a.associatedDataPaths.length === 1 ? '' : 's'} (estimate; kept if you remove the app)`}
+            ? t('apps.noneFound')
+            : t('apps.appDataSize', {
+                size: ltr(`~ ${bytes(a.associatedDataBytes)}`),
+                count: a.associatedDataPaths.length,
+              })}
         </dd>
       </dl>
       <ul className="list-disc ps-5">
@@ -96,11 +106,11 @@ function AppDetails({ a }: { a: InstalledApplication }) {
             onClick={() =>
               api
                 .reveal(a.path)
-                .then(() => setMsg('Revealed in Finder'))
+                .then(() => setMsg(t('details.revealed')))
                 .catch((e: Error) => setMsg(e.message))
             }
           >
-            Reveal in Finder
+            {t('personal.reveal')}
           </button>
           {msg && <span className="muted ms-2 text-xs">{msg}</span>}
         </div>
@@ -122,6 +132,7 @@ export function Applications() {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<AppRemovalReport | null>(null);
+  const t = useT();
 
   const load = async (refresh: boolean) => {
     setLoading(true);
@@ -163,13 +174,8 @@ export function Applications() {
 
   if (error) return <Notice tone="error">{error}</Notice>;
   if (!inv)
-    return (
-      <Empty title="Looking at your installed apps…">
-        {loading && <ProgressBar indeterminate />}
-      </Empty>
-    );
-  if (!inv.supported)
-    return <Empty title="Applications are listed on macOS only">{inv.warnings.join(' ')}</Empty>;
+    return <Empty title={t('apps.loading')}>{loading && <ProgressBar indeterminate />}</Empty>;
+  if (!inv.supported) return <Empty title={t('apps.macOnly')}>{inv.warnings.join(' ')}</Empty>;
 
   const review = async () => {
     setError(null);
@@ -210,12 +216,7 @@ export function Applications() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Notice tone="info">
-        Read-only list of apps in /Applications and ~/Applications. &quot;Last used&quot; and
-        &quot;Times opened&quot; come from macOS Spotlight; when macOS has no record it says
-        Unknown. File dates are never used as a guess. Nothing is selected for you: tick an app that
-        says &quot;Can be removed&quot; to review moving it to the Trash.
-      </Notice>
+      <Notice tone="info">{t('apps.notice')}</Notice>
       {report && (
         <Notice tone={report.results.some((r) => r.status === 'failed') ? 'warning' : 'success'}>
           <div data-testid="app-removal-report">
@@ -223,13 +224,11 @@ export function Applications() {
               <div key={r.appId}>
                 {r.name}:{' '}
                 {r.status === 'moved-to-trash'
-                  ? 'moved to the Trash (open the Trash and choose Put Back to restore it)'
-                  : `${r.status === 'failed' ? 'failed' : 'not moved'}: ${r.reason}`}
+                  ? t('apps.moved')
+                  : `${r.status === 'failed' ? t('status.failed') : t('apps.notMoved')}: ${r.reason}`}
               </div>
             ))}
-            <div className="muted mt-1 text-xs">
-              Space is freed only when you empty the Trash. App data in ~/Library was left in place.
-            </div>
+            <div className="muted mt-1 text-xs">{t('apps.freedNote')}</div>
           </div>
         </Notice>
       )}
@@ -241,71 +240,76 @@ export function Applications() {
         </Notice>
       )}
       <Section
-        title={`${inv.apps.length} apps · ${bytes(total)}`}
-        description={`${counts('removable')} can be removed · ${counts('review')} to review yourself · ${counts('protected')} protected. Listed ${ago(inv.generatedAt)}.`}
+        title={t('apps.title', { count: inv.apps.length, size: bytes(total) })}
+        description={t('apps.desc', {
+          removable: counts('removable'),
+          review: counts('review'),
+          protected: counts('protected'),
+          ago: ago(inv.generatedAt),
+        })}
         actions={
           <div className="flex gap-2">
             <button className="btn" onClick={() => load(true)} disabled={loading}>
-              {loading ? 'Refreshing…' : 'Refresh'}
+              {loading ? t('apps.refreshing') : t('apps.refresh')}
             </button>
             <button className="btn btn-primary" onClick={review} disabled={picked.size === 0}>
-              Review removal ({picked.size})
+              {t('apps.reviewRemoval', { n: picked.size })}
             </button>
           </div>
         }
       >
         <div className="mb-3 flex flex-wrap items-end gap-2 text-sm">
           <label className="flex flex-col gap-1">
-            Search
+            {t('common.search')}
             <input
               className="input"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="App name or bundle ID"
+              placeholder={t('apps.searchPlaceholder')}
             />
           </label>
           <label className="flex flex-col gap-1">
-            Show
+            {t('files.show')}
             <select
               className="input"
               value={filter}
               onChange={(e) => setFilter(e.target.value as Filter)}
             >
-              <option value="all">All apps</option>
-              <option value="removable">Can be removed</option>
-              <option value="review">Review yourself</option>
-              <option value="protected">Protected</option>
+              <option value="all">{t('apps.all')}</option>
+              <option value="removable">{t('apps.removable')}</option>
+              <option value="review">{t('apps.review')}</option>
+              <option value="protected">{t('risk.protected')}</option>
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            Sort by
+            {t('common.sortBy')}
             <select
               className="input"
               value={sort}
               onChange={(e) => setSort(e.target.value as Sort)}
             >
-              <option value="size">Size (largest first)</option>
-              <option value="last-used">Last used (oldest first)</option>
-              <option value="uses">Times opened (fewest first)</option>
-              <option value="name">Name</option>
+              <option value="size">{t('apps.sortSize')}</option>
+              <option value="last-used">{t('apps.sortLastUsed')}</option>
+              <option value="uses">{t('apps.sortUses')}</option>
+              <option value="name">{t('projects.sortName')}</option>
             </select>
           </label>
         </div>
         {rows.length === 0 ? (
-          <p className="muted text-sm">No apps match.</p>
+          <p className="muted text-sm">{t('apps.noMatch')}</p>
         ) : (
-          <table className="data tabular" aria-label="Installed applications">
+          <table className="data tabular" aria-label={t('apps.tableLabel')}>
             <thead>
               <tr>
                 <th scope="col">
-                  <span className="sr-only">Select</span>
+                  <span className="sr-only">{t('common.select')}</span>
                 </th>
-                <th scope="col">App</th>
-                <th scope="col">Size</th>
-                <th scope="col">Last used</th>
-                <th scope="col">Times opened</th>
-                <th scope="col">Source</th>
-                <th scope="col">Status</th>
+                <th scope="col">{t('apps.app')}</th>
+                <th scope="col">{t('col.size')}</th>
+                <th scope="col">{t('apps.lastUsed')}</th>
+                <th scope="col">{t('apps.timesOpened')}</th>
+                <th scope="col">{t('apps.source')}</th>
+                <th scope="col">{t('col.status')}</th>
               </tr>
             </thead>
             <tbody>
@@ -326,11 +330,11 @@ export function Applications() {
       <Modal
         open={Boolean(plan)}
         onClose={() => setPlan(null)}
-        title="Move apps to the Trash?"
+        title={t('apps.modalTitle')}
         footer={
           <>
             <button className="btn" onClick={() => setPlan(null)} autoFocus>
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               className="btn btn-danger"
@@ -341,36 +345,42 @@ export function Applications() {
               }
               onClick={remove}
             >
-              {busy ? 'Moving…' : 'Move to Trash'}
+              {busy ? t('apps.moving') : t('details.moveToTrash')}
             </button>
           </>
         }
       >
         {plan && (
           <div className="flex flex-col gap-2 text-sm" data-testid="app-removal-plan">
-            <p>Dry run: this is what would happen. Nothing has changed yet.</p>
+            <p>{t('apps.dryRun')}</p>
             <ul className="flex flex-col gap-1">
               {plan.items.map((i) => (
                 <li key={i.appId}>
                   <strong>{i.name}</strong> {i.sizeBytes !== null && `(${bytes(i.sizeBytes)})`}:{' '}
-                  {i.ok ? 'will be moved to the Trash' : `will not be moved: ${i.reason}`}
+                  {i.ok ? t('apps.willMove') : t('apps.willNotMove', { reason: i.reason ?? '' })}
                 </li>
               ))}
             </ul>
-            <p className="muted text-xs">
-              Apps go to your Trash, where Put Back restores them. Their data in ~/Library stays.
-              Each app is checked again just before it moves; running apps are skipped, never quit.
-            </p>
+            <p className="muted text-xs">{t('apps.planNote')}</p>
             {plan.items.some((i) => i.ok) && (
               <label className="flex flex-col gap-1">
+                {/* The phrase comes from the server and stays English in every language. */}
                 <span>
-                  Type <span className="font-mono">{plan.confirmation}</span> to confirm
+                  {t('apps.typeBefore')}{' '}
+                  <span className="font-mono" dir="ltr" lang="en">
+                    {plan.confirmation}
+                  </span>{' '}
+                  {t('apps.typeAfter')}
                 </span>
                 <input
                   className="input"
+                  dir="ltr"
+                  lang="en"
+                  autoCapitalize="off"
+                  spellCheck={false}
                   value={typed}
                   onChange={(e) => setTyped(e.target.value)}
-                  aria-label="Confirmation"
+                  aria-label={t('apps.confirmation')}
                 />
               </label>
             )}
@@ -395,6 +405,8 @@ function AppRow({
   pick: () => void;
 }) {
   const e = ELIGIBILITY[a.eligibility];
+  const t = useT();
+  const unknown = t('apps.unknown');
   return (
     <>
       <tr>
@@ -404,7 +416,7 @@ function AppRow({
               type="checkbox"
               checked={picked}
               onChange={pick}
-              aria-label={`Select ${a.name} for removal`}
+              aria-label={t('apps.selectAria', { name: a.name })}
             />
           )}
         </td>
@@ -416,22 +428,22 @@ function AppRow({
           >
             <strong>{a.name}</strong>
           </button>
-          {a.running && <span className="muted ms-2 text-xs">running</span>}
+          {a.running && <span className="muted ms-2 text-xs">{t('apps.running')}</span>}
           {a.location === 'user-applications' && (
-            <span className="muted ms-2 text-xs">~/Applications</span>
+            <span className="muted ms-2 text-xs" dir="ltr">
+              ~/Applications
+            </span>
           )}
         </td>
         <td>
           {a.sizeBytes === null
-            ? 'Unknown'
-            : `${a.sizeAccuracy === 'partial' ? '≥ ' : ''}${bytes(a.sizeBytes)}`}
+            ? unknown
+            : ltr(`${a.sizeAccuracy === 'partial' ? '≥ ' : ''}${bytes(a.sizeBytes)}`)}
         </td>
-        <td title={a.lastUsedAt ? when(a.lastUsedAt) : 'macOS has no usage record for this app'}>
-          {lastUsedLabel(a)}
-        </td>
-        <td>{a.useCount ?? 'Unknown'}</td>
-        <td>{SOURCE[a.source]}</td>
-        <td style={{ color: e.color }}>{e.label}</td>
+        <td title={a.lastUsedAt ? when(a.lastUsedAt) : t('apps.noRecord')}>{lastUsedLabel(a)}</td>
+        <td>{a.useCount ?? unknown}</td>
+        <td>{t(SOURCE[a.source])}</td>
+        <td style={{ color: e.color }}>{t(e.label)}</td>
       </tr>
       {open && (
         <tr>

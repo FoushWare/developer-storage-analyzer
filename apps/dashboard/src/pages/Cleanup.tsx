@@ -9,6 +9,14 @@ import { RecoveryBreakdown } from '../components/Recovery';
 import { Empty, Modal, Notice, RiskBadge, Section } from '../components/ui';
 import { selectionEstimate } from '@dsa/contracts/selection';
 import { OriginBadge, SelectionControls } from '../components/Recommended';
+import { currentLocale, intlLocale, useT } from '../i18n';
+import { scanStatusLabel } from '../serverText';
+
+/**
+ * The word typed to confirm permanent deletion. It is the same in every language (the
+ * Arabic UI explains it), so the safety check never depends on the active translation.
+ */
+const CONFIRM_WORD = 'delete';
 
 export function Cleanup({ go }: { go: (p: string) => void }) {
   const {
@@ -31,6 +39,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const dp = useDisplayPath();
+  const t = useT();
   const selected = useMemo(
     () => scan?.candidates.filter((c) => selection.has(c.id)) ?? [],
     [scan, selection],
@@ -39,10 +48,10 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
   if (!scan)
     return (
       <Empty
-        title="Nothing to clean yet"
+        title={t('cleanup.nothingYet')}
         action={
           <button className="btn btn-primary mt-2" onClick={() => go('scan')}>
-            Start a scan
+            {t('common.startScan')}
           </button>
         }
       />
@@ -83,7 +92,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
         planHash: plan.hash,
         dryRun,
         acknowledgeHighRisk: ackHigh,
-        acknowledgePermanent: ackPermanent.trim().toLowerCase() === 'delete',
+        acknowledgePermanent: ackPermanent.trim().toLowerCase() === CONFIRM_WORD,
       });
       await applyExecution(r);
     } catch (e) {
@@ -98,41 +107,48 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
     plan &&
     plan.actions.length > 0 &&
     (!plan.requiresHighRiskAcknowledgement || ackHigh) &&
-    (!plan.requiresPermanentAcknowledgement || ackPermanent.trim().toLowerCase() === 'delete') &&
+    (!plan.requiresPermanentAcknowledgement ||
+      ackPermanent.trim().toLowerCase() === CONFIRM_WORD) &&
     !live;
+
+  const methodLabel = (method: string, preview: string | undefined, permanent: boolean) =>
+    method === 'native' ? (
+      <code dir="ltr">{preview}</code>
+    ) : permanent ? (
+      t('details.deletePermanently')
+    ) : (
+      t('details.moveToTrash')
+    );
 
   return (
     <div className="flex flex-col gap-4">
-      <Section
-        title="1. Review selection"
-        description="Deselect anything you want to keep. Only verified low-risk items are ever preselected (★ Recommended); items you added yourself are marked ✓."
-      >
+      <Section title={t('cleanup.step1')} description={t('cleanup.step1Desc')}>
         <div className="mb-3">
           <SelectionControls candidates={scan?.candidates ?? []} />
         </div>
         {selected.length === 0 ? (
           <p className="muted text-sm">
-            Nothing selected. Choose items in the{' '}
+            {t('cleanup.nothingSelected')}{' '}
             <button className="underline" onClick={() => go('explorer')}>
-              Explorer
+              {t('nav.explorer')}
             </button>{' '}
-            or{' '}
+            {t('cleanup.or')}{' '}
             <button className="underline" onClick={() => go('projects')}>
-              Projects
-            </button>{' '}
-            view.
+              {t('nav.projects')}
+            </button>
+            {t('cleanup.view')}
           </p>
         ) : (
           <>
             <table className="data tabular">
               <thead>
                 <tr>
-                  <th scope="col">Item</th>
-                  <th scope="col">Est. reclaimable</th>
-                  <th scope="col">Risk</th>
-                  <th scope="col">Method</th>
+                  <th scope="col">{t('col.item')}</th>
+                  <th scope="col">{t('col.estReclaimable')}</th>
+                  <th scope="col">{t('col.risk')}</th>
+                  <th scope="col">{t('col.method')}</th>
                   <th scope="col">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{t('files.actions')}</span>
                   </th>
                 </tr>
               </thead>
@@ -144,19 +160,19 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
                         {c.displayName} <OriginBadge id={c.id} />
                       </div>
                       <div className="muted text-xs">{c.path ? dp(c.path) : c.resourceId}</div>
-                      <div className="muted text-xs">Regenerate: {c.regeneration}</div>
+                      <div className="muted text-xs">
+                        {t('cleanup.regenerate')} {c.regeneration}
+                      </div>
                     </td>
                     <td>{bytes(c.sizes.reclaimableBytes)}</td>
                     <td>
                       <RiskBadge risk={c.risk} />
                     </td>
                     <td className="text-xs">
-                      {c.cleanup.method === 'native' ? (
-                        <code>{c.cleanup.native?.preview}</code>
-                      ) : mode === 'permanent' ? (
-                        'Delete permanently'
-                      ) : (
-                        'Move to Trash'
+                      {methodLabel(
+                        c.cleanup.method,
+                        c.cleanup.native?.preview,
+                        mode === 'permanent',
                       )}
                     </td>
                     <td>
@@ -165,9 +181,9 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
                         <button
                           className="btn"
                           onClick={() => toggle(c.id, false)}
-                          aria-label={`Deselect ${c.displayName}`}
+                          aria-label={t('cleanup.deselectAria', { name: c.displayName })}
                         >
-                          Deselect
+                          {t('details.deselect')}
                         </button>
                       </span>
                     </td>
@@ -176,12 +192,10 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
               </tbody>
             </table>
             <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
-              <span>
-                <strong>{selected.length}</strong> items · estimated <strong>{bytes(est)}</strong>
-              </span>
+              <span>{t('cleanup.totals', { count: selected.length, size: bytes(est) })}</span>
               {high.length > 0 && (
                 <span style={{ color: 'var(--critical)' }}>
-                  ■ {high.length} high-risk item(s) selected
+                  ■ {t('cleanup.highSelected', { count: high.length })}
                 </span>
               )}
             </div>
@@ -189,9 +203,9 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
         )}
       </Section>
 
-      <Section title="2. Choose how to remove">
+      <Section title={t('cleanup.step2')}>
         <fieldset className="flex flex-col gap-2 text-sm">
-          <legend className="sr-only">Cleanup mode</legend>
+          <legend className="sr-only">{t('cleanup.mode')}</legend>
           <label className="flex items-start gap-2">
             <input
               type="radio"
@@ -204,11 +218,8 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
               disabled={!session?.trashSupported}
             />
             <span>
-              <strong>Move to Trash</strong> (recommended, recoverable).{' '}
-              <span className="muted">
-                Space is only released after you empty the Trash yourself — this tool never empties
-                it.
-              </span>
+              <strong>{t('details.moveToTrash')}</strong> {t('cleanup.trashRecommended')}{' '}
+              <span className="muted">{t('cleanup.trashNote')}</span>
             </span>
           </label>
           <label className="flex items-start gap-2">
@@ -222,20 +233,16 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
               }}
             />
             <span>
-              <strong>Delete permanently</strong>{' '}
-              <span className="muted">
-                Frees space immediately. Cannot be undone; requires typing “delete”.
-              </span>
+              <strong>{t('details.deletePermanently')}</strong>{' '}
+              <span className="muted">{t('cleanup.permanentNote', { word: CONFIRM_WORD })}</span>
             </span>
           </label>
-          <p className="muted text-xs">
-            Tool-managed storage (npm, Docker, Homebrew, …) always uses the tool’s own cleanup
-            command, which cannot be undone.
-          </p>
+          <p className="muted text-xs">{t('cleanup.toolNote')}</p>
           {mode === 'permanent' && selected.some((c) => c.personalData) && (
             <Notice tone="warning">
-              {selected.filter((c) => c.personalData).length} personal item(s) in your selection can
-              only be moved to the Trash. They will be left out of a permanent-deletion plan.
+              {t('cleanup.personalTrashOnly', {
+                count: selected.filter((c) => c.personalData).length,
+              })}
             </Notice>
           )}
         </fieldset>
@@ -244,7 +251,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
           onClick={makePlan}
           disabled={selected.length === 0 || busy !== null || Boolean(live)}
         >
-          {busy === 'plan' ? 'Creating plan…' : 'Generate cleanup plan'}
+          {busy === 'plan' ? t('cleanup.creatingPlan') : t('cleanup.generatePlan')}
         </button>
       </Section>
 
@@ -252,8 +259,11 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
 
       {plan && (
         <Section
-          title="3. Review plan"
-          description={`Plan ${plan.planId} · expires ${new Date(plan.expiresAt).toLocaleTimeString()} · every item is re-checked right before it is touched.`}
+          title={t('cleanup.step3')}
+          description={t('cleanup.planDesc', {
+            id: plan.planId,
+            time: new Date(plan.expiresAt).toLocaleTimeString(intlLocale(currentLocale())),
+          })}
         >
           <ol className="flex flex-col gap-2 text-sm">
             {plan.actions.map((a) => (
@@ -270,16 +280,10 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
                   </span>
                 </div>
                 <div className="muted mt-1 text-xs">
-                  {a.method === 'native' ? (
-                    <code>{a.native?.preview}</code>
-                  ) : a.method === 'delete' ? (
-                    'Delete permanently'
-                  ) : (
-                    'Move to Trash'
-                  )}{' '}
+                  {methodLabel(a.method, a.native?.preview, a.method === 'delete')}{' '}
                   {a.path && `· ${dp(a.path)}`}
                 </div>
-                <ul className="mt-1 list-disc pl-5 text-xs">
+                <ul className="mt-1 list-disc ps-5 text-xs">
                   {a.consequences.map((c, i) => (
                     <li key={i}>{c}</li>
                   ))}
@@ -289,8 +293,8 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
           </ol>
           {plan.rejected.length > 0 && (
             <Notice tone="warning">
-              Not included:
-              <ul className="list-disc pl-5">
+              {t('cleanup.notIncluded')}
+              <ul className="list-disc ps-5">
                 {plan.rejected.map((r) => (
                   <li key={r.candidateId}>
                     {scan.candidates.find((c) => c.id === r.candidateId)?.displayName ??
@@ -307,7 +311,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
             </p>
           ))}
           <p className="mt-3 text-sm">
-            Estimated reclaimable: <strong>{bytes(plan.estimatedBytes)}</strong>
+            {t('cleanup.estimated')} <strong>{bytes(plan.estimatedBytes)}</strong>
           </p>
           <div className="mt-3 flex flex-col gap-2 text-sm">
             {plan.requiresHighRiskAcknowledgement && (
@@ -317,22 +321,27 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
                   checked={ackHigh}
                   onChange={(e) => setAckHigh(e.target.checked)}
                 />
-                <span>
-                  I understand this plan includes high-risk items that may be slow or impossible to
-                  regenerate.
-                </span>
+                <span>{t('cleanup.ackHigh')}</span>
               </label>
             )}
             {plan.requiresPermanentAcknowledgement && (
               <label className="flex flex-col gap-1">
                 <span>
-                  Type <strong>delete</strong> to confirm permanent deletion:
+                  {t('cleanup.typeBefore')}{' '}
+                  <strong dir="ltr" lang="en">
+                    {CONFIRM_WORD}
+                  </strong>{' '}
+                  {t('cleanup.typeAfter')}
                 </span>
                 <input
                   className="input w-40"
+                  dir="ltr"
+                  lang="en"
+                  autoCapitalize="off"
+                  spellCheck={false}
                   value={ackPermanent}
                   onChange={(e) => setAckPermanent(e.target.value)}
-                  aria-label="Type delete to confirm"
+                  aria-label={t('cleanup.typeAria', { word: CONFIRM_WORD })}
                 />
               </label>
             )}
@@ -343,14 +352,14 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
               onClick={() => execute(true)}
               disabled={busy !== null || plan.actions.length === 0}
             >
-              {busy === 'dry' ? 'Checking…' : 'Dry run'}
+              {busy === 'dry' ? t('cleanup.checking') : t('cleanup.dryRun')}
             </button>
             <button
               className={plan.mode === 'permanent' ? 'btn btn-danger' : 'btn btn-primary'}
               onClick={() => setConfirming(true)}
               disabled={!canRun || busy !== null}
             >
-              {plan.mode === 'permanent' ? 'Delete permanently…' : 'Run cleanup…'}
+              {plan.mode === 'permanent' ? t('cleanup.deleteEllipsis') : t('cleanup.runEllipsis')}
             </button>
           </div>
         </Section>
@@ -359,7 +368,9 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
       {report && (
         <Section
           title={
-            report.dryRun ? 'Dry run result — nothing was changed' : `4. Result: ${report.status}`
+            report.dryRun
+              ? t('cleanup.dryRunResult')
+              : t('cleanup.result', { status: scanStatusLabel(report.status) })
           }
         >
           <ul className="flex flex-col gap-1 text-sm">
@@ -385,7 +396,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
                         : '–'}
                 </span>
                 <span>
-                  <strong>{r.displayName}</strong> — {r.status}
+                  <strong>{r.displayName}</strong> — {scanStatusLabel(r.status)}
                   {r.reason && <span className="muted"> ({r.reason})</span>}
                 </span>
               </li>
@@ -394,8 +405,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
           <div className="mt-3">
             {report.dryRun ? (
               <p className="text-sm">
-                Dry run: nothing changed. The plan would affect an estimated{' '}
-                {bytes(report.estimatedBytes)}.
+                {t('cleanup.dryRunSummary', { size: bytes(report.estimatedBytes) })}
               </p>
             ) : (
               <RecoveryBreakdown
@@ -405,14 +415,14 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
             )}
           </div>
           {!report.dryRun && <SelectionSync report={report} />}
-          <ul className="muted mt-2 list-disc pl-5 text-xs">
+          <ul className="muted mt-2 list-disc ps-5 text-xs">
             {report.caveats.map((c) => (
               <li key={c}>{c}</li>
             ))}
           </ul>
           {!report.dryRun && (
             <button className="btn mt-3" onClick={() => go('scan')}>
-              Rescan to refresh results
+              {t('cleanup.rescan')}
             </button>
           )}
         </Section>
@@ -421,11 +431,11 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
       <Modal
         open={confirming}
         onClose={() => setConfirming(false)}
-        title="Confirm cleanup"
+        title={t('cleanup.confirmTitle')}
         footer={
           <>
             <button className="btn" onClick={() => setConfirming(false)} autoFocus>
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               className={plan?.mode === 'permanent' ? 'btn btn-danger' : 'btn btn-primary'}
@@ -433,23 +443,24 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
               disabled={busy !== null}
             >
               {busy === 'run'
-                ? 'Working…'
+                ? t('cleanup.working')
                 : plan?.mode === 'permanent'
-                  ? 'Delete permanently'
-                  : 'Move to Trash'}
+                  ? t('details.deletePermanently')
+                  : t('details.moveToTrash')}
             </button>
           </>
         }
       >
         <p>
-          {plan?.actions.length} action(s), estimated {bytes(plan?.estimatedBytes)}.{' '}
-          {plan?.mode === 'permanent'
-            ? 'Deleted items cannot be restored.'
-            : 'Items go to the Trash; empty it yourself to free the space.'}
+          {t('cleanup.confirmCount', {
+            count: plan?.actions.length ?? 0,
+            size: bytes(plan?.estimatedBytes),
+          })}{' '}
+          {plan?.mode === 'permanent' ? t('cleanup.cannotRestore') : t('cleanup.trashThenEmpty')}
         </p>
         {busy === 'run' && (
           <button className="btn mt-3" onClick={() => api.cancelExecution()}>
-            Stop after current action
+            {t('cleanup.stopAfter')}
           </button>
         )}
       </Modal>
@@ -458,15 +469,14 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
 }
 
 function SelectionSync({ report }: { report: ExecutionReport }) {
+  const t = useT();
   const n = (s: string) => report.results.filter((r) => r.status === s).length;
   const cleaned = n('succeeded');
   const remaining = n('failed') + n('skipped') + n('cancelled');
   return (
     <p className="mt-2 text-sm" data-testid="selection-sync">
-      {cleaned > 0 &&
-        `${cleaned} cleaned item(s) were removed from your selection and from the scan totals. `}
-      {remaining > 0 &&
-        `${remaining} item(s) that failed, were skipped or were cancelled stay selected so you can review them.`}
+      {cleaned > 0 && `${t('cleanup.syncCleaned', { count: cleaned })} `}
+      {remaining > 0 && t('cleanup.syncRemaining', { count: remaining })}
     </p>
   );
 }

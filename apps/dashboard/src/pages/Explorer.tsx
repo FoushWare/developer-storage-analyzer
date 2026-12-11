@@ -9,6 +9,8 @@ import { FileBrowser } from '../components/FileBrowser';
 import { OriginBadge, SelectionControls } from '../components/Recommended';
 import { StorageTreemap } from '../components/StorageTreemap';
 import { copyText } from '../privacy';
+import { currentLocale, intlLocale, useT } from '../i18n';
+import { recommendationReason } from '../serverText';
 
 type SortKey = 'size' | 'name' | 'risk' | 'modified';
 const MIN_SIZES = [0, 1e6, 1e7, 1e8, 1e9];
@@ -18,14 +20,15 @@ export function Explorer({ go }: { go: (p: string) => void }) {
     () => (localStorage.getItem('dsa-explorer-tab') as 'files' | 'candidates') ?? 'candidates',
   );
   const [detail, setDetail] = useState<Candidate | null>(null);
-  const pick = (t: 'files' | 'candidates') => {
-    setTab(t);
-    localStorage.setItem('dsa-explorer-tab', t);
+  const t = useT();
+  const pick = (next: 'files' | 'candidates') => {
+    setTab(next);
+    localStorage.setItem('dsa-explorer-tab', next);
   };
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="seg" role="tablist" aria-label="Explorer view">
+        <div className="seg" role="tablist" aria-label={t('explorer.view')}>
           <button
             role="tab"
             id="tab-candidates"
@@ -33,7 +36,7 @@ export function Explorer({ go }: { go: (p: string) => void }) {
             aria-controls="panel-explorer"
             onClick={() => pick('candidates')}
           >
-            Cleanup candidates
+            {t('overview.candidates')}
           </button>
           <button
             role="tab"
@@ -42,13 +45,11 @@ export function Explorer({ go }: { go: (p: string) => void }) {
             aria-controls="panel-explorer"
             onClick={() => pick('files')}
           >
-            Files &amp; folders
+            {t('explorer.files')}
           </button>
         </div>
         <p className="muted text-sm">
-          {tab === 'files'
-            ? 'Browse everything on disk, including hidden files. Read-only.'
-            : 'Verified items the scanners recognised, with risk and cleanup eligibility.'}
+          {tab === 'files' ? t('explorer.filesDesc') : t('explorer.candidatesDesc')}
         </p>
       </div>
       <div id="panel-explorer" role="tabpanel" aria-labelledby={`tab-${tab}`}>
@@ -80,6 +81,7 @@ function CandidatesView({
   const [group, setGroup] = useState<'none' | 'category' | 'project'>('none');
   const [view, setView] = useState<'table' | 'treemap'>('table');
   const dp = useDisplayPath();
+  const t = useT();
 
   const rows = useMemo(() => {
     if (!scan) return [];
@@ -116,21 +118,21 @@ function CandidatesView({
       const k =
         group === 'category'
           ? CATEGORY_LABELS[r.category]
-          : (r.project?.name ?? 'Not in a project');
+          : (r.project?.name ?? t('explorer.noProject'));
       m.set(k, [...(m.get(k) ?? []), r]);
     }
     return [...m.entries()]
       .map(([k, items]) => ({ key: k, label: k, items }))
       .sort((a, b) => total(b.items) - total(a.items));
-  }, [rows, group]);
+  }, [rows, group, t]);
 
   if (!scan)
     return (
       <Empty
-        title="No scan results"
+        title={t('common.noScanResults')}
         action={
           <button className="btn btn-primary mt-2" onClick={() => go('scan')}>
-            Start a scan
+            {t('common.startScan')}
           </button>
         }
       />
@@ -140,30 +142,34 @@ function CandidatesView({
   return (
     <div className="flex flex-col gap-4">
       <Section
-        title="Storage explorer"
-        description={`${rows.length} of ${scan.candidates.length} items · ${bytes(total(rows))} on disk`}
+        title={t('explorer.title')}
+        description={t('explorer.count', {
+          n: rows.length,
+          total: scan.candidates.length,
+          size: bytes(total(rows)),
+        })}
       >
         <div className="flex flex-wrap items-end gap-3 text-sm">
           <label className="flex flex-col gap-1">
-            <span className="muted text-xs">Search</span>
+            <span className="muted text-xs">{t('common.search')}</span>
             <input
-              aria-label="Search"
+              aria-label={t('common.search')}
               className="input w-56"
               type="search"
-              placeholder="name, path or scanner"
+              placeholder={t('explorer.searchPlaceholder')}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="muted text-xs">Category</span>
+            <span className="muted text-xs">{t('col.category')}</span>
             <select
-              aria-label="Category"
+              aria-label={t('col.category')}
               className="input"
               value={cat}
               onChange={(e) => setCat(e.target.value)}
             >
-              <option value="">All</option>
+              <option value="">{t('common.all')}</option>
               {DEVELOPER_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
                   {CATEGORY_LABELS[c]}
@@ -172,61 +178,61 @@ function CandidatesView({
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="muted text-xs">Risk</span>
+            <span className="muted text-xs">{t('col.risk')}</span>
             <select
-              aria-label="Risk"
+              aria-label={t('col.risk')}
               className="input"
               value={risk}
               onChange={(e) => setRisk(e.target.value)}
             >
-              <option value="">All</option>
+              <option value="">{t('common.all')}</option>
               {RISKS.map((r) => (
                 <option key={r} value={r}>
-                  {r}
+                  {r === 'protected' ? t('risk.protected') : t(`risk.${r}`)}
                 </option>
               ))}
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="muted text-xs">Minimum size</span>
+            <span className="muted text-xs">{t('explorer.minSize')}</span>
             <select
-              aria-label="Minimum size"
+              aria-label={t('explorer.minSize')}
               className="input"
               value={minSize}
               onChange={(e) => setMinSize(Number(e.target.value))}
             >
               {MIN_SIZES.map((s) => (
                 <option key={s} value={s}>
-                  {s ? `≥ ${bytes(s, 0)}` : 'Any'}
+                  {s ? `≥ ${bytes(s, 0)}` : t('explorer.any')}
                 </option>
               ))}
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="muted text-xs">Sort by</span>
+            <span className="muted text-xs">{t('common.sortBy')}</span>
             <select
-              aria-label="Sort by"
+              aria-label={t('common.sortBy')}
               className="input"
               value={sort}
               onChange={(e) => setSort(e.target.value as SortKey)}
             >
-              <option value="size">Size</option>
-              <option value="name">Name</option>
-              <option value="risk">Risk</option>
-              <option value="modified">Last modified</option>
+              <option value="size">{t('col.size')}</option>
+              <option value="name">{t('projects.sortName')}</option>
+              <option value="risk">{t('col.risk')}</option>
+              <option value="modified">{t('projects.sortModified')}</option>
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="muted text-xs">Group by</span>
+            <span className="muted text-xs">{t('explorer.groupBy')}</span>
             <select
-              aria-label="Group by"
+              aria-label={t('explorer.groupBy')}
               className="input"
               value={group}
               onChange={(e) => setGroup(e.target.value as typeof group)}
             >
-              <option value="none">None</option>
-              <option value="category">Category</option>
-              <option value="project">Project</option>
+              <option value="none">{t('explorer.none')}</option>
+              <option value="category">{t('col.category')}</option>
+              <option value="project">{t('col.project')}</option>
             </select>
           </label>
           <label className="flex items-center gap-2 pb-2">
@@ -235,14 +241,14 @@ function CandidatesView({
               checked={eligibleOnly}
               onChange={(e) => setEligibleOnly(e.target.checked)}
             />{' '}
-            Cleanable only
+            {t('explorer.cleanableOnly')}
           </label>
-          <div className="seg ml-auto mb-0.5" role="group" aria-label="View">
+          <div className="seg ms-auto mb-0.5" role="group" aria-label={t('explorer.viewLabel')}>
             <button aria-pressed={view === 'table'} onClick={() => setView('table')}>
-              Table
+              {t('explorer.table')}
             </button>
             <button aria-pressed={view === 'treemap'} onClick={() => setView('treemap')}>
-              Treemap
+              {t('treemap.label')}
             </button>
           </div>
         </div>
@@ -250,7 +256,7 @@ function CandidatesView({
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <SelectionControls candidates={scan?.candidates ?? []} />
-        <span className="muted">({selectedInView} selected in view)</span>
+        <span className="muted">{t('explorer.selectedInView', { n: selectedInView })}</span>
         <button
           className="btn"
           onClick={() =>
@@ -260,7 +266,7 @@ function CandidatesView({
             ])
           }
         >
-          Select low-risk in view
+          {t('explorer.selectLowRisk')}
         </button>
         <button
           className="btn"
@@ -268,27 +274,27 @@ function CandidatesView({
             setSelection([...selection].filter((id) => !rows.some((r) => r.id === id)))
           }
         >
-          Clear view selection
+          {t('explorer.clearView')}
         </button>
         <button
           className="btn btn-primary"
           disabled={selection.size === 0}
           onClick={() => go('cleanup')}
         >
-          Review cleanup ({selection.size})
+          {t('explorer.reviewCleanup', { n: selection.size })}
         </button>
       </div>
 
       {view === 'treemap' ? (
         <StorageTreemap items={rows} onDetails={setDetail} />
       ) : rows.length === 0 ? (
-        <Empty title="No items match these filters" />
+        <Empty title={t('explorer.noMatch')} />
       ) : (
         groups.map((g) => (
           <section
             key={g.key}
             className="card relative overflow-x-auto"
-            aria-label={g.label || 'Items'}
+            aria-label={g.label || t('col.items')}
           >
             {g.label && (
               <h3
@@ -297,7 +303,7 @@ function CandidatesView({
               >
                 {g.label}{' '}
                 <span className="muted font-normal">
-                  · {g.items.length} items · {bytes(total(g.items))}
+                  · {t('treemap.items', { count: g.items.length })} · {bytes(total(g.items))}
                 </span>
               </h3>
             )}
@@ -305,15 +311,15 @@ function CandidatesView({
               <thead>
                 <tr>
                   <th scope="col" className="w-8">
-                    <span className="sr-only">Select</span>
+                    <span className="sr-only">{t('common.select')}</span>
                   </th>
-                  <th scope="col">Item</th>
-                  <th scope="col">On disk</th>
-                  <th scope="col">Reclaimable</th>
-                  <th scope="col">Risk</th>
-                  <th scope="col">Modified</th>
+                  <th scope="col">{t('col.item')}</th>
+                  <th scope="col">{t('col.onDisk')}</th>
+                  <th scope="col">{t('projects.sortReclaimable')}</th>
+                  <th scope="col">{t('col.risk')}</th>
+                  <th scope="col">{t('col.modified')}</th>
                   <th scope="col">
-                    <span className="sr-only">Details</span>
+                    <span className="sr-only">{t('common.details')}</span>
                   </th>
                 </tr>
               </thead>
@@ -326,11 +332,11 @@ function CandidatesView({
                     <td>
                       <input
                         type="checkbox"
-                        aria-label={`Select ${c.displayName}`}
+                        aria-label={t('common.selectItem', { name: c.displayName })}
                         checked={selection.has(c.id)}
                         disabled={!c.eligible}
                         onChange={(e) => toggle(c.id, e.target.checked)}
-                        title={c.eligible ? undefined : 'Report-only or protected'}
+                        title={c.eligible ? undefined : t('explorer.reportOrProtected')}
                       />
                     </td>
                     <td className="max-w-[420px]">
@@ -338,13 +344,13 @@ function CandidatesView({
                         {c.displayName}
                         {c.personalData && (
                           <span
-                            className="ml-2 rounded border px-1 text-xs font-normal"
+                            className="ms-2 rounded border px-1 text-xs font-normal"
                             style={{ borderColor: 'var(--hair)' }}
                           >
-                            Personal
+                            {t('explorer.personal')}
                           </span>
                         )}
-                        <span className="ml-2 align-middle font-normal">
+                        <span className="ms-2 align-middle font-normal">
                           <OriginBadge id={c.id} />
                         </span>
                       </div>
@@ -363,16 +369,18 @@ function CandidatesView({
                       <RiskBadge risk={c.risk} />
                     </td>
                     <td className="muted whitespace-nowrap text-xs">
-                      {c.modifiedAt ? new Date(c.modifiedAt).toLocaleDateString() : '—'}
+                      {c.modifiedAt
+                        ? new Date(c.modifiedAt).toLocaleDateString(intlLocale(currentLocale()))
+                        : '—'}
                     </td>
                     <td>
                       <span className="flex flex-wrap items-center gap-1">
                         <button
                           className="btn"
                           onClick={() => setDetail(c)}
-                          aria-label={`Details for ${c.displayName}`}
+                          aria-label={t('common.detailsFor', { name: c.displayName })}
                         >
-                          Details
+                          {t('common.details')}
                         </button>
                         <RevealButton path={c.path} name={c.displayName} compact />
                       </span>
@@ -402,6 +410,7 @@ export function CandidateDetails({
   const { toggle, selection } = useStore();
   const dp = useDisplayPath();
   const [msg, setMsg] = useState<{ tone: 'success' | 'warning'; text: string } | null>(null);
+  const t = useT();
   return (
     <Modal
       open={Boolean(c)}
@@ -420,7 +429,7 @@ export function CandidateDetails({
             />
             {c.eligible && (
               <button className="btn btn-primary" onClick={() => toggle(c.id)}>
-                {selection.has(c.id) ? 'Deselect' : 'Select for cleanup'}
+                {selection.has(c.id) ? t('details.deselect') : t('details.select')}
               </button>
             )}
           </>
@@ -433,22 +442,13 @@ export function CandidateDetails({
           <div className="flex flex-wrap gap-2">
             <RiskBadge risk={c.risk} />
             <span className="muted text-xs">{CATEGORY_LABELS[c.category]}</span>
-            {!c.eligible && (
-              <span className="text-xs font-medium">
-                Report only — cannot be cleaned by this tool
-              </span>
-            )}
+            {!c.eligible && <span className="text-xs font-medium">{t('details.reportOnly')}</span>}
           </div>
-          {c.personalData && (
-            <Notice tone="info">
-              Personal data: review this item on its own. It can only be moved to the Trash, never
-              deleted permanently, and is never selected automatically.
-            </Notice>
-          )}
+          {c.personalData && <Notice tone="info">{t('details.personal')}</Notice>}
           <dl className="grid grid-cols-[140px_1fr] gap-x-3 gap-y-2">
-            <dt className="muted">Location</dt>
+            <dt className="muted">{t('details.location')}</dt>
             <dd className="flex flex-wrap items-start gap-2">
-              <span className="break-all font-mono text-xs" data-testid="detail-location">
+              <span className="break-all font-mono text-xs" data-testid="detail-location" dir="ltr">
                 {c.path ? dp(c.path) : c.resourceId}
               </span>
               {c.path && (
@@ -458,92 +458,99 @@ export function CandidateDetails({
                     copyText(c.path!).then((ok) =>
                       setMsg(
                         ok
-                          ? { tone: 'success', text: 'Full path copied to the clipboard' }
-                          : { tone: 'warning', text: 'Could not copy' },
+                          ? { tone: 'success', text: t('details.copied') }
+                          : { tone: 'warning', text: t('details.copyFailed') },
                       ),
                     )
                   }
                 >
-                  Copy path
+                  {t('details.copyPath')}
                 </button>
               )}
             </dd>
-            <dt className="muted">On disk</dt>
+            <dt className="muted">{t('col.onDisk')}</dt>
             <dd>
               {sizeLabel(c)}{' '}
               <span className="muted">
-                (logical {bytes(c.sizes.logicalBytes)}, accuracy {c.sizes.accuracy})
+                {t('details.logical', {
+                  size: bytes(c.sizes.logicalBytes),
+                  accuracy: t(`accuracy.${c.sizes.accuracy}`),
+                })}
               </span>
             </dd>
-            <dt className="muted">Est. reclaimable</dt>
+            <dt className="muted">{t('col.estReclaimable')}</dt>
             <dd>
               {bytes(c.sizes.reclaimableBytes)}
               {c.sizes.sharedBytes > 0 && (
                 <span className="muted">
                   {' '}
-                  · {bytes(c.sizes.sharedBytes)} hard-linked elsewhere (not counted)
+                  · {t('details.hardLinked', { size: bytes(c.sizes.sharedBytes) })}
                 </span>
               )}
             </dd>
-            <dt className="muted">Files</dt>
-            <dd>{c.sizes.fileCount?.toLocaleString() ?? 'unknown'}</dd>
-            <dt className="muted">Last modified</dt>
+            <dt className="muted">{t('details.files')}</dt>
+            <dd>{c.sizes.fileCount?.toLocaleString('en') ?? t('common.unknown')}</dd>
+            <dt className="muted">{t('projects.sortModified')}</dt>
             <dd>{when(c.modifiedAt)}</dd>
-            <dt className="muted">Scanner</dt>
-            <dd>{c.scannerId}</dd>
+            <dt className="muted">{t('col.scanner')}</dt>
+            <dd dir="ltr" className="text-start">
+              {c.scannerId}
+            </dd>
             {c.project && (
               <>
-                <dt className="muted">Project</dt>
+                <dt className="muted">{t('col.project')}</dt>
                 <dd>
                   {c.project.name}{' '}
                   <span className="muted break-all text-xs">{dp(c.project.root)}</span>
                 </dd>
               </>
             )}
-            <dt className="muted">Why</dt>
+            <dt className="muted">{t('details.why')}</dt>
             <dd>{c.reason}</dd>
             {c.confidence && (
               <>
-                <dt className="muted">Confidence</dt>
+                <dt className="muted">{t('details.confidence')}</dt>
                 <dd>
-                  {c.confidence.label} ({c.confidence.score}/100){' '}
-                  <span className="muted text-xs">
-                    heuristic estimate that this is unused; never a certainty
-                  </span>
+                  {t(`confidence.${c.confidence.label}`)} ({c.confidence.score}/100){' '}
+                  <span className="muted text-xs">{t('details.confidenceNote')}</span>
                 </dd>
               </>
             )}
-            <dt className="muted">Evidence</dt>
+            <dt className="muted">{t('details.evidence')}</dt>
             <dd>
-              <ul className="list-disc pl-4">
+              <ul className="list-disc ps-4">
                 {c.evidence.map((e, i) => (
                   <li key={i}>{e}</li>
                 ))}
               </ul>
             </dd>
-            <dt className="muted">Cleanup method</dt>
+            <dt className="muted">{t('details.method')}</dt>
             <dd>
               {c.cleanup.method === 'native' ? (
-                <code>{c.cleanup.native?.preview}</code>
+                <code dir="ltr">{c.cleanup.native?.preview}</code>
               ) : c.cleanup.method === 'trash' ? (
-                'Move to Trash'
+                t('details.moveToTrash')
               ) : c.cleanup.method === 'none' ? (
-                'None (report only)'
+                t('details.noneReportOnly')
+              ) : c.cleanup.method === 'delete' ? (
+                t('details.deletePermanently')
               ) : (
                 c.cleanup.method
               )}
             </dd>
-            <dt className="muted">Regenerate</dt>
+            <dt className="muted">{t('details.regenerate')}</dt>
             <dd>{c.regeneration}</dd>
-            <dt className="muted">Recommendation</dt>
+            <dt className="muted">{t('details.recommendation')}</dt>
             <dd data-testid="recommendation-reason">
-              {c.recommendation.recommended ? '★ Recommended: ' : 'Not recommended: '}
-              {c.recommendation.reason}
+              {c.recommendation.recommended
+                ? `★ ${t('details.recommended')} `
+                : `${t('details.notRecommended')} `}
+              {recommendationReason(c.recommendation.reason)}
             </dd>
           </dl>
           {c.safetyNotes.length > 0 && (
             <Notice tone="warning">
-              <ul className="list-disc pl-4">
+              <ul className="list-disc ps-4">
                 {c.safetyNotes.map((n, i) => (
                   <li key={i}>{n}</li>
                 ))}

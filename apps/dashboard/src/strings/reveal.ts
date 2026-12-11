@@ -1,7 +1,8 @@
+import { t } from '../i18n/core.ts';
+
 /**
- * User-facing text for "reveal in file manager". Kept in one module, keyed by platform,
- * so it can move into the dashboard's translation catalogue (English / Arabic, #76)
- * without touching the components that use it.
+ * User-facing text for "reveal in file manager", keyed by platform. The words come from
+ * the dashboard's translation catalogue (English / Arabic, #76).
  */
 export interface RevealStrings {
   /** Full button label, e.g. in the item details dialog. */
@@ -13,32 +14,18 @@ export interface RevealStrings {
   success: string;
 }
 
-const STRINGS: Record<'darwin' | 'win32' | 'linux', RevealStrings> = {
-  darwin: {
-    label: 'Reveal in Finder',
-    short: 'Reveal',
-    aria: (name) => `Reveal ${name} in Finder`,
-    success: 'Revealed in Finder',
-  },
-  win32: {
-    label: 'Show in File Explorer',
-    short: 'Show',
-    aria: (name) => `Show ${name} in File Explorer`,
-    success: 'Shown in File Explorer',
-  },
-  linux: {
-    label: 'Show in file manager',
-    short: 'Show',
-    aria: (name) => `Show ${name} in the file manager`,
-    success: 'Opened in the file manager',
-  },
-};
+function forPlatform(p: 'darwin' | 'win32' | 'linux'): RevealStrings {
+  return {
+    label: t(`reveal.${p}.label`),
+    short: t(`reveal.${p}.short`),
+    aria: (name) => t(`reveal.${p}.aria`, { name }),
+    success: t(`reveal.${p}.success`),
+  };
+}
 
-export const REVEAL_HINT =
-  'Opens the folder that contains this item, with the item selected. Nothing is opened, moved or deleted.';
-
-export const REVEAL_FAILED = 'Could not open the file manager';
+export const revealHint = () => t('reveal.hint');
+export const revealFailed = () => t('reveal.failed');
 
 export function revealStrings(platform: string | undefined): RevealStrings {
-  return platform === 'darwin' || platform === 'win32' ? STRINGS[platform] : STRINGS.linux;
+  return forPlatform(platform === 'darwin' || platform === 'win32' ? platform : 'linux');
 }

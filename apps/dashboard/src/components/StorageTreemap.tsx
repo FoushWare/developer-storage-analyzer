@@ -4,6 +4,7 @@ import type { Candidate } from '@dsa/contracts';
 import { bytes, CATEGORY_LABELS, FAMILIES, familyOf, type FamilyId } from '../format';
 import { useDisplayPath } from '../privacy';
 import { riskIcon } from './ui';
+import { useI18n, type MessageKey } from '../i18n';
 
 interface Node {
   name: string;
@@ -16,11 +17,11 @@ interface Node {
   [k: string]: unknown;
 }
 
-const RISK_LABEL = {
-  low: 'Low risk',
-  medium: 'Medium risk',
-  high: 'High risk',
-  protected: 'Protected',
+const RISK_LABEL: Record<Candidate['risk'], MessageKey> = {
+  low: 'risk.lowRisk',
+  medium: 'risk.mediumRisk',
+  high: 'risk.highRisk',
+  protected: 'risk.protected',
 };
 
 /**
@@ -36,6 +37,7 @@ export function StorageTreemap({
   onDetails: (c: Candidate) => void;
 }) {
   const dp = useDisplayPath();
+  const { t, dir, locale } = useI18n();
   const [focus, setFocus] = useState<FamilyId | null>(null);
   const byId = useMemo(() => new Map(items.map((c) => [c.id, c])), [items]);
 
@@ -53,7 +55,7 @@ export function StorageTreemap({
           .reduce((a, c) => a + (c.sizes.reclaimableBytes ?? 0), 0),
       };
     }).filter((f) => f.items.length > 0);
-  }, [items]);
+  }, [items, locale]);
 
   const leaf = (c: Candidate, f: (typeof families)[number]): Node => ({
     name: c.displayName,
@@ -76,13 +78,13 @@ export function StorageTreemap({
 
   if (families.length === 0)
     return (
-      <section className="card p-4" aria-label="Treemap">
-        <p className="muted text-sm">Nothing with a known size matches these filters.</p>
+      <section className="card p-4" aria-label={t('treemap.label')}>
+        <p className="muted text-sm">{t('treemap.empty')}</p>
       </section>
     );
 
   return (
-    <section className="card p-4" aria-label="Treemap">
+    <section className="card p-4" aria-label={t('treemap.label')}>
       <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
         <defs>
           <pattern
@@ -99,23 +101,23 @@ export function StorageTreemap({
       </svg>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold">Storage map</h2>
-          <nav aria-label="Treemap level" className="muted mt-0.5 text-sm">
+          <h2 className="text-base font-semibold">{t('treemap.title')}</h2>
+          <nav aria-label={t('treemap.level')} className="muted mt-0.5 text-sm">
             {focused ? (
               <>
                 <button className="linklike" onClick={() => setFocus(null)}>
-                  All storage
+                  {t('treemap.all')}
                 </button>{' '}
                 / <span style={{ color: 'var(--ink)' }}>{focused.label}</span> ·{' '}
                 {bytes(focused.bytes)}
               </>
             ) : (
-              <>Area = size on disk · {bytes(total)} · click a group to zoom in</>
+              <>{t('treemap.hint', { size: bytes(total) })}</>
             )}
           </nav>
         </div>
       </div>
-      <ul className="mb-3 flex flex-wrap gap-2" aria-label="Legend: storage families">
+      <ul className="mb-3 flex flex-wrap gap-2" aria-label={t('treemap.legend')}>
         {families.map((f) => (
           <li key={f.id}>
             <button
@@ -137,20 +139,21 @@ export function StorageTreemap({
             </button>
           </li>
         ))}
-        <li className="chip muted" aria-label="Hatched tiles are report-only">
+        <li className="chip muted" aria-label={t('treemap.hatchedLabel')}>
           <svg width="12" height="10" aria-hidden="true">
             <rect width="12" height="10" rx="2" fill="var(--axis)" />
             <rect width="12" height="10" rx="2" fill="url(#dsa-hatch)" />
           </svg>
-          Hatched = report only
+          {t('treemap.hatched')}
         </li>
       </ul>
       <div
         style={{ height: 460 }}
         role="img"
-        aria-label={`Treemap of ${focused ? focused.label : 'developer storage'}: ${families
-          .map((f) => `${f.label} ${bytes(f.bytes)}`)
-          .join(', ')}. The table view lists the same items.`}
+        aria-label={t('treemap.aria', {
+          what: focused ? focused.label : t('treemap.developerStorage'),
+          list: families.map((f) => `${f.label} ${bytes(f.bytes)}`).join(t('common.listSep')),
+        })}
       >
         <ResponsiveContainer>
           <Treemap
@@ -161,6 +164,8 @@ export function StorageTreemap({
             content={
               <Cell
                 nested={!focused}
+                rtl={dir === 'rtl'}
+                reportOnly={t('treemap.reportOnly')}
                 onFamily={(id) => setFocus(id)}
                 onItem={(id) => {
                   const c = byId.get(id);
@@ -193,24 +198,27 @@ export function StorageTreemap({
                         </div>
                         <div className="muted mb-1 break-all">{dp(c.path ?? c.resourceId)}</div>
                         <div>
-                          {bytes(c.sizes.allocatedBytes)} on disk ·{' '}
+                          {t('treemap.onDisk', { size: bytes(c.sizes.allocatedBytes) })} ·{' '}
                           {c.eligible
-                            ? `${bytes(c.sizes.reclaimableBytes)} est. reclaimable`
-                            : 'report only'}
+                            ? t('treemap.estReclaimable', { size: bytes(c.sizes.reclaimableBytes) })
+                            : t('treemap.reportOnly')}
                         </div>
                         <div className="muted">
-                          {CATEGORY_LABELS[c.category]} · {riskIcon(c.risk)} {RISK_LABEL[c.risk]}
+                          {CATEGORY_LABELS[c.category]} · {riskIcon(c.risk)} {t(RISK_LABEL[c.risk])}
                         </div>
-                        <div className="muted mt-1">Click for details</div>
+                        <div className="muted mt-1">{t('treemap.clickDetails')}</div>
                       </>
                     ) : fam ? (
                       <>
                         <div className="mb-1 text-sm font-semibold">{fam.label}</div>
                         <div>
-                          {fam.items.length} items · {bytes(fam.bytes)} on disk
+                          {t('treemap.items', { count: fam.items.length })} ·{' '}
+                          {t('treemap.onDisk', { size: bytes(fam.bytes) })}
                         </div>
-                        <div className="muted">{bytes(fam.reclaimable)} est. reclaimable</div>
-                        <div className="muted mt-1">Click to zoom in</div>
+                        <div className="muted">
+                          {t('treemap.estReclaimable', { size: bytes(fam.reclaimable) })}
+                        </div>
+                        <div className="muted mt-1">{t('treemap.clickZoom')}</div>
                       </>
                     ) : null}
                   </div>
@@ -237,6 +245,8 @@ function Cell(props: {
   candidateId?: string;
   eligible?: boolean;
   nested: boolean;
+  rtl: boolean;
+  reportOnly: string;
   onFamily: (id: FamilyId) => void;
   onItem: (id: string) => void;
 }) {
@@ -269,6 +279,10 @@ function Cell(props: {
   const maxChars = Math.max(3, Math.floor((width - 16) / 6.4));
   const shown = name.length > maxChars ? `${name.slice(0, maxChars - 1)}…` : name;
   const top = y + 6;
+  // Labels sit in the tile's start corner: top-left in English, top-right in Arabic.
+  const labelW = Math.min(width - 10, Math.max(shown.length, 9) * 6.4 + 10);
+  const boxX = props.rtl ? x + width - 5 - labelW : x + 5;
+  const textX = props.rtl ? x + width - 10 : x + 10;
   return (
     <g
       style={{ cursor: 'pointer' }}
@@ -289,20 +303,20 @@ function Cell(props: {
       {fits && (
         <g pointerEvents="none">
           <rect
-            x={x + 5}
+            x={boxX}
             y={top}
-            width={Math.min(width - 10, Math.max(shown.length, 9) * 6.4 + 10)}
+            width={labelW}
             height={32}
             rx={4}
             fill="var(--surface)"
             fillOpacity={0.9}
           />
-          <text x={x + 10} y={top + 13} fill="var(--ink)" fontSize={11} fontWeight={600}>
+          <text x={textX} y={top + 13} fill="var(--ink)" fontSize={11} fontWeight={600}>
             {shown}
           </text>
-          <text x={x + 10} y={top + 26} fill="var(--ink-2)" fontSize={11}>
+          <text x={textX} y={top + 26} fill="var(--ink-2)" fontSize={11}>
             {bytes(size ?? 0)}
-            {report ? ' · report only' : ''}
+            {report ? ` · ${props.reportOnly}` : ''}
           </text>
         </g>
       )}

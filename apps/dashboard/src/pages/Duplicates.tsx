@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { bytes, duration, when } from '../format';
 import { useDisplayPath } from '../privacy';
 import { Notice, ProgressBar, Section } from '../components/ui';
+import { useT } from '../i18n';
 
 const SIZES = [
   { label: '1 MB', value: 1_000_000 },
@@ -15,6 +16,7 @@ const SIZES = [
 export function Duplicates() {
   const { session } = useStore();
   const display = useDisplayPath();
+  const t = useT();
   const [roots, setRoots] = useState('');
   const [minBytes, setMinBytes] = useState(10_000_000);
   const [running, setRunning] = useState(false);
@@ -40,24 +42,21 @@ export function Duplicates() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Notice tone="info">
-        Finds files with identical content. Files of the same size are read to compare them; nothing
-        is changed, selected or deleted. Links are not followed, hard links to one file count once,
-        and dependency, version-control, credential and private folders are skipped.
-      </Notice>
-      <Section title="Search">
+      <Notice tone="info">{t('dup.notice')}</Notice>
+      <Section title={t('common.search')}>
         <div className="flex flex-wrap items-end gap-3 text-sm">
           <label className="flex min-w-64 flex-1 flex-col gap-1">
-            Folders (one per line)
+            {t('dup.folders')}
             <textarea
               className="input min-h-16 font-mono text-xs"
+              dir="ltr"
               value={roots}
               onChange={(e) => setRoots(e.target.value)}
-              placeholder="Empty: your scan roots"
+              placeholder={t('dup.foldersPlaceholder')}
             />
           </label>
           <label className="flex flex-col gap-1">
-            Smallest file
+            {t('dup.smallest')}
             <select
               className="input"
               value={minBytes}
@@ -71,11 +70,11 @@ export function Duplicates() {
             </select>
           </label>
           <button className="btn btn-primary" onClick={start} disabled={running}>
-            {running ? 'Searching…' : 'Find duplicates'}
+            {running ? t('dup.searching') : t('dup.find')}
           </button>
           {running && (
             <button className="btn" onClick={() => api.cancelDuplicates()}>
-              Cancel
+              {t('common.cancel')}
             </button>
           )}
         </div>
@@ -89,8 +88,17 @@ export function Duplicates() {
       {msg && <Notice tone="info">{msg}</Notice>}
       {report && (
         <Section
-          title={`${report.totals.groups} duplicate group${report.totals.groups === 1 ? '' : 's'} · ${bytes(report.totals.extraBytes)} in extra copies`}
-          description={`${report.status === 'completed' ? 'Complete' : report.status === 'cancelled' ? 'Cancelled: partial result' : 'Stopped early: partial result'} · ${report.stats.filesSeen.toLocaleString()} files looked at · ${when(report.startedAt)} · ${duration(report.durationMs)}`}
+          title={t('dup.title', {
+            count: report.totals.groups,
+            size: bytes(report.totals.extraBytes),
+          })}
+          description={`${
+            report.status === 'completed'
+              ? t('dup.complete')
+              : report.status === 'cancelled'
+                ? t('dup.cancelled')
+                : t('dup.stopped')
+          } · ${t('dup.filesSeen', { n: report.stats.filesSeen.toLocaleString('en') })} · ${when(report.startedAt)} · ${duration(report.durationMs)}`}
         >
           {report.warnings.length > 0 && (
             <Notice tone="warning">
@@ -100,15 +108,15 @@ export function Duplicates() {
             </Notice>
           )}
           {report.groups.length === 0 ? (
-            <p className="muted text-sm">No duplicate files found.</p>
+            <p className="muted text-sm">{t('dup.none')}</p>
           ) : (
-            <table className="data tabular mt-2" aria-label="Duplicate files">
+            <table className="data tabular mt-2" aria-label={t('dup.table')}>
               <thead>
                 <tr>
-                  <th scope="col">Files</th>
-                  <th scope="col">Size each</th>
-                  <th scope="col">Copies</th>
-                  <th scope="col">Extra space</th>
+                  <th scope="col">{t('details.files')}</th>
+                  <th scope="col">{t('dup.sizeEach')}</th>
+                  <th scope="col">{t('dup.copies')}</th>
+                  <th scope="col">{t('dup.extra')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -123,26 +131,28 @@ export function Duplicates() {
                           {g.files.map((f) => (
                             <li key={f.path} className="flex flex-wrap items-center gap-2">
                               <span className="font-mono break-all">{display(f.path)}</span>
-                              <span className="muted">changed {when(f.mtime)}</span>
+                              <span className="muted">
+                                {t('dup.changed', { when: when(f.mtime) })}
+                              </span>
                               {session?.revealSupported && (
                                 <button
                                   className="btn"
                                   onClick={() =>
                                     api
                                       .reveal(f.path)
-                                      .then(() => setMsg('Revealed in Finder'))
+                                      .then(() => setMsg(t('details.revealed')))
                                       .catch((e: Error) => setMsg(e.message))
                                   }
                                 >
-                                  Reveal
+                                  {t('files.reveal')}
                                 </button>
                               )}
                             </li>
                           ))}
                           {g.hardLinks.map((p) => (
                             <li key={p} className="muted">
-                              <span className="font-mono break-all">{display(p)}</span> (hard link:
-                              same data, no extra space)
+                              <span className="font-mono break-all">{display(p)}</span>{' '}
+                              {t('dup.hardLink')}
                             </li>
                           ))}
                         </ul>
