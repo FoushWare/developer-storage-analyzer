@@ -245,8 +245,12 @@ jobs:
               || { echo "npm $(npm --version) is too old for trusted publishing (needs 11.5.1+)"; exit 1; }
             echo "Using OIDC trusted publishing (no token)."
           fi
-          if ! npm publish "./release/$FILE" --tag "$DIST_TAG" --access public --registry="$REGISTRY"; then
+          if ! npm publish "./release/$FILE" --tag "$DIST_TAG" --access public --registry="$REGISTRY" --loglevel=verbose; then
             if [ "$NPM_AUTH" = oidc ]; then
+              # npm logs why the OIDC exchange failed only at verbose level, then reports ENEEDAUTH.
+              # Show those lines from its debug log (npm redacts credentials there).
+              echo "npm's OIDC log lines:"
+              grep -hiE 'oidc|id_token|token exchange|trusted' "$HOME"/.npm/_logs/*-debug-*.log | sed 's/^/  /' | tail -40 || echo "  (none found)"
               echo "::error::OIDC publish failed. Check the trusted publisher on npmjs.com: owner FoushWare, repository developer-storage-analyzer, workflow release.yml, environment npm-release."
             fi
             exit 1
