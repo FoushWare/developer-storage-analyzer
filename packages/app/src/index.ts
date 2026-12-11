@@ -14,6 +14,8 @@ import {
   type PlanRequest,
   type ScanEvent,
   type ScanComparison,
+  type RootCheck,
+  type RootCheckResult,
   type ScanHistoryEntry,
   type ScannerInfo,
   type ScanRequest,
@@ -146,13 +148,173 @@ export class App {
     return value;
   }
 
-  async updateSettings(patch: SettingsPatch): Promise<Settings> {
+  /**
+   * Save settings. New scan roots are checked first (#63): invalid, system and non-folder
+   * entries are refused; duplicates and roots inside another root are dropped; a new root
+   * that is the home folder (or above it) or inside a personal folder needs
+   * `confirmRoots`. Roots never widen what cleanup may touch beyond the safety policy.
+   */
+  async updateSettings(
+    patch: SettingsPatch,
+    opts: { confirmRoots?: boolean } = {},
+  ): Promise<Settings> {
     const current = await this.getSettings();
     const next = Settings.parse({ ...current, ...patch });
-    next.scanRoots = next.scanRoots.map((r) => this.resolveSettingsPath(r));
+    if (patch.scanRoots) {
+      const check = await this.checkScanRoots(patch.scanRoots, current.scanRoots);
+      const bad = check.roots.find((r) =>
+        ['invalid', 'blocked', 'not-directory', 'symlink'].includes(r.status),
+      );
+      if (bad) throw new AppError('invalid-path', `"${bad.input}": ${bad.message}`);
+      if (check.needsConfirmation && !opts.confirmRoots)
+        throw new AppError(
+          'confirmation-required',
+          'Some scan roots include your home folder or personal folders. Confirm them to save.',
+          409,
+        );
+      next.scanRoots = check.effective;
+    } else {
+      next.scanRoots = next.scanRoots.map((r) => this.resolveSettingsPath(r));
+    }
     next.exclusions = next.exclusions.map((r) => this.resolveSettingsPath(r));
     await this.settingsStore.save(next);
     return next;
+  }
+
+  /**
+   * Read-only check of scan-root entries (lstat and opening the folder; nothing is
+   * read or followed). `saved` are roots already approved, which need no new consent.
+   */
+  async checkScanRoots(
+    inputs: readonly string[],
+    saved?: readonly string[],
+  ): Promise<RootCheckResult> {
+    const approved = new Set(saved ?? (await this.getSettings()).scanRoots);
+    const home = this.platform.homeDir;
+    const fold = (p: string) => (this.platform.platform === 'linux' ? p : p.toLowerCase());
+    const blocked = [
+      '/System',
+      '/usr',
+      '/bin',
+      '/sbin',
+      '/etc',
+      '/dev',
+      '/proc',
+      '/sys',
+      '/boot',
+      '/cores',
+    ];
+    const broadExact = [
+      '/Users',
+      '/home',
+      '/Volumes',
+      '/Library',
+      '/Applications',
+      '/opt',
+      '/var',
+      '/private',
+      '/mnt',
+      '/media',
+    ];
+    const personal = this.platform.defaultExclusions();
+    const roots: RootCheck[] = [];
+    for (const raw of inputs) {
+      const input = raw.trim();
+      const base: RootCheck = {
+        input,
+        path: null,
+        status: 'ok',
+        sensitivity: 'normal',
+        overlap: null,
+        message: null,
+      };
+      let p: string;
+      try {
+        p = this.resolveSettingsPath(input);
+      } catch (err) {
+        roots.push({ ...base, status: 'invalid', message: (err as Error).message });
+        continue;
+      }
+      const r: RootCheck = { ...base, path: p };
+      roots.push(r);
+      const inHome = isWithin(p, home);
+      if (p === path.parse(p).root || (!inHome && blocked.some((b) => isWithin(p, b)))) {
+        r.status = 'blocked';
+        r.message = 'System location: not scanned.';
+        continue;
+      }
+      if (isWithin(home, p) || broadExact.includes(p)) {
+        r.sensitivity = 'broad';
+        r.message = 'Covers your whole home folder or more: slow, and includes personal files.';
+      } else if (personal.some((x) => isWithin(p, x))) {
+        r.sensitivity = 'personal';
+        r.message = 'Inside a personal folder that is normally excluded.';
+      }
+      try {
+        const st = await fs.lstat(p);
+        if (st.isSymbolicLink()) {
+          r.status = 'symlink';
+          r.message = 'Is a symbolic link; links are not followed. Add the real folder instead.';
+        } else if (!st.isDirectory()) {
+          r.status = 'not-directory';
+          r.message = 'Not a folder.';
+        } else {
+          const dir = await fs.opendir(p);
+          await dir.close();
+        }
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException).code;
+        if (code === 'ENOENT' || code === 'ENOTDIR') {
+          r.status = 'missing';
+          r.message =
+            'Not found right now (for example an unplugged drive). It is kept and skipped when absent.';
+        } else if (code === 'EACCES' || code === 'EPERM') {
+          r.status = 'permission-denied';
+          r.message =
+            this.platform.platform === 'darwin'
+              ? 'macOS blocked access. Allow your terminal app in System Settings › Privacy & Security › Files and Folders (or Full Disk Access), or remove this root.'
+              : 'Permission denied: this folder cannot be listed.';
+        } else {
+          r.status = 'invalid';
+          r.message = (err as Error).message;
+        }
+      }
+    }
+    // Overlaps, among entries that can be saved.
+    const usable = roots.filter(
+      (r) => r.path && ['ok', 'missing', 'permission-denied'].includes(r.status),
+    );
+    for (const r of usable) {
+      const dup = usable.find((o) => o !== r && fold(o.path!) === fold(r.path!));
+      if (dup && usable.indexOf(dup) < usable.indexOf(r)) {
+        r.overlap = { kind: 'duplicate', other: dup.path! };
+        continue;
+      }
+      const parent = usable.find(
+        (o) => o !== r && fold(o.path!) !== fold(r.path!) && isWithin(fold(r.path!), fold(o.path!)),
+      );
+      if (parent) {
+        r.overlap = { kind: 'inside', other: parent.path! };
+        continue;
+      }
+      const child = usable.find(
+        (o) => o !== r && fold(o.path!) !== fold(r.path!) && isWithin(fold(o.path!), fold(r.path!)),
+      );
+      if (child) r.overlap = { kind: 'contains', other: child.path! };
+    }
+    const effective = usable
+      .filter((r) => !r.overlap || r.overlap.kind === 'contains')
+      .map((r) => r.path!);
+    return {
+      roots,
+      effective,
+      needsConfirmation: usable.some(
+        (r) => r.sensitivity !== 'normal' && !approved.has(r.path!) && effective.includes(r.path!),
+      ),
+      hasErrors: roots.some((r) =>
+        ['invalid', 'blocked', 'not-directory', 'symlink'].includes(r.status),
+      ),
+    };
   }
 
   /**

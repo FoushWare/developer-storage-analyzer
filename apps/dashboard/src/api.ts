@@ -5,6 +5,7 @@ import type {
   ExecutionReport,
   History,
   ScanComparison,
+  RootCheckResult,
   PlanRequest,
   ScannerInfo,
   ScanRequest,
@@ -69,7 +70,10 @@ export const api = {
   },
   csrf: () => csrf,
   settings: () => request<Settings>('GET', '/api/settings'),
-  saveSettings: (patch: SettingsPatch) => request<Settings>('PUT', '/api/settings', patch),
+  saveSettings: (patch: SettingsPatch, opts: { confirmRoots?: boolean } = {}) =>
+    request<Settings>('PUT', `/api/settings${opts.confirmRoots ? '?confirmRoots=1' : ''}`, patch),
+  checkRoots: (roots: string[]) =>
+    request<RootCheckResult>('POST', '/api/settings/check-roots', { roots }),
   scanners: () => request<ScannerInfo[]>('GET', '/api/scanners'),
   disk: () => request<DiskUsage | null>('GET', '/api/disk'),
   autoScan: () => request<AutoScanStatus>('POST', '/api/scans/auto', {}),

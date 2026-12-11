@@ -1,8 +1,58 @@
 import { useEffect, useState } from 'react';
-import type { Settings } from '@dsa/contracts';
+import type { RootCheck, RootCheckResult, Settings } from '@dsa/contracts';
+import { api } from '../api';
 import { useStore } from '../store';
 import { tildify } from '../format';
-import { Notice, Section } from '../components/ui';
+import { Modal, Notice, Section } from '../components/ui';
+
+const STATUS_LABEL: Record<RootCheck['status'], string> = {
+  ok: 'OK',
+  missing: 'Not found now',
+  'not-directory': 'Not a folder',
+  symlink: 'Symbolic link',
+  'permission-denied': 'No permission',
+  invalid: 'Invalid',
+  blocked: 'Not allowed',
+};
+
+function RootCheckList({ check, home }: { check: RootCheckResult; home: string }) {
+  return (
+    <ul
+      className="mt-2 flex flex-col gap-1 text-xs"
+      aria-label="Scan root check"
+      data-testid="root-check"
+    >
+      {check.roots.map((r, i) => {
+        const bad = ['invalid', 'blocked', 'not-directory', 'symlink'].includes(r.status);
+        const warn = r.status !== 'ok' || r.sensitivity !== 'normal' || r.overlap;
+        return (
+          <li key={`${i}-${r.input}`} className="flex gap-2">
+            <span
+              aria-hidden="true"
+              style={{ color: bad ? 'var(--critical)' : warn ? 'var(--warning)' : 'var(--good)' }}
+            >
+              {bad ? '✗' : warn ? '!' : '✓'}
+            </span>
+            <span className="min-w-0">
+              <span className="font-mono">{r.path ? tildify(r.path, home) : r.input}</span>{' '}
+              <span className="muted">· {STATUS_LABEL[r.status]}</span>
+              {r.message && <span className="muted block">{r.message}</span>}
+              {r.overlap && (
+                <span className="muted block">
+                  {r.overlap.kind === 'duplicate'
+                    ? 'Listed twice: kept once.'
+                    : r.overlap.kind === 'inside'
+                      ? `Already covered by ${tildify(r.overlap.other, home)}: not saved separately.`
+                      : `Covers ${tildify(r.overlap.other, home)}, which is dropped.`}
+                </span>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 const lines = (s: string) =>
   s
@@ -16,6 +66,11 @@ export function SettingsPage() {
   const [roots, setRoots] = useState('');
   const [excl, setExcl] = useState('');
   const [status, setStatus] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [check, setCheck] = useState<RootCheckResult | null>(null);
+  const [consent, setConsent] = useState<{ open: boolean; agreed: boolean }>({
+    open: false,
+    agreed: false,
+  });
   const home = session?.homeDir ?? '';
   useEffect(() => {
     setDraft(settings);
@@ -70,16 +125,41 @@ export function SettingsPage() {
     </ul>
   );
 
+  const save = async (confirmRoots: boolean) => {
+    try {
+      const { schemaVersion: _s, ...rest } = draft;
+      await saveSettings(
+        { ...rest, scanRoots: lines(roots), exclusions: lines(excl) },
+        { confirmRoots },
+      );
+      setTheme(draft.theme);
+      setStatus({ tone: 'success', text: 'Settings saved.' });
+    } catch (err) {
+      setStatus({ tone: 'error', text: (err as Error).message });
+    }
+  };
+  const sensitive = check?.roots.filter(
+    (r) => r.sensitivity !== 'normal' && r.path && check.effective.includes(r.path),
+  );
+
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={async (e) => {
         e.preventDefault();
+        setStatus(null);
         try {
-          const { schemaVersion: _s, ...rest } = draft;
-          await saveSettings({ ...rest, scanRoots: lines(roots), exclusions: lines(excl) });
-          setTheme(draft.theme);
-          setStatus({ tone: 'success', text: 'Settings saved.' });
+          const c = await api.checkRoots(lines(roots));
+          setCheck(c.roots.length ? c : null);
+          if (c.hasErrors) {
+            setStatus({ tone: 'error', text: 'Fix the scan roots marked ✗ before saving.' });
+            return;
+          }
+          if (c.needsConfirmation) {
+            setConsent({ open: true, agreed: false });
+            return;
+          }
+          await save(false);
         } catch (err) {
           setStatus({ tone: 'error', text: (err as Error).message });
         }
@@ -97,8 +177,10 @@ export function SettingsPage() {
               placeholder="~/Projects"
             />
             <span className="muted text-xs">
-              Empty: use common folders such as ~/Projects, ~/Developer, ~/code.
+              Empty: use common folders such as ~/Projects, ~/Developer, ~/code. Roots are checked
+              when you save; links are not followed and system folders are not allowed.
             </span>
+            {check && <RootCheckList check={check} home={home} />}
           </label>
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium">Excluded folders (one per line)</span>
@@ -282,6 +364,54 @@ export function SettingsPage() {
           Save settings
         </button>
       </div>
+      <Modal
+        open={consent.open}
+        onClose={() => setConsent({ open: false, agreed: false })}
+        title="Scan these folders?"
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setConsent({ open: false, agreed: false })}
+              autoFocus
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!consent.agreed}
+              onClick={async () => {
+                setConsent({ open: false, agreed: false });
+                await save(true);
+              }}
+            >
+              Save scan roots
+            </button>
+          </>
+        }
+      >
+        <p>These roots include your home folder or personal folders that are normally skipped:</p>
+        <ul className="my-2 list-disc ps-5 font-mono text-xs">
+          {sensitive?.map((r) => (
+            <li key={r.path}>{tildify(r.path!, home)}</li>
+          ))}
+        </ul>
+        <p className="text-sm">
+          Scanning only reads folder names and sizes, never file contents. Items found there follow
+          the same safety rules as everywhere else: personal files, source code and credentials are
+          never cleanup candidates. Scans can take much longer.
+        </p>
+        <label className="mt-2 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={consent.agreed}
+            onChange={(e) => setConsent({ open: true, agreed: e.target.checked })}
+          />
+          I want these folders scanned
+        </label>
+      </Modal>
     </form>
   );
 }
