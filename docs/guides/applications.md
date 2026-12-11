@@ -46,8 +46,8 @@ Approved removal policy (maintainer decision, 2026-12-11):
    - it is the same bundle you reviewed (same device and inode), not a link;
    - it is owned by you, in a folder you can write to;
    - it is not running, and still passes every rule above.
-   Anything else is skipped with the reason.
-5. The bundle is **moved to your Trash** (Finder's *Put Back* restores it). Nothing is deleted for good,
+     Anything else is skipped with the reason.
+5. The bundle is **moved to your Trash** (Finder's _Put Back_ restores it). Nothing is deleted for good,
    no app is quit, `sudo` is never used, and the app's data in `~/Library` is left in place.
 
 Space is freed only when you empty the Trash. If the Trash is on another disk, the move fails and
