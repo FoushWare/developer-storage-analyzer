@@ -9,6 +9,7 @@
   },
   "files": [
     "dist",
+    "docs/images/readme",
     "README.md",
     "LICENSE",
     "CHANGELOG.md",
