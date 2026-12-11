@@ -230,7 +230,20 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       case 'GET /api/settings':
         return send(res, 200, await app.getSettings());
       case 'PUT /api/settings':
-        return send(res, 200, await app.updateSettings(parse(SettingsPatch, await readJson(req))));
+        return send(
+          res,
+          200,
+          await app.updateSettings(parse(SettingsPatch, await readJson(req)), {
+            confirmRoots: url.searchParams.get('confirmRoots') === '1',
+          }),
+        );
+      case 'POST /api/settings/check-roots': {
+        const { roots } = parse(
+          z.object({ roots: z.array(z.string().max(4096)).max(64) }),
+          await readJson(req),
+        );
+        return send(res, 200, await app.checkScanRoots(roots));
+      }
       case 'GET /api/scanners':
         return send(res, 200, app.listScanners(await app.getSettings()));
       case 'GET /api/disk':

@@ -487,6 +487,46 @@ export const SettingsPatch = z.object(
   ),
 ) as unknown as z.ZodType<SettingsPatch>;
 
+/** Result of checking one scan-root entry before it is saved (#63). */
+export const RootCheck = z.object({
+  input: z.string(),
+  /** Absolute, normalised path; null when the entry is not a usable path. */
+  path: z.string().nullable(),
+  /**
+   * ok · missing (not there now, e.g. an unplugged drive; kept) · not-directory · symlink
+   * (not followed) · permission-denied (the OS refused to list it) · invalid (not a path)
+   * · blocked (system location, never scanned).
+   */
+  status: z.enum([
+    'ok',
+    'missing',
+    'not-directory',
+    'symlink',
+    'permission-denied',
+    'invalid',
+    'blocked',
+  ]),
+  /** broad: the home folder or above it · personal: inside a personal folder. Both need consent. */
+  sensitivity: z.enum(['normal', 'broad', 'personal']),
+  /** duplicate / inside: already covered by `other` and dropped on save · contains: covers `other`. */
+  overlap: z
+    .object({ kind: z.enum(['duplicate', 'inside', 'contains']), other: z.string() })
+    .nullable(),
+  message: z.string().nullable(),
+});
+export type RootCheck = z.infer<typeof RootCheck>;
+
+export const RootCheckResult = z.object({
+  roots: z.array(RootCheck),
+  /** Roots that would be saved (valid, not blocked, overlaps collapsed), in order. */
+  effective: z.array(z.string()),
+  /** True when a new root is broad or personal and must be confirmed explicitly. */
+  needsConfirmation: z.boolean(),
+  /** True when an entry cannot be saved (invalid, blocked or not a folder). */
+  hasErrors: z.boolean(),
+});
+export type RootCheckResult = z.infer<typeof RootCheckResult>;
+
 export const ScanHistoryEntry = z.object({
   scanId: z.string(),
   startedAt: z.string(),

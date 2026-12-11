@@ -329,6 +329,29 @@ test('settings can be changed and persisted', async ({ page }) => {
   await shot(page, 'settings');
 });
 
+test('scan roots are checked, and sensitive roots need consent (#63)', async ({ page }) => {
+  await page.goto('/#/settings');
+  const roots = page.getByLabel('Scan roots (one per line)');
+  const before = await roots.inputValue();
+  await roots.fill('/usr\n~/Projects');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('Fix the scan roots marked ✗ before saving.')).toBeVisible();
+  const check = page.getByTestId('root-check');
+  await expect(check).toContainText('Not allowed');
+  await expect(check).toContainText('System location: not scanned.');
+
+  await roots.fill('~\n~/Projects');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Scan these folders?' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Save scan roots' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByTestId('root-check')).toContainText('Already covered by ~');
+  // Nothing was saved.
+  await page.reload();
+  await expect(page.getByLabel('Scan roots (one per line)')).toHaveValue(before);
+});
+
 test('privacy: the dashboard only talks to the local server', async ({ page }) => {
   const external: string[] = [];
   page.on('request', (r) => {

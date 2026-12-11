@@ -57,6 +57,24 @@ The Overview keeps five figures apart: **1 Storage discovered**, **2 Estimated r
 
 ![Overview](../screenshots/overview-light.png)
 
+## Scan roots
+
+**Settings → Scan locations → Scan roots** lists the folders searched for projects (one per line; empty
+uses common folders such as `~/Projects`). Each entry is checked when you save, read-only: the folder is
+looked up and opened, nothing inside is read and links are not followed.
+
+| Check                                                                                                 | Result                                                     |
+| ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Not an absolute or `~/` path, a file, or a symbolic link                                              | Refused; add the real folder instead                       |
+| `/`, or a system location such as `/usr`, `/System`, `/etc`                                           | Refused                                                    |
+| Not found right now (for example an unplugged drive)                                                  | Kept; skipped while absent                                 |
+| The operating system refuses to list it                                                               | Kept, with how to allow access (macOS: Privacy & Security) |
+| Listed twice, or inside another root                                                                  | Saved once / dropped, since the outer root covers it       |
+| Your home folder or above it, or inside a personal folder (Documents, Desktop, Downloads, Library, …) | Needs an explicit confirmation the first time              |
+
+Adding a root never relaxes the cleanup rules: personal files, source code, credentials and protected
+locations stay ineligible wherever they are found.
+
 ## Files & folders
 
 A genuine, **read-only** filesystem view. It starts in your first scan root and can go up to your home folder; other scan roots appear under **Location**.
