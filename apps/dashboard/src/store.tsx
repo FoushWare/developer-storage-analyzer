@@ -23,6 +23,7 @@ import type {
   ScanWarning,
   Settings,
 } from '@dsa/contracts';
+import { t } from './i18n';
 import { api, ApiError, type SessionInfo } from './api';
 
 export interface LiveScan {
@@ -277,7 +278,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           setLaunch(st);
           if ((st.state === 'started' || st.state === 'running') && st.scanId) showLive(st.scanId);
         } catch (e) {
-          setError(`Automatic scan did not start: ${(e as Error).message}`);
+          setError(t('overview.autoScanFailed', { message: (e as Error).message }));
         }
       })
       .catch((e) =>

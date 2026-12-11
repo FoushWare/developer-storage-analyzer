@@ -5,6 +5,8 @@ import { useDisplayPath } from '../privacy';
 import { DEVELOPER_CATEGORIES, bytes, CATEGORY_LABELS, duration } from '../format';
 import { Notice, Section } from '../components/ui';
 import { LiveScanPanel } from '../components/LiveScan';
+import { useT } from '../i18n';
+import { scanStatusLabel } from '../serverText';
 
 export function Scan() {
   const { live, startScan, scan, error, settings } = useStore();
@@ -12,6 +14,7 @@ export function Scan() {
   const [newRoot, setNewRoot] = useState('');
   const [cats, setCats] = useState<string[]>([]);
   const dp = useDisplayPath();
+  const t = useT();
 
   useEffect(() => {
     api.defaultRoots().then((r) => setRoots(r.roots));
@@ -21,10 +24,7 @@ export function Scan() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Section
-        title="Scan locations"
-        description="Folders searched for development projects. Known caches (npm, Xcode, Homebrew, …) are always checked in their standard locations."
-      >
+      <Section title={t('scanPage.locations')} description={t('scanPage.locationsDesc')}>
         <ul className="flex flex-col gap-2">
           {roots.map((r) => (
             <li
@@ -32,14 +32,16 @@ export function Scan() {
               className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"
               style={{ borderColor: 'var(--hair)' }}
             >
-              <code className="truncate">{dp(r)}</code>
+              <code className="truncate" dir="ltr">
+                {dp(r)}
+              </code>
               <button
                 className="btn"
                 disabled={running}
                 onClick={() => setRoots(roots.filter((x) => x !== r))}
-                aria-label={`Remove ${r}`}
+                aria-label={t('scanPage.removeAria', { path: dp(r) })}
               >
-                Remove
+                {t('common.remove')}
               </button>
             </li>
           ))}
@@ -54,31 +56,29 @@ export function Scan() {
           }}
         >
           <label htmlFor="new-root" className="sr-only">
-            Add a folder to scan
+            {t('scanPage.addLabel')}
           </label>
           <input
             id="new-root"
             className="input flex-1"
+            dir="ltr"
             placeholder="~/Projects or /Volumes/Work/code"
             value={newRoot}
             onChange={(e) => setNewRoot(e.target.value)}
             disabled={running}
           />
           <button className="btn" type="submit" disabled={running || !newRoot.trim()}>
-            Add folder
+            {t('scanPage.addFolder')}
           </button>
         </form>
       </Section>
 
-      <Section
-        title="Scanner categories"
-        description="Leave all unchecked to run every enabled scanner."
-      >
+      <Section title={t('scanPage.categories')} description={t('scanPage.categoriesDesc')}>
         <fieldset
           className="grid grid-cols-2 gap-2 text-sm md:grid-cols-3 lg:grid-cols-5"
           disabled={running}
         >
-          <legend className="sr-only">Categories</legend>
+          <legend className="sr-only">{t('col.category')}</legend>
           {DEVELOPER_CATEGORIES.filter((c) => c !== 'other').map((c) => (
             <label key={c} className="flex items-center gap-2">
               <input
@@ -97,8 +97,8 @@ export function Scan() {
       {error && <Notice tone="error">{error}</Notice>}
 
       <Section
-        title={running ? 'Scanning…' : 'Run a scan'}
-        description="Read-only. Nothing is modified."
+        title={running ? t('scanPage.scanning') : t('scanPage.run')}
+        description={t('scanPage.readOnly')}
         actions={
           running ? null : (
             <button
@@ -106,7 +106,7 @@ export function Scan() {
               onClick={() => startScan(roots, cats)}
               disabled={roots.length === 0}
             >
-              Start scan
+              {t('scanPage.start')}
             </button>
           )
         }
@@ -116,7 +116,7 @@ export function Scan() {
         ) : scan ? (
           <ScanOutcome />
         ) : (
-          <p className="muted text-sm">No scan has been run yet.</p>
+          <p className="muted text-sm">{t('scanPage.none')}</p>
         )}
       </Section>
     </div>
@@ -125,31 +125,30 @@ export function Scan() {
 
 function ScanOutcome() {
   const { scan, lateCancel } = useStore();
-  if (!scan) return null;
   const dp = useDisplayPath();
+  const t = useT();
+  if (!scan) return null;
   const permission = scan.warnings.filter((w) => w.code === 'permission-denied');
   const errors = scan.scanners.filter((s) => s.status === 'error');
   return (
     <div className="flex flex-col gap-3 text-sm">
       <Notice tone={scan.status === 'completed' && !scan.partial ? 'success' : 'warning'}>
-        Last scan {scan.status}
-        {scan.partial ? ' with partial results' : ''} in {duration(scan.durationMs)}:{' '}
-        {scan.totals.candidateCount} items, {bytes(scan.totals.allocatedBytes)} on disk,{' '}
-        {bytes(scan.totals.reclaimableBytes)} estimated reclaimable.
+        {t(scan.partial ? 'scanPage.outcomePartial' : 'scanPage.outcome', {
+          status: scanStatusLabel(scan.status),
+          duration: duration(scan.durationMs),
+          count: scan.totals.candidateCount,
+          size: bytes(scan.totals.allocatedBytes),
+          reclaimable: bytes(scan.totals.reclaimableBytes),
+        })}
       </Notice>
       {(lateCancel === scan.scanId ||
         scan.warnings.some((w) => w.message.startsWith('Cancel arrived after'))) && (
-        <Notice tone="info">
-          Cancel arrived after the scan had finished, so it was not applied. These results are
-          complete.
-        </Notice>
+        <Notice tone="info">{t('overview.lateCancel')}</Notice>
       )}
       {permission.length > 0 && (
         <Notice tone="warning">
-          {permission.length} location(s) could not be read (permission denied). On macOS, protected
-          folders need Full Disk Access for your terminal; the scan never requests elevated
-          privileges.
-          <ul className="muted mt-1 text-xs">
+          {t('scanPage.permission', { count: permission.length })}
+          <ul className="muted mt-1 text-xs" dir="ltr">
             {permission.slice(0, 10).map((w, i) => (
               <li key={i}>{dp(w.path)}</li>
             ))}
@@ -158,24 +157,24 @@ function ScanOutcome() {
       )}
       {errors.length > 0 && (
         <Notice tone="error">
-          Scanner errors: {errors.map((e) => `${e.name}: ${e.message}`).join('; ')}
+          {t('scanPage.errors')} {errors.map((e) => `${e.name}: ${e.message}`).join('; ')}
         </Notice>
       )}
       <table className="data">
-        <caption className="sr-only">Scanner status</caption>
+        <caption className="sr-only">{t('scanPage.scannerStatus')}</caption>
         <thead>
           <tr>
-            <th scope="col">Scanner</th>
-            <th scope="col">Status</th>
-            <th scope="col">Items</th>
-            <th scope="col">Note</th>
+            <th scope="col">{t('col.scanner')}</th>
+            <th scope="col">{t('col.status')}</th>
+            <th scope="col">{t('col.items')}</th>
+            <th scope="col">{t('col.note')}</th>
           </tr>
         </thead>
         <tbody>
           {scan.scanners.map((s) => (
             <tr key={s.id}>
               <td>{s.name}</td>
-              <td>{s.status}</td>
+              <td>{scanStatusLabel(s.status)}</td>
               <td className="tabular">{s.candidateCount}</td>
               <td className="muted">{s.message ?? ''}</td>
             </tr>

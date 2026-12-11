@@ -5,6 +5,7 @@ import { useDisplayPath } from '../privacy';
 import { bytes, CATEGORY_LABELS, sizeLabel, when } from '../format';
 import { Empty, Notice, RiskBadge, Section } from '../components/ui';
 import { CandidateDetails } from './Explorer';
+import { useT } from '../i18n';
 
 /**
  * Personal files are a separate, opt-in review flow: nothing is preselected, there is no
@@ -17,21 +18,21 @@ export function Personal({ go }: { go: (p: string) => void }) {
   const enabled = optIn.filter((s) => s.enabled && s.supported);
   const items = (scan?.candidates ?? []).filter((c) => c.personalData);
   const dp = useDisplayPath();
+  const t = useT();
 
   return (
     <div className="flex flex-col gap-4">
       <Notice tone="info">
-        These are your own files, not developer caches. They are found only by scanners you turn on,
-        are never selected automatically, cannot be selected in bulk, and can only be moved to the
-        Trash. Use <strong>Reveal in Finder</strong> to look before you decide.
+        {t('personal.notice')} <strong>{t('personal.reveal')}</strong>
+        {t('personal.noticeEnd')}
       </Notice>
 
       <Section
-        title="Opt-in scanners"
-        description="Off by default. Turn them on in Settings, then run a scan."
+        title={t('personal.optIn')}
+        description={t('personal.optInDesc')}
         actions={
           <button className="btn" onClick={() => go('settings')}>
-            Open settings
+            {t('personal.openSettings')}
           </button>
         }
       >
@@ -40,11 +41,11 @@ export function Personal({ go }: { go: (p: string) => void }) {
             <li key={s.id}>
               <strong>{s.name}</strong>:{' '}
               {!s.supported ? (
-                <span className="muted">not supported on this platform</span>
+                <span className="muted">{t('personal.notSupported')}</span>
               ) : s.enabled ? (
-                <span>on</span>
+                <span>{t('common.on')}</span>
               ) : (
-                <span className="muted">off</span>
+                <span className="muted">{t('common.off')}</span>
               )}
               <span className="muted block text-xs">{s.description}</span>
             </li>
@@ -54,35 +55,35 @@ export function Personal({ go }: { go: (p: string) => void }) {
 
       {items.length === 0 ? (
         <Empty
-          title="No personal files to review"
+          title={t('personal.none')}
           action={
             enabled.length === 0 ? (
-              <p className="muted text-sm">Turn on a personal-files scanner in Settings first.</p>
+              <p className="muted text-sm">{t('personal.turnOnFirst')}</p>
             ) : (
               <button className="btn btn-primary mt-2" onClick={() => go('scan')}>
-                Run a scan
+                {t('scanPage.run')}
               </button>
             )
           }
         />
       ) : (
         <Section
-          title={`Personal files (${items.length})`}
-          description={`${bytes(scan?.totals.personal.allocatedBytes)} on disk · not included in developer totals`}
+          title={t('personal.title', { n: items.length })}
+          description={t('personal.desc', { size: bytes(scan?.totals.personal.allocatedBytes) })}
         >
           <table className="data tabular">
             <thead>
               <tr>
                 <th scope="col" className="w-8">
-                  <span className="sr-only">Select</span>
+                  <span className="sr-only">{t('common.select')}</span>
                 </th>
-                <th scope="col">Item</th>
-                <th scope="col">Type</th>
-                <th scope="col">On disk</th>
-                <th scope="col">Risk</th>
-                <th scope="col">Modified</th>
+                <th scope="col">{t('col.item')}</th>
+                <th scope="col">{t('col.type')}</th>
+                <th scope="col">{t('col.onDisk')}</th>
+                <th scope="col">{t('col.risk')}</th>
+                <th scope="col">{t('col.modified')}</th>
                 <th scope="col">
-                  <span className="sr-only">Details</span>
+                  <span className="sr-only">{t('common.details')}</span>
                 </th>
               </tr>
             </thead>
@@ -92,11 +93,11 @@ export function Personal({ go }: { go: (p: string) => void }) {
                   <td>
                     <input
                       type="checkbox"
-                      aria-label={`Select ${c.displayName}`}
+                      aria-label={t('common.selectItem', { name: c.displayName })}
                       checked={selection.has(c.id)}
                       disabled={!c.eligible}
                       onChange={(e) => toggle(c.id, e.target.checked)}
-                      title={c.eligible ? 'Trash only' : 'Report-only: manage it outside this tool'}
+                      title={c.eligible ? t('personal.trashOnly') : t('personal.reportOnly')}
                     />
                   </td>
                   <td className="max-w-[420px]">
@@ -116,9 +117,9 @@ export function Personal({ go }: { go: (p: string) => void }) {
                     <button
                       className="btn"
                       onClick={() => setDetail(c)}
-                      aria-label={`Details for ${c.displayName}`}
+                      aria-label={t('common.detailsFor', { name: c.displayName })}
                     >
-                      Details
+                      {t('common.details')}
                     </button>
                   </td>
                 </tr>

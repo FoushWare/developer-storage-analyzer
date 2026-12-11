@@ -1,6 +1,7 @@
 import type { ExecutionReport } from '@dsa/contracts';
 import { bytes } from '../format';
 import { Stat } from './ui';
+import { ltr, t, useT } from '../i18n';
 
 type Breakdown = ExecutionReport['breakdown'];
 
@@ -15,26 +16,30 @@ export function RecoveryBreakdown({
   compact?: boolean;
 }) {
   const freed = breakdown.deletedBytes + breakdown.toolCleanedBytes;
+  useT(); // re-render on language change
   return (
     <div className={`grid gap-2 ${compact ? 'grid-cols-2' : 'sm:grid-cols-3'}`}>
       <Stat
-        label="Moved to Trash"
+        label={t('recovery.movedToTrash')}
         value={bytes(breakdown.movedToTrashBytes)}
-        hint="Not freed yet: empty the Trash to release this space"
+        hint={t('recovery.movedToTrashHint')}
       />
       <Stat
-        label="Freed (estimated)"
+        label={t('recovery.freed')}
         value={bytes(freed)}
         hint={
           breakdown.toolCleanedBytes > 0
-            ? `${bytes(breakdown.deletedBytes)} deleted · ${bytes(breakdown.toolCleanedBytes)} by tools`
-            : 'Permanently deleted items'
+            ? t('recovery.freedSplit', {
+                deleted: bytes(breakdown.deletedBytes),
+                tools: bytes(breakdown.toolCleanedBytes),
+              })
+            : t('recovery.permanentlyDeleted')
         }
       />
       <Stat
-        label="Measured free-space change"
+        label={t('recovery.measured')}
         value={measuredLabel(measured)}
-        hint="From the disk itself; Trash, snapshots and other apps affect it"
+        hint={t('recovery.measuredHint')}
       />
     </div>
   );
@@ -43,9 +48,10 @@ export function RecoveryBreakdown({
 /** Short text form for tables. */
 export function recoverySummary(breakdown: Breakdown): string {
   const parts: string[] = [];
-  if (breakdown.movedToTrashBytes) parts.push(`${bytes(breakdown.movedToTrashBytes)} to Trash`);
+  if (breakdown.movedToTrashBytes)
+    parts.push(t('recovery.toTrash', { size: bytes(breakdown.movedToTrashBytes) }));
   const freed = breakdown.deletedBytes + breakdown.toolCleanedBytes;
-  if (freed) parts.push(`${bytes(freed)} freed`);
+  if (freed) parts.push(t('recovery.freedShort', { size: bytes(freed) }));
   return parts.join(' · ') || '—';
 }
 
@@ -55,6 +61,8 @@ export function recoverySummary(breakdown: Breakdown): string {
  */
 export function measuredLabel(measured: number | null): string {
   if (measured === null) return '—';
-  if (measured === 0) return '0 B';
-  return measured > 0 ? `+${bytes(measured)}` : `−${bytes(-measured)} (other disk activity)`;
+  if (measured === 0) return ltr('0 B');
+  return measured > 0
+    ? ltr(`+${bytes(measured)}`)
+    : `${ltr(`−${bytes(-measured)}`)} ${t('recovery.otherActivity')}`;
 }
