@@ -3,6 +3,7 @@ import type {
   AutoScanStatus,
   CleanupPlan,
   ExecutionReport,
+  ApplicationInventory,
   History,
   PlanRequest,
   ScannerInfo,
@@ -90,6 +91,8 @@ export const api = {
   createPlan: (req: PlanRequest) => request<CleanupPlan>('POST', '/api/plans', req),
   execute: (approval: Approval) => request<ExecutionReport>('POST', '/api/executions', approval),
   cancelExecution: () => request<{ cancelled: boolean }>('POST', '/api/executions/cancel', {}),
+  applications: (refresh = false) =>
+    request<ApplicationInventory>('GET', `/api/applications${refresh ? '?refresh=1' : ''}`),
   history: () => request<History>('GET', '/api/history'),
   clearHistory: () => request<{ cleared: boolean }>('DELETE', '/api/history'),
   exportHistory: (redact = false) =>

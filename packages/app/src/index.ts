@@ -13,6 +13,7 @@ import {
   History,
   type PlanRequest,
   type ScanEvent,
+  type ApplicationInventory,
   type ScanHistoryEntry,
   type ScannerInfo,
   type ScanRequest,
@@ -45,7 +46,7 @@ import {
   type ScannerRegistry,
 } from '@dsa/core';
 import { createSafetyPolicy, type PolicyOptions } from '@dsa/safety';
-import { createDefaultRegistry } from '@dsa/scanners';
+import { createDefaultRegistry, DEFAULT_CASKROOMS, inventoryApplications } from '@dsa/scanners';
 
 export interface AppOptions {
   platform?: PlatformAdapter;
@@ -53,6 +54,8 @@ export interface AppOptions {
   registry?: ScannerRegistry;
   toolVersion: string;
   now?: () => Date;
+  /** Homebrew Caskroom folders for the Applications inventory (tests use fixtures). */
+  caskroomDirs?: readonly string[];
 }
 
 /** Warning added when Cancel reaches a scan that had already finished. */
@@ -104,6 +107,9 @@ export class App {
   private lastScan: ScanResult | null = null;
   private executing = false;
   private readonly now: () => Date;
+  private readonly caskroomDirs: readonly string[];
+  private inventory: ApplicationInventory | null = null;
+  private inventoryRun: Promise<ApplicationInventory> | null = null;
   /** Recovery notices (e.g. corrupted settings moved aside). */
   readonly notices: string[] = [];
 
@@ -117,6 +123,7 @@ export class App {
     this.registry = opts.registry ?? createDefaultRegistry();
     this.toolVersion = opts.toolVersion;
     this.now = opts.now ?? (() => new Date());
+    this.caskroomDirs = opts.caskroomDirs ?? DEFAULT_CASKROOMS;
     this.events.setMaxListeners(50);
     const d = this.platform.dataDir;
     this.settingsStore = new JsonStore(path.join(d, 'settings.json'), Settings, () =>
@@ -627,9 +634,32 @@ export class App {
     }
   }
 
-  /** Reveal in Finder is allowed for scan results and anything the explorer may list. */
+  /** Reveal in Finder is allowed for scan results, inventoried apps and anything the explorer may list. */
   async isRevealablePath(p: string): Promise<boolean> {
-    return (await this.isKnownCandidatePath(p)) || isBrowsablePath(p, await this.browseDeps());
+    return (
+      (await this.isKnownCandidatePath(p)) ||
+      Boolean(this.inventory?.apps.some((a) => a.path === p)) ||
+      isBrowsablePath(p, await this.browseDeps())
+    );
+  }
+
+  // ------------------------------------------------------------ applications (#67, read-only)
+
+  /**
+   * Installed Applications inventory. Kept in memory only (it lists personal software, so
+   * it is never written to history or exports). Concurrent callers share one run.
+   */
+  async applications(opts: { refresh?: boolean } = {}): Promise<ApplicationInventory> {
+    if (this.inventory && !opts.refresh) return this.inventory;
+    this.inventoryRun ??= inventoryApplications({
+      platform: this.platform,
+      runner: this.runner,
+      caskroomDirs: this.caskroomDirs,
+    }).finally(() => {
+      this.inventoryRun = null;
+    });
+    this.inventory = await this.inventoryRun;
+    return this.inventory;
   }
 }
 

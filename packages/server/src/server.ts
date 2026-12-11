@@ -292,6 +292,12 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         );
         return send(res, 200, await app.measure(p));
       }
+      case 'GET /api/applications':
+        return send(
+          res,
+          200,
+          await app.applications({ refresh: url.searchParams.get('refresh') === '1' }),
+        );
       case 'GET /api/history':
         return send(res, 200, await app.getHistory());
       case 'DELETE /api/history':

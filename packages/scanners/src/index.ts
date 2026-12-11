@@ -36,6 +36,7 @@ export function createDefaultRegistry(): ScannerRegistry {
 }
 
 export * from './ai.ts';
+export * from './applications.ts';
 export * from './docker.ts';
 export * from './ecosystems.ts';
 export * from './helpers.ts';
