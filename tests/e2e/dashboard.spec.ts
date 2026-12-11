@@ -370,14 +370,41 @@ test('applications inventory lists apps read-only with Unknown usage (#67)', asy
   // No Spotlight on the test machine: usage is Unknown, never guessed from file dates.
   await expect(row.getByRole('cell', { name: 'Unknown' }).first()).toBeVisible();
   await expect(page.getByText(/Spotlight usage data is not available/)).toBeVisible();
-  // Nothing can be selected on this page.
-  await expect(table.getByRole('checkbox')).toHaveCount(0);
+  // Only removable apps can be ticked, and nothing is ticked for you.
+  const boxes = table.getByRole('checkbox');
+  expect(await boxes.count()).toBeGreaterThan(0);
+  for (const b of await boxes.all()) await expect(b).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Review removal (0)' })).toBeDisabled();
   await row.getByRole('button', { name: 'Tower' }).click();
   const details = page.getByTestId('app-details');
   await expect(details).toContainText('com.fournova.Tower3');
   await page.getByLabel('Search').fill('nothing-matches');
   await expect(page.getByText('No apps match.')).toBeVisible();
   await shot(page, 'applications');
+});
+
+test('apps you tick are reviewed, confirmed and moved to the Trash (#67)', async ({ page }) => {
+  await page.goto('/#/applications');
+  await page.getByLabel('Select Scratch for removal').check();
+  await page.getByLabel('Select Tower for removal').check();
+  await page.getByRole('button', { name: 'Review removal (2)' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Move apps to the Trash?' });
+  const plan = dialog.getByTestId('app-removal-plan');
+  await expect(plan).toContainText('Scratch');
+  await expect(plan).toContainText('will be moved to the Trash');
+  // Tower lives outside the isolated test home, so it is never touched.
+  await expect(plan).toContainText('will not be moved: Outside the isolated home');
+  const move = dialog.getByRole('button', { name: 'Move to Trash' });
+  await expect(move).toBeDisabled();
+  await dialog.getByLabel('Confirmation').fill('move 1 app to trash');
+  await move.click();
+  const report = page.getByTestId('app-removal-report');
+  await expect(report).toContainText('Scratch: moved to the Trash');
+  await expect(report).toContainText('Tower: not moved');
+  expect(await exists(path.join(env().home, 'Applications', 'Scratch.app'))).toBe(false);
+  const trash = await fs.readdir(path.join(env().home, '.Trash'));
+  expect(trash.some((n) => n.startsWith('Scratch.app'))).toBe(true);
+  await expect(page.getByRole('row', { name: /Scratch/ })).toHaveCount(0);
 });
 
 test('settings can be changed and persisted', async ({ page }) => {

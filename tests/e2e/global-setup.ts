@@ -15,6 +15,14 @@ export default async function globalSetup() {
   const fx = await createFixture();
   await populateStandardFixture(fx);
   await populateDiscoveryFixture(fx);
+  // A disposable app inside the fixture home: the only kind an isolated run may move (#67).
+  const scratch = path.join(fx.home, 'Applications', 'Scratch.app', 'Contents');
+  await fs.mkdir(path.join(scratch, 'MacOS'), { recursive: true });
+  await fs.writeFile(
+    path.join(scratch, 'Info.plist'),
+    '<?xml version="1.0"?><plist><dict><key>CFBundleIdentifier</key><string>com.example.scratch</string></dict></plist>',
+  );
+  await fs.writeFile(path.join(scratch, 'MacOS', 'Scratch'), Buffer.alloc(20_000, 1));
   const cli = path.resolve('dist/package/dist/cli.js');
   const child = spawn(process.execPath, [cli, 'dashboard', '--no-open', '--port', '0'], {
     env: {
@@ -22,7 +30,10 @@ export default async function globalSetup() {
       DSA_HOME_DIR: fx.home,
       DSA_DATA_DIR: fx.data,
       DSA_PLATFORM_OVERRIDE: 'darwin',
-      DSA_APPLICATIONS_DIRS: path.join(fx.root, 'Applications'),
+      DSA_APPLICATIONS_DIRS: [
+        path.join(fx.root, 'Applications'),
+        path.join(fx.home, 'Applications'),
+      ].join(path.delimiter),
       NO_COLOR: '1',
     },
     stdio: ['ignore', 'pipe', 'pipe'],

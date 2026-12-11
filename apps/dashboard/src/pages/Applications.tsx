@@ -1,10 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { ApplicationInventory, AppEligibility, InstalledApplication } from '@dsa/contracts';
+import type {
+  ApplicationInventory,
+  AppEligibility,
+  AppRemovalPlan,
+  AppRemovalReport,
+  InstalledApplication,
+} from '@dsa/contracts';
 import { api } from '../api';
 import { useStore } from '../store';
 import { ago, bytes, when } from '../format';
 import { useDisplayPath } from '../privacy';
-import { Empty, Notice, ProgressBar, Section } from '../components/ui';
+import { Empty, Modal, Notice, ProgressBar, Section } from '../components/ui';
 
 type Sort = 'size' | 'last-used' | 'uses' | 'name';
 type Filter = 'all' | AppEligibility;
@@ -111,12 +117,27 @@ export function Applications() {
   const [filter, setFilter] = useState<Filter>('all');
   const [sort, setSort] = useState<Sort>('size');
   const [open, setOpen] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [plan, setPlan] = useState<AppRemovalPlan | null>(null);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [report, setReport] = useState<AppRemovalReport | null>(null);
 
   const load = async (refresh: boolean) => {
     setLoading(true);
     setError(null);
     try {
-      setInv(await api.applications(refresh));
+      const next = await api.applications(refresh);
+      setInv(next);
+      // Keep only ticks that still point at removable apps.
+      setPicked(
+        (cur) =>
+          new Set(
+            [...cur].filter((id) =>
+              next.apps.some((a) => a.id === id && a.eligibility === 'removable'),
+            ),
+          ),
+      );
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -150,6 +171,40 @@ export function Applications() {
   if (!inv.supported)
     return <Empty title="Applications are listed on macOS only">{inv.warnings.join(' ')}</Empty>;
 
+  const review = async () => {
+    setError(null);
+    setReport(null);
+    try {
+      setTyped('');
+      setPlan(await api.planAppRemoval([...picked]));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const remove = async () => {
+    if (!plan) return;
+    setBusy(true);
+    try {
+      const r = await api.removeApps(plan.planId, typed);
+      setReport(r);
+      setPlan(null);
+      setPicked(new Set());
+      await load(true);
+    } catch (e) {
+      setError((e as Error).message);
+      setPlan(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const toggle = (id: string) =>
+    setPicked((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
   const counts = (e: AppEligibility) => inv.apps.filter((a) => a.eligibility === e).length;
   const total = inv.apps.reduce((s, a) => s + (a.sizeBytes ?? 0), 0);
 
@@ -158,8 +213,26 @@ export function Applications() {
       <Notice tone="info">
         Read-only list of apps in /Applications and ~/Applications. &quot;Last used&quot; and
         &quot;Times opened&quot; come from macOS Spotlight; when macOS has no record it says
-        Unknown. File dates are never used as a guess. Nothing is selected or removed here.
+        Unknown. File dates are never used as a guess. Nothing is selected for you: tick an app that
+        says &quot;Can be removed&quot; to review moving it to the Trash.
       </Notice>
+      {report && (
+        <Notice tone={report.results.some((r) => r.status === 'failed') ? 'warning' : 'success'}>
+          <div data-testid="app-removal-report">
+            {report.results.map((r) => (
+              <div key={r.appId}>
+                {r.name}:{' '}
+                {r.status === 'moved-to-trash'
+                  ? 'moved to the Trash (open the Trash and choose Put Back to restore it)'
+                  : `${r.status === 'failed' ? 'failed' : 'not moved'}: ${r.reason}`}
+              </div>
+            ))}
+            <div className="muted mt-1 text-xs">
+              Space is freed only when you empty the Trash. App data in ~/Library was left in place.
+            </div>
+          </div>
+        </Notice>
+      )}
       {inv.warnings.length > 0 && (
         <Notice tone="warning">
           {inv.warnings.map((w) => (
@@ -171,9 +244,14 @@ export function Applications() {
         title={`${inv.apps.length} apps · ${bytes(total)}`}
         description={`${counts('removable')} can be removed · ${counts('review')} to review yourself · ${counts('protected')} protected. Listed ${ago(inv.generatedAt)}.`}
         actions={
-          <button className="btn" onClick={() => load(true)} disabled={loading}>
-            {loading ? 'Refreshing…' : 'Refresh'}
-          </button>
+          <div className="flex gap-2">
+            <button className="btn" onClick={() => load(true)} disabled={loading}>
+              {loading ? 'Refreshing…' : 'Refresh'}
+            </button>
+            <button className="btn btn-primary" onClick={review} disabled={picked.size === 0}>
+              Review removal ({picked.size})
+            </button>
+          </div>
         }
       >
         <div className="mb-3 flex flex-wrap items-end gap-2 text-sm">
@@ -219,6 +297,9 @@ export function Applications() {
           <table className="data tabular" aria-label="Installed applications">
             <thead>
               <tr>
+                <th scope="col">
+                  <span className="sr-only">Select</span>
+                </th>
                 <th scope="col">App</th>
                 <th scope="col">Size</th>
                 <th scope="col">Last used</th>
@@ -234,12 +315,68 @@ export function Applications() {
                   a={a}
                   open={open === a.id}
                   toggle={() => setOpen(open === a.id ? null : a.id)}
+                  picked={picked.has(a.id)}
+                  pick={() => toggle(a.id)}
                 />
               ))}
             </tbody>
           </table>
         )}
       </Section>
+      <Modal
+        open={Boolean(plan)}
+        onClose={() => setPlan(null)}
+        title="Move apps to the Trash?"
+        footer={
+          <>
+            <button className="btn" onClick={() => setPlan(null)} autoFocus>
+              Cancel
+            </button>
+            <button
+              className="btn btn-danger"
+              disabled={
+                busy ||
+                !plan?.items.some((i) => i.ok) ||
+                typed.trim().toLowerCase() !== plan?.confirmation
+              }
+              onClick={remove}
+            >
+              {busy ? 'Moving…' : 'Move to Trash'}
+            </button>
+          </>
+        }
+      >
+        {plan && (
+          <div className="flex flex-col gap-2 text-sm" data-testid="app-removal-plan">
+            <p>Dry run: this is what would happen. Nothing has changed yet.</p>
+            <ul className="flex flex-col gap-1">
+              {plan.items.map((i) => (
+                <li key={i.appId}>
+                  <strong>{i.name}</strong> {i.sizeBytes !== null && `(${bytes(i.sizeBytes)})`}:{' '}
+                  {i.ok ? 'will be moved to the Trash' : `will not be moved: ${i.reason}`}
+                </li>
+              ))}
+            </ul>
+            <p className="muted text-xs">
+              Apps go to your Trash, where Put Back restores them. Their data in ~/Library stays.
+              Each app is checked again just before it moves; running apps are skipped, never quit.
+            </p>
+            {plan.items.some((i) => i.ok) && (
+              <label className="flex flex-col gap-1">
+                <span>
+                  Type <span className="font-mono">{plan.confirmation}</span> to confirm
+                </span>
+                <input
+                  className="input"
+                  value={typed}
+                  onChange={(e) => setTyped(e.target.value)}
+                  aria-label="Confirmation"
+                />
+              </label>
+            )}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
@@ -248,15 +385,29 @@ function AppRow({
   a,
   open,
   toggle,
+  picked,
+  pick,
 }: {
   a: InstalledApplication;
   open: boolean;
   toggle: () => void;
+  picked: boolean;
+  pick: () => void;
 }) {
   const e = ELIGIBILITY[a.eligibility];
   return (
     <>
       <tr>
+        <td>
+          {a.eligibility === 'removable' && (
+            <input
+              type="checkbox"
+              checked={picked}
+              onChange={pick}
+              aria-label={`Select ${a.name} for removal`}
+            />
+          )}
+        </td>
         <td>
           <button
             className="text-start underline-offset-2 hover:underline"
@@ -284,7 +435,7 @@ function AppRow({
       </tr>
       {open && (
         <tr>
-          <td colSpan={6}>
+          <td colSpan={7}>
             <AppDetails a={a} />
           </td>
         </tr>

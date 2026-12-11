@@ -32,6 +32,28 @@ with the app.
   could not be read; a second copy with the same identifier exists. The details say why and what to do.
 - **Can be removed**: a standalone app that you own, verified by every check above.
 
+## Moving an app to the Trash
+
+Approved removal policy (maintainer decision, 2026-12-11):
+
+1. Only apps marked **Can be removed** have a checkbox, and none is ticked for you.
+2. **Review removal** is a dry run. It re-checks each ticked app and shows what would happen. Nothing
+   changes yet.
+3. You type the confirmation shown (for example `move 2 apps to trash`). A review can be used once
+   and expires after 15 minutes.
+4. Right before each move, the app is checked again:
+   - it is still directly inside an Applications folder;
+   - it is the same bundle you reviewed (same device and inode), not a link;
+   - it is owned by you, in a folder you can write to;
+   - it is not running, and still passes every rule above.
+     Anything else is skipped with the reason.
+5. The bundle is **moved to your Trash** (Finder's _Put Back_ restores it). Nothing is deleted for good,
+   no app is quit, `sudo` is never used, and the app's data in `~/Library` is left in place.
+
+Space is freed only when you empty the Trash. If the Trash is on another disk, the move fails and
+nothing is deleted instead. In an isolated home (tests and acceptance runs), only apps inside that
+home can be moved.
+
 ## Privacy
 
 The inventory is built on demand, kept in memory only, and never written to history, reports or exports.
