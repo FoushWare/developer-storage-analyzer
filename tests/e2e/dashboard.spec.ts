@@ -319,6 +319,35 @@ test('history records the cleanup', async ({ page }) => {
   await shot(page, 'history');
 });
 
+test('history compares two saved scans (#60)', async ({ page }) => {
+  // One more scan after the cleanup, so the cleanup falls between two saved scans.
+  await page.goto('/#/history');
+  await waitScanIdle(page);
+  await page.evaluate(async () => {
+    const { csrfToken } = await (await fetch('/api/session')).json();
+    await fetch('/api/scans', {
+      method: 'POST',
+      headers: { 'X-DSA-CSRF': csrfToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+  });
+  await waitScanIdle(page);
+  await page.reload();
+  const section = page.getByRole('region', { name: 'Compare scans' });
+  await expect(section).toBeVisible();
+  // Compare the first scan with the latest one: the cleanup ran in between.
+  const earlier = section.getByLabel('Earlier scan');
+  const options = await earlier.locator('option').count();
+  expect(options).toBeGreaterThanOrEqual(2);
+  await earlier.selectOption({ index: options - 1 });
+  await section.getByRole('button', { name: 'Compare' }).click();
+  const view = section.getByTestId('scan-compare');
+  await expect(view).toBeVisible();
+  await expect(view).toContainText('All sizes are estimates measured at scan time');
+  await expect(view.getByRole('table', { name: 'Cleanups between these scans' })).toBeVisible();
+  await shot(page, 'history-compare');
+});
+
 test('settings can be changed and persisted', async ({ page }) => {
   await page.goto('/#/settings');
   await page.getByLabel('Filesystem concurrency', { exact: true }).fill('4');

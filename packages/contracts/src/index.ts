@@ -487,6 +487,41 @@ export const SettingsPatch = z.object(
   ),
 ) as unknown as z.ZodType<SettingsPatch>;
 
+const SizeBucket = z.object({
+  count: z.number(),
+  allocatedBytes: z.number(),
+  reclaimableBytes: z.number(),
+});
+
+/** Most projects kept per history entry (largest reclaimable first). */
+export const SNAPSHOT_PROJECT_LIMIT = 40;
+
+/**
+ * Compact breakdown saved with each history entry so that two scans can be compared
+ * later without keeping full scan results. Entries written before 0.2.0 have none.
+ */
+export const ScanSnapshot = z.object({
+  /** Categories with at least one scanner that finished ok: only these sizes are measured. */
+  measuredCategories: z.array(Category),
+  scanners: z.record(z.string(), ScannerStatus.shape.status),
+  byCategory: z.record(z.string(), SizeBucket),
+  personal: z.object({ count: z.number(), allocatedBytes: z.number() }),
+  unknownSizeCount: z.number(),
+  projects: z.array(
+    z.object({
+      root: z.string(),
+      name: z.string(),
+      reclaimableBytes: z.number(),
+      dependencyBytes: z.number(),
+      buildBytes: z.number(),
+      cacheBytes: z.number(),
+    }),
+  ),
+  /** True when more projects were found than SNAPSHOT_PROJECT_LIMIT. */
+  projectsTruncated: z.boolean(),
+});
+export type ScanSnapshot = z.infer<typeof ScanSnapshot>;
+
 export const ScanHistoryEntry = z.object({
   scanId: z.string(),
   startedAt: z.string(),
@@ -499,6 +534,7 @@ export const ScanHistoryEntry = z.object({
   reclaimableBytes: z.number(),
   projectCount: z.number(),
   warningCount: z.number(),
+  snapshot: ScanSnapshot.optional(),
 });
 export type ScanHistoryEntry = z.infer<typeof ScanHistoryEntry>;
 
@@ -536,6 +572,60 @@ export const History = z.object({
   cleanups: z.array(CleanupHistoryEntry).default([]),
 });
 export type History = z.infer<typeof History>;
+
+// ---------------------------------------------------------------- scan comparison
+
+export const SizeChange = z.object({
+  /** null when the side has no data (not measured, or not in that scan). */
+  before: SizeBucket.nullable(),
+  after: SizeBucket.nullable(),
+  /** after - before, null when either side is missing. */
+  allocatedDelta: z.number().nullable(),
+  reclaimableDelta: z.number().nullable(),
+  change: z.enum(['added', 'removed', 'grew', 'shrank', 'unchanged', 'unknown']),
+});
+export type SizeChange = z.infer<typeof SizeChange>;
+
+export const ScanComparison = z.object({
+  before: ScanHistoryEntry.omit({ snapshot: true }),
+  after: ScanHistoryEntry.omit({ snapshot: true }),
+  /**
+   * full: same roots and categories, both scans complete and detailed.
+   * limited: the scans looked at different things or one is partial: deltas may reflect scope, not growth.
+   * summary-only: at least one scan was saved before detailed snapshots existed.
+   */
+  comparability: z.enum(['full', 'limited', 'summary-only']),
+  reasons: z.array(z.string()),
+  roots: z.object({
+    common: z.array(z.string()),
+    onlyBefore: z.array(z.string()),
+    onlyAfter: z.array(z.string()),
+  }),
+  totals: z.object({
+    allocatedDelta: z.number(),
+    reclaimableDelta: z.number(),
+    candidateDelta: z.number(),
+    projectDelta: z.number(),
+  }),
+  categories: z.array(SizeChange.extend({ category: z.string(), scanned: z.boolean() })),
+  projects: z.array(SizeChange.extend({ root: z.string(), name: z.string() })),
+  /** True when either snapshot dropped smaller projects: a missing project may only be below the cut. */
+  projectsTruncated: z.boolean(),
+  /**
+   * Cleanups that ran between the two scans. Their bytes are estimates unless measured;
+   * scan deltas are never presented as measured recovery.
+   */
+  cleanupsBetween: z.array(
+    z.object({
+      executionId: z.string(),
+      startedAt: z.string(),
+      dryRun: z.boolean(),
+      estimatedSucceededBytes: z.number(),
+      measuredRecoveredBytes: z.number().nullable(),
+    }),
+  ),
+});
+export type ScanComparison = z.infer<typeof ScanComparison>;
 
 // ---------------------------------------------------------------- API helpers
 

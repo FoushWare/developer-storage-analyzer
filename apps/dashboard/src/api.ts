@@ -4,6 +4,7 @@ import type {
   CleanupPlan,
   ExecutionReport,
   History,
+  ScanComparison,
   PlanRequest,
   ScannerInfo,
   ScanRequest,
@@ -92,6 +93,11 @@ export const api = {
   cancelExecution: () => request<{ cancelled: boolean }>('POST', '/api/executions/cancel', {}),
   history: () => request<History>('GET', '/api/history'),
   clearHistory: () => request<{ cleared: boolean }>('DELETE', '/api/history'),
+  compareScans: (before: string, after: string) =>
+    request<ScanComparison>(
+      'GET',
+      `/api/history/compare?before=${encodeURIComponent(before)}&after=${encodeURIComponent(after)}`,
+    ),
   exportHistory: (redact = false) =>
     request<unknown>('GET', `/api/history/export${redact ? '?redact=1' : ''}`),
   browse: (path: string | null, showHidden: boolean) =>

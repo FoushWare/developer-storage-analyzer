@@ -1,4 +1,5 @@
 export * from './command.ts';
+export * from './compare.ts';
 export * from './concurrency.ts';
 export * from './engine.ts';
 export * from './files.ts';

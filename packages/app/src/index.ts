@@ -13,6 +13,7 @@ import {
   History,
   type PlanRequest,
   type ScanEvent,
+  type ScanComparison,
   type ScanHistoryEntry,
   type ScannerInfo,
   type ScanRequest,
@@ -29,6 +30,8 @@ import {
   type BrowseDeps,
 } from './browse.ts';
 import {
+  buildSnapshot,
+  compareScans,
   createCommandRunner,
   createPlatformAdapter,
   ensurePrivateDir,
@@ -524,6 +527,14 @@ export class App {
     return value;
   }
 
+  /** Compare two saved scans by id (order does not matter). Null when either is missing. */
+  async compareScans(a: string, b: string): Promise<ScanComparison | null> {
+    const h = await this.getHistory();
+    const x = h.scans.find((s) => s.scanId === a);
+    const y = h.scans.find((s) => s.scanId === b);
+    return x && y ? compareScans(x, y, h.cleanups) : null;
+  }
+
   async clearHistory(): Promise<void> {
     await this.historyStore.save(History.parse({}));
     await this.lastScanStore.delete();
@@ -552,6 +563,7 @@ export class App {
       reclaimableBytes: r.totals.reclaimableBytes,
       projectCount: r.projects.length,
       warningCount: r.warningCount,
+      snapshot: buildSnapshot(r),
     };
     const h = await this.getHistory();
     await this.historyStore.save(this.prune({ ...h, scans: [...h.scans, entry] }, settings));

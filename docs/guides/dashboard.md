@@ -57,6 +57,25 @@ The Overview keeps five figures apart: **1 Storage discovered**, **2 Estimated r
 
 ![Overview](../screenshots/overview-light.png)
 
+## Comparing scans
+
+**History → Compare scans** compares any two saved scans (needs at least two). It shows the change in
+on-disk and estimated reclaimable size, then a table per category (new, gone, grew, shrank, same) and,
+under **Projects**, the same per project.
+
+- Every size is a scan-time estimate. A smaller number later is not proof of recovered space; measured
+  free-space change only comes from cleanup reports, which are listed separately when a cleanup ran
+  between the two scans.
+- If the scans searched different folders, measured different categories (for example Docker was not
+  available in one), or one was cancelled or partial, the result is marked _not fully comparable_ with
+  the reasons. A category that was not measured in one scan shows "not comparable", never "gone".
+- Each history entry keeps a compact breakdown: totals per category and the 40 projects with the most
+  reclaimable space. A smaller project missing from one side is shown as "not comparable" because it may
+  only be below that cut-off. Scans saved by versions before 0.2.0 have no breakdown: only totals are
+  compared.
+- No file contents, candidate lists or personal-file paths are stored in the breakdown; project folder
+  paths are, the same as in the last-scan file. Delete history removes them.
+
 ## Files & folders
 
 A genuine, **read-only** filesystem view. It starts in your first scan root and can go up to your home folder; other scan roots appear under **Location**.

@@ -1,9 +1,68 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { ScanComparison } from '@dsa/contracts';
 import { api } from '../api';
 import { useStore } from '../store';
 import { bytes, duration, when } from '../format';
 import { Empty, Modal, Notice, Section } from '../components/ui';
 import { measuredLabel, recoverySummary } from '../components/Recovery';
+import { ScanCompareView } from '../components/ScanCompare';
+
+function CompareScans() {
+  const { history, session } = useStore();
+  const scans = [...(history?.scans ?? [])].reverse();
+  const [before, setBefore] = useState(scans[1]?.scanId ?? '');
+  const [after, setAfter] = useState(scans[0]?.scanId ?? '');
+  const [cmp, setCmp] = useState<ScanComparison | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const ids = scans.map((s) => s.scanId).join(',');
+  useEffect(() => {
+    // Keep the pickers on scans that still exist after history changes.
+    if (!scans.some((s) => s.scanId === after)) setAfter(scans[0]?.scanId ?? '');
+    if (!scans.some((s) => s.scanId === before)) setBefore(scans[1]?.scanId ?? '');
+  }, [ids]);
+  if (scans.length < 2) return null;
+  const option = (s: (typeof scans)[number]) => (
+    <option key={s.scanId} value={s.scanId}>
+      {when(s.startedAt)} · {bytes(s.allocatedBytes)}
+      {s.partial ? ' (partial)' : ''}
+    </option>
+  );
+  const run = async () => {
+    setError(null);
+    try {
+      setCmp(await api.compareScans(before, after));
+    } catch (e) {
+      setCmp(null);
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return (
+    <Section
+      title="Compare scans"
+      description="See what grew, shrank, appeared or disappeared between two saved scans."
+    >
+      <div className="mb-3 flex flex-wrap items-end gap-2 text-sm">
+        <label className="flex flex-col gap-1">
+          Earlier scan
+          <select className="input" value={before} onChange={(e) => setBefore(e.target.value)}>
+            {scans.map(option)}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          Later scan
+          <select className="input" value={after} onChange={(e) => setAfter(e.target.value)}>
+            {scans.map(option)}
+          </select>
+        </label>
+        <button className="btn" onClick={run} disabled={!before || !after || before === after}>
+          Compare
+        </button>
+      </div>
+      {error && <Notice tone="error">{error}</Notice>}
+      {cmp && <ScanCompareView cmp={cmp} home={session?.homeDir ?? ''} />}
+    </Section>
+  );
+}
 
 export function HistoryPage() {
   const { history, refreshHistory, refresh } = useStore();
@@ -93,6 +152,7 @@ export function HistoryPage() {
           </table>
         )}
       </Section>
+      <CompareScans />
       <Section title="Scans">
         {history.scans.length === 0 ? (
           <p className="muted text-sm">No scans yet.</p>

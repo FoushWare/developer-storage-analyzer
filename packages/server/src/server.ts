@@ -294,6 +294,16 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       }
       case 'GET /api/history':
         return send(res, 200, await app.getHistory());
+      case 'GET /api/history/compare': {
+        const { before, after } = parse(
+          z.object({ before: z.string().min(1).max(200), after: z.string().min(1).max(200) }),
+          { before: url.searchParams.get('before'), after: url.searchParams.get('after') },
+        );
+        const cmp = await app.compareScans(before, after);
+        return cmp
+          ? send(res, 200, cmp)
+          : fail(res, 404, 'not-found', 'One or both scans are no longer in history');
+      }
       case 'DELETE /api/history':
         await app.clearHistory();
         return send(res, 200, { cleared: true });
