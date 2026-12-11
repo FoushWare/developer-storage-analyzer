@@ -11,10 +11,13 @@ name: Release
 # Every step is safe to re-run: an existing identical npm version, tag or release is
 # accepted; a different one stops the run.
 #
-# npm authentication: OIDC trusted publishing (no stored token). A brand-new package
-# cannot use OIDC until it exists on npm, so the first publish may use the optional
-# NPM_TOKEN secret in the `npm-release` environment; delete it after the trusted
-# publisher is configured. See docs/release/automated-release.md.
+# npm authentication: OIDC trusted publishing (no stored token) by default. The
+# NPM_TOKEN secret of the `npm-release` environment is read only when the run is started
+# with npm_auth=bootstrap-token (the first publish of a new package, or before the trusted
+# publisher is configured); delete it once OIDC works. See docs/release/automated-release.md.
+#
+# Actions are pinned to full commit SHAs. The package gate is scripts/check-release-package.mjs,
+# which has its own tests (tests/unit/release-package-check.test.ts).
 
 on:
   workflow_dispatch:
@@ -38,6 +41,12 @@ on:
         required: true
         default: false
         type: boolean
+      npm_auth:
+        description: 'npm authentication: oidc (trusted publishing) or bootstrap-token (NPM_TOKEN; only until OIDC is configured)'
+        required: true
+        default: oidc
+        type: choice
+        options: [oidc, bootstrap-token]
 
 permissions: {}
 
@@ -69,7 +78,7 @@ jobs:
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "invalid version"; exit 1; }
           if [[ "$VERSION" == *-* && "$DIST_TAG" == latest ]]; then echo "a prerelease cannot be published as latest"; exit 1; fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ inputs.commit }}
           fetch-depth: 0
@@ -85,8 +94,8 @@ jobs:
           test "$(node -p "require('./release/package.json').version")" = "$VERSION" || { echo "release/package.json version differs from $VERSION"; exit 1; }
           test "$(node -p "require('./release/package.json').name")" = "$PACKAGE"
 
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
@@ -119,57 +128,17 @@ jobs:
           echo "integrity=$INTEGRITY" >> "$GITHUB_OUTPUT"
           echo "$FILE sha256 $SHA256"
 
-      - name: Inspect package contents
-        env:
-          FILE: ${{ steps.pack.outputs.filename }}
-        run: |
-          cd "$RUNNER_TEMP"
-          tar -tzf "release/$FILE" | sort > files.txt
-          cat files.txt
-          cat > allowed.txt <<'EOF'
-          package/CHANGELOG.md
-          package/LICENSE
-          package/README.md
-          package/THIRD_PARTY_NOTICES.md
-          package/dist/cli.js
-          package/dist/dashboard/index.html
-          package/package.json
-          EOF
-          sed -i 's/^ *//' allowed.txt
-          # Exactly the allowed files plus the hashed dashboard bundle (one .js, one .css).
-          grep -vxF -f allowed.txt files.txt | grep -vE '^package/dist/dashboard/assets/index-[A-Za-z0-9_-]+\.(js|css)$' > extra.txt || true
-          if [ -s extra.txt ]; then echo "Unexpected files in the package:"; cat extra.txt; exit 1; fi
-          for f in $(cat allowed.txt); do grep -qxF "$f" files.txt || { echo "missing $f"; exit 1; }; done
-          test "$(grep -cE '^package/dist/dashboard/assets/' files.txt)" = 2
-
-      - name: Security and sensitive-content checks
+      - name: Check the package (allowlist, manifest, secrets, URLs, README images)
         env:
           FILE: ${{ steps.pack.outputs.filename }}
           VERSION: ${{ inputs.version }}
           DIST_TAG: ${{ inputs.dist_tag }}
-        run: |
-          cd "$RUNNER_TEMP" && rm -rf x && mkdir x && tar -xzf "release/$FILE" -C x
-          node -e '
-            const p = require("./x/package/package.json");
-            const fail = (m) => { console.error(m); process.exit(1); };
-            if (p.name !== process.env.PACKAGE) fail("name");
-            if (p.version !== process.env.VERSION) fail("version");
-            if (p.license !== "MIT") fail("license");
-            if (p.scripts && Object.keys(p.scripts).some((s) => /install|prepare/.test(s))) fail("install scripts are not allowed");
-            if (p.dependencies && Object.keys(p.dependencies).length) fail("runtime dependencies are not allowed");
-            if (p.publishConfig?.tag !== "beta" && process.env.DIST_TAG === "beta") fail("publishConfig.tag must be beta");
-          '
-          # Private paths, credentials and keys must never ship.
-          if grep -rIEn '/Users/[A-Za-z0-9._-]+/|/home/runner|BEGIN [A-Z ]*PRIVATE KEY|npm_[A-Za-z0-9]{36}|gh[pousr]_[A-Za-z0-9]{36}|AKIA[0-9A-Z]{16}|xox[baprs]-' x/package; then
-            echo "Sensitive content found"; exit 1
-          fi
-          if find x/package -type f \( -name '*.mp4' -o -name '*.mov' -o -name '*.png' -o -name '*.jpg' -o -name '.env*' -o -name '*.pem' -o -name '*.key' -o -name '.npmrc' \) | grep .; then
-            echo "Media, environment or key files found"; exit 1
-          fi
-          # No outbound network endpoints in the CLI bundle: only JSON-schema ids and the local dashboard address.
-          if grep -oE 'https?://[A-Za-z0-9./_-]+' x/package/dist/cli.js | grep -vE '^https?://json-schema\.org/|^http://(127\.0\.0\.1|localhost)$' | grep .; then
-            echo "Unexpected URL in the CLI bundle"; exit 1
-          fi
+        run: node scripts/check-release-package.mjs "$RUNNER_TEMP/release/$FILE" --version "$VERSION" --dist-tag "$DIST_TAG"
+
+      - name: Extract the package for the evidence
+        env:
+          FILE: ${{ steps.pack.outputs.filename }}
+        run: cd "$RUNNER_TEMP" && rm -rf x && mkdir x && tar -xzf "release/$FILE" -C x
 
       - name: Record release evidence
         env:
@@ -200,7 +169,7 @@ jobs:
             echo "- Integrity: \`$INTEGRITY\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-${{ inputs.version }}
           path: |
@@ -218,13 +187,13 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
       - name: npm with trusted publishing support
         run: npm install --global npm@11 && npm --version
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-${{ inputs.version }}
           path: release
@@ -241,8 +210,9 @@ jobs:
           INTEGRITY: ${{ needs.verify.outputs.integrity }}
           VERSION: ${{ inputs.version }}
           DIST_TAG: ${{ inputs.dist_tag }}
-          # Optional bootstrap token for the first publish of a new package; unset once OIDC is configured.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_AUTH: ${{ inputs.npm_auth }}
+          # The token is exposed to this step only when the run explicitly asks for it.
+          NODE_AUTH_TOKEN: ${{ inputs.npm_auth == 'bootstrap-token' && secrets.NPM_TOKEN || '' }}
         run: |
           set +e
           OUT=$(npm view "$PACKAGE@$VERSION" dist.integrity --registry="$REGISTRY" 2>&1); STATUS=$?
@@ -252,20 +222,35 @@ jobs:
             echo "$PACKAGE@$VERSION already exists with different contents ($OUT). Stopping."; exit 1
           fi
           if ! printf '%s\n' "$OUT" | grep -q E404; then echo "Could not check npm:"; printf '%s\n' "$OUT"; exit 1; fi
-          # Does the package exist at all? OIDC trusted publishing cannot create a new package.
-          if ! npm view "$PACKAGE" name --registry="$REGISTRY" > /dev/null 2>&1 && [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "$PACKAGE is not on npm yet and no NPM_TOKEN secret is available to this job (environment npm-release)."
-            echo "The first publish needs that bootstrap token; OIDC only works once the package exists."
+          # Record latest before publishing: a prerelease must never move it.
+          LATEST_BEFORE=$(npm view "$PACKAGE" dist-tags.latest --registry="$REGISTRY" 2>/dev/null || true)
+          echo "LATEST_BEFORE=$LATEST_BEFORE" >> "$GITHUB_ENV"
+          EXISTS=yes; npm view "$PACKAGE" name --registry="$REGISTRY" > /dev/null 2>&1 || EXISTS=no
+          if [ "$NPM_AUTH" = bootstrap-token ]; then
+            if [ -z "$NODE_AUTH_TOKEN" ]; then
+              echo "npm_auth=bootstrap-token, but no NPM_TOKEN secret is available to this job (environment npm-release)."; exit 1
+            fi
+            if [ "$EXISTS" = yes ]; then
+              echo "::warning::Published with the bootstrap token although $PACKAGE exists on npm. Configure trusted publishing, then delete the NPM_TOKEN secret and revoke the token."
+            fi
+            trap 'rm -f "$HOME/.npmrc"' EXIT
+            printf '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}\n' > "$HOME/.npmrc"
+            echo "Using the bootstrap token."
+          else
+            if [ "$EXISTS" = no ]; then
+              echo "$PACKAGE is not on npm yet. OIDC trusted publishing cannot create a package: re-run with npm_auth=bootstrap-token."; exit 1
+            fi
+            # npm needs 11.5.1 or newer for trusted publishing.
+            node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)' "$(npm --version)" \
+              || { echo "npm $(npm --version) is too old for trusted publishing (needs 11.5.1+)"; exit 1; }
+            echo "Using OIDC trusted publishing (no token)."
+          fi
+          if ! npm publish "./release/$FILE" --tag "$DIST_TAG" --access public --registry="$REGISTRY"; then
+            if [ "$NPM_AUTH" = oidc ]; then
+              echo "::error::OIDC publish failed. Check the trusted publisher on npmjs.com: owner FoushWare, repository developer-storage-analyzer, workflow release.yml, environment npm-release."
+            fi
             exit 1
           fi
-          if [ -n "$NODE_AUTH_TOKEN" ]; then
-            printf '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}\n' > "$HOME/.npmrc"
-            echo "Using the bootstrap token (first publish)."
-          else
-            echo "Using OIDC trusted publishing."
-          fi
-          npm publish "./release/$FILE" --tag "$DIST_TAG" --access public --registry="$REGISTRY"
-          rm -f "$HOME/.npmrc"
 
       - name: Verify the registry
         env:
@@ -292,6 +277,10 @@ jobs:
               echo "Prerelease $VERSION must not be latest"; exit 1
             fi
           fi
+          if [[ "$VERSION" == *-* ]] && [ -n "$LATEST_BEFORE" ] && [ "$LATEST_BEFORE" != "$VERSION" ]; then
+            LATEST_NOW=$(npm view "$PACKAGE" dist-tags.latest --registry="$REGISTRY")
+            [ "$LATEST_NOW" = "$LATEST_BEFORE" ] || { echo "latest moved from $LATEST_BEFORE to $LATEST_NOW. Fix with npm dist-tag; do not republish."; exit 1; }
+          fi
           npm view "$PACKAGE" dist-tags --registry="$REGISTRY"
           echo "- npm: https://www.npmjs.com/package/$PACKAGE/v/$VERSION (\`$DIST_TAG\`)" >> "$GITHUB_STEP_SUMMARY"
 
@@ -301,11 +290,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ inputs.commit }}
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-${{ inputs.version }}
           path: release
@@ -360,7 +349,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions: {}
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - name: Read-only smoke test of the published package
@@ -385,4 +374,20 @@ jobs:
           set +e; "$BIN" clean --dry-run --yes --json --path "$DSA_HOME_DIR/Projects" > dry.json; C=$?; set -e
           echo "dry-run exit $C"
           test -f "$DSA_HOME_DIR/Projects/app/node_modules/x/index.js" || { echo "dry run changed files"; exit 1; }
-          echo "- Smoke test: \`$PACKAGE@$DIST_TAG\` = $VERSION; doctor, scan (exit $S) and clean --dry-run (exit $C) ran; nothing changed" >> "$GITHUB_STEP_SUMMARY"
+          # README images must load for anonymous visitors of npmjs.com (#56): every image
+          # URL in the published README answers 200 with an image type, without credentials.
+          README="$W/install/node_modules/$PACKAGE/README.md"
+          URLS=$(grep -oE 'https://cdn\.jsdelivr\.net/npm/[^)" ]+' "$README" | sort -u || true)
+          N=0
+          for U in $URLS; do
+            OK=no
+            for i in $(seq 1 30); do
+              TYPE=$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' --max-time 20 "$U" || true)
+              case "$TYPE" in "200 image/"*) OK=yes; break;; esac
+              sleep 10
+            done
+            [ "$OK" = yes ] || { echo "README image not reachable anonymously: $U ($TYPE)"; exit 1; }
+            N=$((N+1))
+          done
+          echo "README images reachable anonymously: $N"
+          echo "- Smoke test: \`$PACKAGE@$DIST_TAG\` = $VERSION; doctor, scan (exit $S) and clean --dry-run (exit $C) ran; nothing changed; $N README image(s) load anonymously" >> "$GITHUB_STEP_SUMMARY"
