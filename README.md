@@ -61,6 +61,7 @@ Exit codes: `0` ok, `1` error, `2` usage error, `3` unsupported platform, `4` pa
 | Runtimes            | SDKs & runtimes                                                     | nvm, fnm, pyenv, SDKMAN, rustup versions, with usage evidence                                                                                                    |
 | Leftovers           | App leftovers                                                       | `~/Library` folders of apps that seem to be uninstalled, with evidence scores                                                                                    |
 | Personal (opt-in)   | Device backups, Large files & archives                              | iPhone backups (report-only), old installers and archives                                                                                                        |
+| Browsers (opt-in)   | Browser caches                                                      | Chrome (Beta, Dev, Canary), Chromium, Edge, Brave, Arc, Firefox: HTTP, code and GPU caches only; never profiles, cookies, history or logins                      |
 
 Every scanner's detection method, permissions and risk policy: [scanner support matrix](docs/scanners/README.md).
 

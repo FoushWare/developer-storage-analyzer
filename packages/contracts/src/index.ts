@@ -30,6 +30,7 @@ export const CATEGORIES = [
   'mobile',
   'languages',
   'test-tools',
+  'browser-caches',
   'devops',
   'design',
   'ai',
@@ -59,6 +60,7 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   mobile: 'Mobile tooling',
   languages: 'More languages',
   'test-tools': 'Browser & test tools',
+  'browser-caches': 'Browser caches',
   devops: 'DevOps & VMs',
   design: 'Design & creative tools',
   ai: 'AI tools & models',
@@ -82,6 +84,8 @@ export const NEVER_AUTO_SELECT_CATEGORIES: readonly Category[] = [
   'app-leftovers',
   'ai',
   'runtimes',
+  // Opt-in browser caches (#86): the browser must be quit first, so always the user's pick.
+  'browser-caches',
 ];
 
 export const Platform = z.enum(['darwin', 'linux', 'win32']);

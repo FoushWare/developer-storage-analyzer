@@ -87,7 +87,16 @@ describe('recommended cleanup policy', () => {
 
   it('covers personal files, backups, app data, AI models, runtimes, Docker and other', () => {
     expect([...NEVER_RECOMMENDED_CATEGORIES].sort()).toEqual(
-      ['ai', 'app-leftovers', 'backups', 'docker', 'large-files', 'other', 'runtimes'].sort(),
+      [
+        'ai',
+        'app-leftovers',
+        'backups',
+        'browser-caches',
+        'docker',
+        'large-files',
+        'other',
+        'runtimes',
+      ].sort(),
     );
   });
 

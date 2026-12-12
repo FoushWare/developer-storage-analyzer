@@ -648,6 +648,7 @@ export const en = {
   'category.test-tools': 'Browser & test tools',
   'category.devops': 'DevOps & VMs',
   'category.design': 'Design & creative tools',
+  'category.browser-caches': 'Browser caches',
   'reveal.darwin.label': 'Reveal in Finder',
   'reveal.darwin.short': 'Reveal',
   'reveal.darwin.aria': 'Reveal {name} in Finder',

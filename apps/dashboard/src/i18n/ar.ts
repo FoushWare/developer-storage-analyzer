@@ -672,6 +672,7 @@ export const ar = {
   'category.test-tools': 'أدوات المتصفح والاختبار',
   'category.devops': 'DevOps والأجهزة الافتراضية',
   'category.design': 'أدوات التصميم والإبداع',
+  'category.browser-caches': 'ذاكرة المتصفحات المؤقتة',
   'reveal.darwin.label': 'إظهار في Finder',
   'reveal.darwin.short': 'إظهار',
   'reveal.darwin.aria': 'إظهار {name} في Finder',

@@ -18,6 +18,7 @@ const CATEGORIES: Category[] = [
   'mobile',
   'languages',
   'test-tools',
+  'browser-caches',
   'devops',
   'design',
   'ai',
@@ -150,7 +151,7 @@ export const FAMILIES = [
       return t('family.tools');
     },
     color: 'var(--cat-7)',
-    categories: ['ide', 'test-tools', 'design'],
+    categories: ['ide', 'test-tools', 'browser-caches', 'design'],
   },
   {
     id: 'other',

@@ -19,6 +19,7 @@
 | IDE & editor caches | `ide-caches` | IDE & editor caches | yes | experimental | on | Cache folders are low; workspaceStorage (per-workspace editor state, local history) is high; settings and extensions are never candidates. |
 | Android tooling | `android` | Android tooling | yes | experimental | on | Build cache low; system images medium; AVDs high (emulator user data). |
 | Browser & test tools | `test-tools` | Browser & test tools | yes | experimental | on | Low risk: every item is downloaded again by the tool when needed. |
+| Browser caches | `browser-caches` | Browser caches | yes | experimental | opt-in | HTTP, code and GPU caches are low risk; service worker caches are medium (they can hold offline site data). A running browser raises its caches to medium. Never preselected or recommended. |
 | Docker | `docker` | Docker | yes | experimental | on | Build cache and dangling images low; stopped containers high; volumes protected. |
 | DevOps & VMs | `devops` | DevOps & VMs | yes | experimental | on | Plugin and chart caches are low. Project .terraform, Vagrant boxes and Pulumi plugins are medium. VM disks, minikube machines, Podman storage and project .vagrant folders are report-only. |
 | AI tools & models | `ai-tools` | AI tools & models | yes | experimental | on | Model weights are high risk and never preselected; assistant data (conversations, credentials) is protected. |
@@ -209,6 +210,18 @@ Browsers downloaded by Playwright, Cypress and Puppeteer, plus Electron, electro
 - **Regeneration:** npx playwright install, npx cypress install, the next puppeteer install, or the next build.
 - **Cancellation:** Abort checked between locations.
 - **Errors:** Missing tools are skipped.
+
+### Browser caches (`browser-caches`)
+
+Disk caches of Chrome (Beta, Dev, Canary), Chromium, Edge, Brave, Arc and Firefox: HTTP, compiled-code and GPU caches only. Profiles, cookies, history, logins, extensions and site storage are never touched.
+
+- **Detection:** Known cache folders inside each browser profile; links are not followed.
+- **Permissions:** Read access to the browser cache and profile folders in your home directory.
+- **Risk policy:** HTTP, code and GPU caches are low risk; service worker caches are medium (they can hold offline site data). A running browser raises its caches to medium. Never preselected or recommended.
+- **Cleanup:** Move to Trash only, after you tick them yourself. Quit the browser first.
+- **Regeneration:** Rebuilt by the browser as you browse (the first page loads are slower).
+- **Cancellation:** Abort checked between browsers.
+- **Errors:** Browsers that are not installed are skipped.
 
 ### Docker (`docker`)
 

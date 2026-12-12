@@ -1,5 +1,6 @@
 import { ScannerRegistry } from '@dsa/core';
 import { aiScanner } from './ai.ts';
+import { browserCachesScanner } from './browsers.ts';
 import { designScanner } from './design.ts';
 import { devopsScanner } from './devops.ts';
 import { languagesScanner } from './languages.ts';
@@ -29,6 +30,7 @@ export const ALL_SCANNERS = [
   ideScanner,
   androidScanner,
   testToolsScanner,
+  browserCachesScanner,
   dockerScanner,
   devopsScanner,
   aiScanner,
@@ -46,6 +48,7 @@ export function createDefaultRegistry(): ScannerRegistry {
 }
 
 export * from './ai.ts';
+export * from './browsers.ts';
 export * from './applications.ts';
 export * from './design.ts';
 export * from './devops.ts';
