@@ -6,7 +6,7 @@ Developer Storage Analyzer scans for `node_modules`, build outputs, package-mana
 
 **Scans are read-only.** Nothing is ever deleted unless you review and approve a cleanup plan, and the default action moves items to the Trash.
 
-> **Status: public beta.** Verified on one Apple Silicon Mac (Apple M2, macOS 26.6.2); other Macs and macOS versions are expected to work but are not verified yet. Linux support is experimental. See [compatibility](docs/compatibility.md) and the [known beta limitations](#beta-limitations).
+> **Compatibility:** verified on one Apple Silicon Mac (Apple M2, macOS 26.6.2). Intel Macs and other macOS versions are not verified yet. Linux support is experimental, and Windows support is experimental and read-only. See [compatibility](docs/compatibility.md) and the [known limitations](#known-limitations).
 
 ![Developer Storage Analyzer dashboard in dark mode: the Overview page after a scan, with five figures from storage discovered (12.9 MB) to space actually recovered, and a Recommended cleanup list of low-risk items such as rusty/target, next-site/.next and Xcode DerivedData, each with its estimated size, the reason it is recommended and a Reveal button.](docs/images/readme/overview-en.webp)
 
@@ -20,14 +20,20 @@ Developer Storage Analyzer scans for `node_modules`, build outputs, package-mana
 
 ## Install and run
 
-The beta is published on npm under the `beta` tag:
+Run it without installing:
 
 ```sh
-npx developer-storage-analyzer@beta          # opens the dashboard
-npx developer-storage-analyzer@beta scan     # terminal report
+npx developer-storage-analyzer          # opens the dashboard
+npx developer-storage-analyzer scan     # terminal report
 ```
 
-Or install globally: `npm install -g developer-storage-analyzer@beta`, then use `developer-storage-analyzer` or the short alias `dsa`.
+Or install it globally, then use `dsa` (or the full name `developer-storage-analyzer`):
+
+```sh
+npm install -g developer-storage-analyzer
+dsa --version
+dsa                                     # opens the dashboard
+```
 
 To build and run an unreleased version from source, see [Run locally from source](docs/local-run.md).
 
@@ -106,12 +112,13 @@ Risk is a judgement about regeneration cost, not a promise. Nothing here is "alw
 
 `dsa dashboard` starts a server bound to `127.0.0.1` and prints a one-time link. The dashboard has Overview, Scan, Explorer (with treemap), Projects, Personal files, Applications, Duplicates, Cleanup, History and Settings pages, light and dark themes, English and Arabic (right-to-left) interfaces, and keyboard navigation. Requests from other websites, other hosts or without the session's CSRF token are rejected. See the [dashboard guide](docs/guides/dashboard.md) and [security audit](docs/security/dashboard-audit.md).
 
-## Beta limitations
+## Known limitations
 
 - Verified on one Apple M2 with macOS 26.6.2 ([macOS acceptance test](docs/release/macos-acceptance.md)). Intel Macs and other macOS versions are not verified yet.
 - Moving items to the real Trash was not verified on the Mac: on recent macOS your terminal may need Full Disk Access, and without it the action fails safely with nothing deleted.
-- Known issue: after a reload during a very fast scan the progress panel can stay on "Starting"; reload the page to see the saved result.
-- `docker container prune` (stopped containers can hold data) and `ollama rm` (model weights) are **disabled** in this beta. Those items are report-only and show the command for you to run yourself.
+- `docker container prune` (stopped containers can hold data) and `ollama rm` (model weights) are **disabled**. Those items are report-only and show the command for you to run yourself.
+- Windows is experimental and read-only: scans and reports work, cleanup is turned off, and it is checked in CI only, not on a physical Windows PC. See [Windows support](docs/platform/windows.md).
+- The dashboard is in English and Arabic; the command-line interface is in English only.
 - Runtime and app-leftover results are evidence-based estimates, not certainties.
 - The tool never empties the Trash; space from Trash cleanups is released only when you empty it.
 

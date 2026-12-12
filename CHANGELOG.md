@@ -4,9 +4,20 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
-## [0.3.0-beta.1] - unreleased
+## [0.3.0] - 2026-12-12
 
-Feature beta: browser caches, a first read-only Windows build, and clearer app usage when Spotlight has no records. Published with the npm `beta` dist-tag once approved.
+First stable release, published under the npm `latest` dist-tag: `npx developer-storage-analyzer` and `npm install -g developer-storage-analyzer` (command `dsa`) need no tag. It contains exactly the features of 0.3.0-beta.1; no new features.
+
+### Changed
+
+- README, install guide, local-run guide, compatibility notes and release checklist use tag-free install commands, and beta-only wording is gone. The compatibility limits are unchanged: verified on one Apple M2 with macOS 26.6.2 only; Linux experimental; Windows experimental and read-only; CLI in English only.
+- Messages that said "in this beta" now say "in this version" (Windows cleanup refusal, disabled `docker container prune` and `ollama rm`). Behaviour is unchanged.
+- Release gate: a `latest` release must not carry `publishConfig.tag = beta`, so a stable publish cannot inherit the beta tag.
+- Removed the stale known issue about the progress panel staying on "Starting" from the README (fixed in 0.1.0-beta.2).
+
+## [0.3.0-beta.1] - 2026-12-12
+
+Feature beta: browser caches, a first read-only Windows build, and clearer app usage when Spotlight has no records. Published with the npm `beta` dist-tag.
 
 ### Added
 

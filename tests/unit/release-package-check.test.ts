@@ -141,6 +141,23 @@ describe('release package check', () => {
     expect((await check()).failures.join()).toMatch(/publishConfig\.tag must be beta/);
   });
 
+  it('requires publishConfig.tag = latest (or unset) for a stable latest release', async () => {
+    const stable = '0.3.0';
+    const p = JSON.parse(await fs.readFile(path.join(pkg, 'package.json'), 'utf8'));
+    p.version = stable;
+    await put('package.json', JSON.stringify(p));
+    await put(
+      'README.md',
+      `# DSA\n\n![Overview](https://cdn.jsdelivr.net/npm/developer-storage-analyzer@${stable}/docs/images/readme/00-overview.webp)\n`,
+    );
+    expect((await check('latest', stable)).failures.join()).toMatch(
+      /publishConfig\.tag is beta; it must be latest/,
+    );
+    p.publishConfig = { tag: 'latest' };
+    await put('package.json', JSON.stringify(p));
+    expect((await check('latest', stable)).failures).toEqual([]);
+  });
+
   it('requires exactly one dashboard script and stylesheet', async () => {
     await fs.rm(path.join(pkg, 'dist/dashboard/assets/index-AbC123.css'));
     expect((await check()).failures.join()).toMatch(/one dashboard \.js and one \.css/);

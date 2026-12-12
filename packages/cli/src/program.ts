@@ -198,7 +198,7 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
       experimentalBanner();
       if (!getApp().platform.cleanupSupported) {
         err(
-          `Cleanup is not available on ${PLATFORM_NAMES[getApp().platform.platform]} in this beta. Use \`scan\`, \`report\` or the dashboard to review what takes space.`,
+          `Cleanup is not available on ${PLATFORM_NAMES[getApp().platform.platform]} in this version. Use \`scan\`, \`report\` or the dashboard to review what takes space.`,
         );
         throw new ExitError(EXIT_CODES.unsupportedPlatform);
       }

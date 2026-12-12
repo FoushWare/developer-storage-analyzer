@@ -232,7 +232,7 @@ export const aiScanner: ScannerDefinition = {
   riskPolicy:
     'Model weights are high risk and never preselected; assistant data (conversations, credentials) is protected.',
   cleanupStrategy:
-    'Ollama models are report-only in the 0.1 beta (run `ollama rm <model>` yourself); move to Trash for Hugging Face cache entries; LM Studio and assistant data are report-only.',
+    'Ollama models are report-only in this version (run `ollama rm <model>` yourself); move to Trash for Hugging Face cache entries; LM Studio and assistant data are report-only.',
   regeneration: 'Models can be downloaded again (network, possibly authentication).',
   cancellation: 'Commands time out after 15 s and are killed on cancel.',
   errorHandling: 'Missing tools are skipped; tool errors become warnings.',

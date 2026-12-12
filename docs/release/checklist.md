@@ -90,11 +90,12 @@ Report security issues privately as described in `SECURITY.md`.
 
 On a Mac, outside any checkout, with a throw-away data folder (`DSA_DATA_DIR=$(mktemp -d)`):
 
-- [ ] `npm view developer-storage-analyzer dist-tags` shows `beta: 0.1.0-beta.1` and no `latest`.
-- [ ] `npm view developer-storage-analyzer@0.1.0-beta.1 dist.integrity` matches the local `npm pack` of the release commit.
-- [ ] `npx developer-storage-analyzer@beta --version` prints `0.1.0-beta.1`.
-- [ ] `npx developer-storage-analyzer@beta doctor` and `scan --json --redact` complete (exit 0, or 4 for a documented partial result).
-- [ ] `npx developer-storage-analyzer@beta dashboard` opens on 127.0.0.1 and runs one read-only scan.
+- [ ] `npm view developer-storage-analyzer dist-tags` shows the released version on the intended tag (`latest` for a stable release, `beta` for a prerelease; a prerelease never moves `latest`).
+- [ ] `npm view developer-storage-analyzer@<version> dist.integrity` matches the local `npm pack` of the release commit.
+- [ ] `npx developer-storage-analyzer --version` (stable) or `npx developer-storage-analyzer@beta --version` (prerelease) prints the version.
+- [ ] For a stable release: `npm install -g developer-storage-analyzer` then `dsa --version` prints the version.
+- [ ] `doctor` and `scan --json --redact` complete (exit 0, or 4 for a documented partial result).
+- [ ] `dashboard` opens on 127.0.0.1 and runs one read-only scan.
 - [ ] `clean --dry-run` changes nothing. Do not run a real cleanup as part of the smoke test.
 
 ## Rollback

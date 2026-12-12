@@ -101,7 +101,7 @@ export async function createPlan(input: CreatePlanInput): Promise<CleanupPlan> {
       if (BETA_DISABLED_NATIVE_ADAPTERS.includes(n.adapterId)) {
         rejected.push({
           candidateId: c.id,
-          reason: 'This cleanup command is disabled in the beta',
+          reason: 'This cleanup command is disabled in this version',
         });
         continue;
       }

@@ -1,6 +1,6 @@
-# Run the unpublished beta locally
+# Run an unreleased version locally from source
 
-These commands build the exact npm tarball that would be published as `developer-storage-analyzer@0.1.0-beta.1`, then install and run it **without publishing anything**. They work on macOS (Apple silicon or Intel) with Node.js 22.12 or newer.
+These commands build the exact npm tarball that would be published from a commit, then install and run it **without publishing anything**. To use the published release instead, run `npx developer-storage-analyzer` or `npm install -g developer-storage-analyzer`. They need macOS and Node.js 22.12 or newer (verified on an Apple M2 with macOS 26.6.2 only).
 
 Everything here is read-only for your files until you approve a cleanup plan yourself. Scans never delete anything.
 
@@ -13,32 +13,32 @@ corepack enable           # provides the pinned pnpm 10.28 from package.json
 
 If Node is older, install a current LTS, for example with `brew install node@22` or `nvm install 22`.
 
-## 2. Get the release-candidate branch and build the tarball
+## 2. Get the source and build the tarball
 
 ```sh
 git clone https://github.com/FoushWare/developer-storage-analyzer.git
 cd developer-storage-analyzer
-git checkout claude/m08-acceptance
+git checkout master                          # or the branch or commit you want to try
 pnpm install --frozen-lockfile
 pnpm build                                   # dashboard (Vite) + bundled CLI (esbuild)
 pnpm test:pack                               # packs and installs it in a temp dir outside the repo
-(cd dist/package && npm pack)                # writes dist/package/developer-storage-analyzer-0.1.0-beta.1.tgz
-TGZ="$PWD/dist/package/developer-storage-analyzer-0.1.0-beta.1.tgz"
+(cd dist/package && npm pack)                # writes dist/package/developer-storage-analyzer-<version>.tgz
+TGZ=$(ls "$PWD"/dist/package/developer-storage-analyzer-*.tgz)
 ```
 
 ## 3a. Run it without installing globally (recommended for acceptance)
 
 ```sh
-mkdir -p ~/dsa-beta && cd ~/dsa-beta
+mkdir -p ~/dsa-local && cd ~/dsa-local
 npm install --no-audit --no-fund "$TGZ"
-npx dsa --version                            # 0.1.0-beta.1
+npx dsa --version                            # the version in release/package.json
 npx dsa doctor
 npx dsa scan                                 # read-only
 npx dsa clean --dry-run                      # shows the plan, changes nothing
 npx dsa dashboard                            # opens http://127.0.0.1:4874 with a one-time link
 ```
 
-Remove it later with `rm -r ~/dsa-beta`.
+Remove it later with `rm -r ~/dsa-local`.
 
 ## 3b. Or install the command globally from the tarball
 

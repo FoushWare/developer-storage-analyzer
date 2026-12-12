@@ -235,6 +235,6 @@ describe('beta-disabled native adapters', () => {
       policy: policyFor(fx),
     });
     expect(plan.actions).toHaveLength(0);
-    expect(plan.rejected[0]!.reason).toMatch(/disabled in the beta/);
+    expect(plan.rejected[0]!.reason).toMatch(/disabled in this version/);
   });
 });

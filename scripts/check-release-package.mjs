@@ -8,7 +8,8 @@
 //   - the file list is exactly the allowlist: fixed files, one hashed dashboard .js and
 //     .css, and optional README images (WebP only, size-capped) under docs/images/readme/
 //   - package.json: name, version, MIT license, no install scripts, no runtime
-//     dependencies, publishConfig.tag = beta for a beta release
+//     dependencies, publishConfig.tag = beta for a beta release and latest (or unset)
+//     for a latest release, so a stable publish can never inherit the beta tag
 //   - no private paths, credentials or keys in any text file; no media, env or key files
 //   - the CLI bundle contains no outbound URL (only JSON-schema ids and loopback)
 //   - every README image is served from jsDelivr pinned to this exact version and ships
@@ -85,6 +86,14 @@ export async function checkReleasePackage(tarball, { version, distTag }) {
       fail('runtime dependencies are not allowed');
     if (distTag === 'beta' && p.publishConfig?.tag !== 'beta')
       fail('publishConfig.tag must be beta for a beta release');
+    if (
+      distTag === 'latest' &&
+      p.publishConfig?.tag !== undefined &&
+      p.publishConfig.tag !== 'latest'
+    )
+      fail(
+        `publishConfig.tag is ${p.publishConfig.tag}; it must be latest (or unset) for a latest release`,
+      );
     if (version.includes('-') && distTag === 'latest')
       fail('a prerelease cannot be published as latest');
 

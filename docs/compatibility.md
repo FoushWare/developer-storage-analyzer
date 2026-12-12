@@ -26,9 +26,9 @@ Node.js `>=22.12` is required (`engines`). The package has no runtime dependenci
 | Tools absent (docker, ollama, xcrun, brew, plutil…) | Scanner reports `unavailable` or skips; native cleanup never falls back to deleting files                                                                       | `scanners.test.ts`, `filesystem-adversarial.test.ts`    |
 | Docker daemon not running                           | `tool-error` warning, no Docker candidates                                                                                                                      | `scanners.test.ts`                                      |
 
-## Cleanup capabilities in the 0.1 beta
+## Cleanup capabilities
 
-| Capability                                                                                                            | Beta status  | Verified so far                                                                                                                         |
+| Capability                                                                                                            | Status       | Verified so far                                                                                                                         |
 | --------------------------------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Move to Trash (same-volume rename into `~/.Trash`)                                                                    | Enabled      | Linux fixtures; on the M2 the real Trash returned EPERM without Full Disk Access (fails safely); `--trash-test` not yet run with access |
 | Permanent delete (typed confirmation, never for personal files)                                                       | Enabled      | Fixtures, adversarial symlink and race tests                                                                                            |
@@ -38,7 +38,7 @@ Node.js `>=22.12` is required (`engines`). The package has no runtime dependenci
 
 ## Manual macOS verification checklist
 
-The full procedure for the beta, with an automated smoke test, is [release/macos-acceptance.md](release/macos-acceptance.md). The short version:
+The full procedure, with an automated smoke test, is [release/macos-acceptance.md](release/macos-acceptance.md). The short version:
 
 Run on a real Mac, read-only first. **Do not run a real cleanup without separately approving the exact plan.**
 
