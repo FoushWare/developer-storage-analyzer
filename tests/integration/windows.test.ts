@@ -75,7 +75,7 @@ describe('Windows support, stage 1 (#66)', () => {
       expect(c.eligible).toBe(false);
       expect(c.selectedByDefault).toBe(false);
       expect(c.recommendation.recommended).toBe(false);
-      expect(c.safetyNotes.join(' ')).toMatch(/Report only: cleanup is not available on win32/);
+      expect(c.safetyNotes.join(' ')).toMatch(/Report only: cleanup is not available on Windows/);
     }
     // macOS-only scanners say so instead of failing.
     expect(r.scanners.find((s) => s.id === 'xcode')?.status).toBe('unsupported');

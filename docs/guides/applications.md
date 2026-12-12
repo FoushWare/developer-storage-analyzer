@@ -18,6 +18,12 @@ File modification dates are **never** used as usage evidence: updates, backups a
 change them. If Spotlight indexing is off for a disk, or macOS has no record, the app shows Unknown.
 Sort by _Last used_ or _Times opened_ puts Unknown last, so it is never mistaken for "old".
 
+When Spotlight indexing is off for the startup disk (read with `mdutil -s /`, a status query that
+changes nothing), or when at least five apps were checked and most have no date, the page shows a
+notice: Unknown then means "no record", not "never used" (#96). Turning indexing back on (System
+Settings > Spotlight) brings dates back only as you open apps again. Apps that are links to an app
+elsewhere are not followed, so their usage and size are not read.
+
 Details for each app also show an **estimate** of its data in `~/Library` (Application Support, Caches,
 Logs, …), matched by bundle identifier or name. That data is listed for information and is never removed
 with the app.

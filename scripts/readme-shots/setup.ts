@@ -55,6 +55,22 @@ export default async function setup() {
   ])
     await write(path.join(fx.home, f), 4_000_000);
 
+  // Browser caches (#86, opt-in scanner): cache folders and private data that must not show.
+  const chrome = (...s: string[]) => path.join(fx.home, 'Library', ...s);
+  for (const [profile, mb] of [
+    ['Default', 6],
+    ['Profile 1', 2],
+  ] as const) {
+    await write(
+      chrome('Caches/Google/Chrome', profile, 'Cache/Cache_Data/f_000001'),
+      mb * 1_000_000,
+    );
+    await write(chrome('Caches/Google/Chrome', profile, 'Code Cache/js/index'), 1_500_000);
+    await write(chrome('Application Support/Google/Chrome', profile, 'GPUCache/data_0'), 400_000);
+    await write(chrome('Application Support/Google/Chrome', profile, 'Cookies'), 1000);
+  }
+  await write(chrome('Caches/Firefox/Profiles/demo.default-release/cache2/entries/E1'), 3_000_000);
+
   // Fake mdls (Spotlight) and ps for the demo apps only.
   const bin = path.join(fx.root, 'bin');
   await fs.mkdir(bin, { recursive: true });

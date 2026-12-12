@@ -16,6 +16,7 @@ import {
 } from '@dsa/contracts';
 import {
   createPlatformAdapter,
+  PLATFORM_NAMES,
   formatBytes,
   redactHome,
   type CommandRunner,
@@ -104,7 +105,7 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
         style.yellow(
           p.cleanupSupported
             ? `Note: ${p.platform} support is experimental and unverified; macOS-specific scanners are skipped.`
-            : `Note: ${p.platform} support is experimental and read-only: scans and reports work, cleanup is turned off, and macOS-specific scanners are skipped.`,
+            : `Note: ${PLATFORM_NAMES[p.platform]} support is experimental and read-only: scans and reports work, cleanup is turned off, and macOS-specific scanners are skipped.`,
         ),
       );
   };
@@ -197,7 +198,7 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
       experimentalBanner();
       if (!getApp().platform.cleanupSupported) {
         err(
-          `Cleanup is not available on ${getApp().platform.platform} in this beta. Use \`scan\`, \`report\` or the dashboard to review what takes space.`,
+          `Cleanup is not available on ${PLATFORM_NAMES[getApp().platform.platform]} in this beta. Use \`scan\`, \`report\` or the dashboard to review what takes space.`,
         );
         throw new ExitError(EXIT_CODES.unsupportedPlatform);
       }

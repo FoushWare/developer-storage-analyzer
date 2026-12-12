@@ -8,6 +8,7 @@ import {
 import {
   isWithin,
   normalizeAbsolute,
+  PLATFORM_NAMES,
   type PlatformAdapter,
   type RawCandidate,
   type SafetyDecision,
@@ -163,7 +164,7 @@ export function createSafetyPolicy(opts: PolicyOptions): SafetyPolicy {
       const cleanupOff = !opts.platform.cleanupSupported;
       if (cleanupOff)
         notes.push(
-          `Report only: cleanup is not available on ${opts.platform.platform} in this beta`,
+          `Report only: cleanup is not available on ${PLATFORM_NAMES[opts.platform.platform]} in this beta`,
         );
       const eligible =
         !cleanupOff &&

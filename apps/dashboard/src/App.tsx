@@ -150,7 +150,9 @@ export function App() {
           <div className="mb-4">
             <Notice tone="warning">
               {session.cleanupSupported === false
-                ? t('platform.readOnly', { platform: session.platform })
+                ? t('platform.readOnly', {
+                    platform: session.platform === 'win32' ? 'Windows' : session.platform,
+                  })
                 : t('platform.experimental', { platform: session.platform })}
             </Notice>
           </div>

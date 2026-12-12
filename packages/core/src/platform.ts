@@ -39,6 +39,13 @@ export interface PlatformAdapter {
   readonly receiptsDir: string | null;
 }
 
+/** Human-readable platform names for messages. */
+export const PLATFORM_NAMES: Record<Platform, string> = {
+  darwin: 'macOS',
+  linux: 'Linux',
+  win32: 'Windows',
+};
+
 export function currentPlatform(): Platform {
   const p = process.platform;
   return p === 'darwin' || p === 'linux' || p === 'win32' ? p : 'linux';

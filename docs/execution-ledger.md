@@ -101,30 +101,47 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 - **Merge plan:** the release-candidate PR merges every branch above with conflicts resolved; merging it into `master` lands all of them (each PR shows as merged).
 - **Maintainer approval (2026-12-11):** merge all when every check is green, publish 0.2.0-beta.1 with the `beta` tag, and refresh the README screenshots in dark theme, English and Arabic.
 
+## Release cycle 3: 0.3.0-beta.1 (label `release:0.3.0-beta.1`)
+
+- **Baseline:** `master` `0529c36` after 0.2.0-beta.1 was published (2026-12-12, tag `v0.2.0-beta.1`).
+- **Scope:** #96 (Spotlight-off explanation), #86 (opt-in browser caches), #66 (Windows stage 1, read-only), Arabic scanner texts. One branch with one commit per issue; the PR is the release candidate.
+
+| Issue | Commit on `claude/project-thread-ew08ia`             | Notes                                     |
+| ----- | ---------------------------------------------------- | ----------------------------------------- |
+| #96   | `fix(apps): explain Unknown last-used…`              | `mdutil -s /` status only; `usageLimited` |
+| #86   | `feat(scanners): opt-in browser cache…`              | Cache folders only; never preselected     |
+| #66   | `feat(platform): Windows stage 1…`                   | Report only; guard and executor refuse    |
+| i18n  | `feat(i18n): scanner names…`                         | Dashboard only; CLI stays English         |
+| RC    | version 0.3.0-beta.1, changelog, notes, README shots |                                           |
+
+- **Gates:** merge needs the maintainer's release approval; publishing needs a separate approval. Native M2 acceptance before the gate.
+
 ## Decisions log
 
-| Date       | Decision                                                                              | Reason                                                                   |
-| ---------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| 2026-12-09 | Bootstrap commit to `master`                                                          | Empty repo cannot host PRs; maintainer approved                          |
-| 2026-12-09 | TypeScript 6.0.3 instead of 7.0.2                                                     | typescript-eslint does not support TS 7                                  |
-| 2026-12-09 | Node `>=22.12`                                                                        | Node 20 EOL; Commander 15 requirement                                    |
-| 2026-12-09 | Add `packages/app` composition root                                                   | Avoid duplicated orchestration between CLI and server                    |
-| 2026-12-09 | MIT license proposed                                                                  | No license existed; maintainer to confirm                                |
-| 2026-12-09 | Evidence scores, opt-in scanners, personal data (ADR-0007)                            | Heuristic discovery must stay review-only unless evidence is strong      |
-| 2026-12-09 | npm name `developer-storage-analyzer` unclaimed (registry 404)                        | Re-check right before publishing                                         |
-| 2026-12-09 | THIRD_PARTY_NOTICES generated at build from bundled modules                           | MIT/ISC/BSD notices must ship with bundled code                          |
-| 2026-12-09 | Disable `docker container prune` and `ollama rm` in the beta                          | Data-bearing; cannot be verified safely before macOS acceptance          |
-| 2026-12-09 | Device backups scanner made opt-in; personal totals separate                          | Personal discovery strictly opt-in and separate (maintainer ask)         |
-| 2026-12-09 | Publish beta under the npm `beta` dist-tag                                            | A prerelease must not become `latest`                                    |
-| 2026-12-09 | Remediation as PR #50 stacked on #49, version unchanged                               | RC not published; keeps the milestone stack and review order intact      |
-| 2026-12-09 | Native cleanup in an isolated home: confine and verify, or refuse                     | A fixture run must never touch the real caches (finding F1)              |
-| 2026-12-09 | Explorer browsing is read-only; TCC and credential folders are listed, not opened     | No permission prompts, no new cleanup eligibility                        |
-| 2026-12-10 | Scan on launch: one per process, default developer locations, no personal scanners    | Scanner-first UX without widening scope or duplicate scans               |
-| 2026-12-10 | Recommendations: low risk + Trash-able + measured, unshared sizes only                | Preselection must never include data that may be unique or permanent     |
-| 2026-12-10 | `--presentation` preset instead of a dark default for everyone                        | Dark-first demos without overriding real users' theme preferences        |
-| 2026-12-10 | Settings fix backported to #50, merged into #51 (no rebase)                           | The bug must not stay in the release stack; keep history intact          |
-| 2026-12-10 | README screenshots ship in the package and load from jsDelivr (version-pinned)        | Private repo: GitHub raw URLs 404 on npm; no visibility change           |
-| 2026-12-10 | beta.2: release labels instead of milestones; one PR per issue; RC branch merges them | Focused reviews; the RC tree is the exact tree master will have          |
-| 2026-12-10 | Release workflow defaults to OIDC; bootstrap token only on explicit request           | Token-free publishing (#58) without blocking a publish before OIDC setup |
-| 2026-12-11 | App removal: Trash only, ticked by the user, typed confirmation, re-verified (#67)    | Maintainer-approved policy; recoverable and fail-closed                  |
-| 2026-12-11 | App inventory and duplicate results stay in memory, never exported                    | They list personal software and files                                    |
+| Date       | Decision                                                                              | Reason                                                                    |
+| ---------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| 2026-12-09 | Bootstrap commit to `master`                                                          | Empty repo cannot host PRs; maintainer approved                           |
+| 2026-12-09 | TypeScript 6.0.3 instead of 7.0.2                                                     | typescript-eslint does not support TS 7                                   |
+| 2026-12-09 | Node `>=22.12`                                                                        | Node 20 EOL; Commander 15 requirement                                     |
+| 2026-12-09 | Add `packages/app` composition root                                                   | Avoid duplicated orchestration between CLI and server                     |
+| 2026-12-09 | MIT license proposed                                                                  | No license existed; maintainer to confirm                                 |
+| 2026-12-09 | Evidence scores, opt-in scanners, personal data (ADR-0007)                            | Heuristic discovery must stay review-only unless evidence is strong       |
+| 2026-12-09 | npm name `developer-storage-analyzer` unclaimed (registry 404)                        | Re-check right before publishing                                          |
+| 2026-12-09 | THIRD_PARTY_NOTICES generated at build from bundled modules                           | MIT/ISC/BSD notices must ship with bundled code                           |
+| 2026-12-09 | Disable `docker container prune` and `ollama rm` in the beta                          | Data-bearing; cannot be verified safely before macOS acceptance           |
+| 2026-12-09 | Device backups scanner made opt-in; personal totals separate                          | Personal discovery strictly opt-in and separate (maintainer ask)          |
+| 2026-12-09 | Publish beta under the npm `beta` dist-tag                                            | A prerelease must not become `latest`                                     |
+| 2026-12-09 | Remediation as PR #50 stacked on #49, version unchanged                               | RC not published; keeps the milestone stack and review order intact       |
+| 2026-12-09 | Native cleanup in an isolated home: confine and verify, or refuse                     | A fixture run must never touch the real caches (finding F1)               |
+| 2026-12-09 | Explorer browsing is read-only; TCC and credential folders are listed, not opened     | No permission prompts, no new cleanup eligibility                         |
+| 2026-12-10 | Scan on launch: one per process, default developer locations, no personal scanners    | Scanner-first UX without widening scope or duplicate scans                |
+| 2026-12-10 | Recommendations: low risk + Trash-able + measured, unshared sizes only                | Preselection must never include data that may be unique or permanent      |
+| 2026-12-10 | `--presentation` preset instead of a dark default for everyone                        | Dark-first demos without overriding real users' theme preferences         |
+| 2026-12-10 | Settings fix backported to #50, merged into #51 (no rebase)                           | The bug must not stay in the release stack; keep history intact           |
+| 2026-12-10 | README screenshots ship in the package and load from jsDelivr (version-pinned)        | Private repo: GitHub raw URLs 404 on npm; no visibility change            |
+| 2026-12-10 | beta.2: release labels instead of milestones; one PR per issue; RC branch merges them | Focused reviews; the RC tree is the exact tree master will have           |
+| 2026-12-10 | Release workflow defaults to OIDC; bootstrap token only on explicit request           | Token-free publishing (#58) without blocking a publish before OIDC setup  |
+| 2026-12-11 | App removal: Trash only, ticked by the user, typed confirmation, re-verified (#67)    | Maintainer-approved policy; recoverable and fail-closed                   |
+| 2026-12-11 | App inventory and duplicate results stay in memory, never exported                    | They list personal software and files                                     |
+| 2026-12-12 | Windows stage 1 is read-only: cleanup refused in policy, guard and executor (#66)     | Recycle Bin and NTFS identity checks are unverified on real Windows       |
+| 2026-12-12 | Browser caches opt-in and never preselected; running browser raises risk (#86)        | Deleting a live cache can break tabs; browsing data stays the user's pick |
