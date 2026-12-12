@@ -1,6 +1,6 @@
 # Windows support (#66)
 
-Status in 0.3.0-beta.1: **experimental and read-only.** Scans, reports and the dashboard work; every cleanup is refused. Nothing here is verified on a physical Windows PC yet; the evidence is the opt-in `windows` CI job on `windows-latest` and fixture tests.
+Status in 0.3.0: **experimental and read-only.** Scans, reports and the dashboard work; every cleanup is refused. Nothing here is verified on a physical Windows PC yet; the evidence is the opt-in `windows` CI job on `windows-latest` and fixture tests.
 
 ## Audit (what existed before 0.3)
 
@@ -18,7 +18,7 @@ Status in 0.3.0-beta.1: **experimental and read-only.** Scans, reports and the d
 
 ## Staged plan
 
-1. **Read-only (0.3.0-beta.1, this release).** Scan and report only. No cleanup, no native commands.
+1. **Read-only (since 0.3.0-beta.1, current).** Scan and report only. No cleanup, no native commands.
 2. **Recycle Bin (later).** Move to the Recycle Bin through a vetted mechanism (no PowerShell strings; a fixed `IFileOperation` helper or an allowlisted tool), with identity checks adapted to NTFS (file IDs), long paths, junctions and reparse points treated like symbolic links, and case-insensitive path policy. Needs a physical Windows run before release.
 3. **More scanners (later).** NuGet, Gradle/Maven, Cargo, Python, Visual Studio, Android Studio and WSL disks (report-only) with Windows locations, each with fixture tests.
 

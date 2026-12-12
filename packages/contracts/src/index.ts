@@ -861,7 +861,7 @@ export const EXIT_CODES = {
 
 /** Ollama model references: name[:tag], optionally namespaced; no leading dash or shell metacharacters. */
 /**
- * Native cleanup adapters that are disabled in the 0.1 beta because their effect cannot be
+ * Native cleanup adapters that are disabled in this version because their effect cannot be
  * verified safely without real macOS acceptance testing: stopped Docker containers can hold
  * data, and removing an Ollama model deletes AI model weights. Items using them are
  * report-only; the command is shown so people can run it themselves after reviewing.

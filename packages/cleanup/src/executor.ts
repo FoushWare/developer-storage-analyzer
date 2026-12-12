@@ -138,7 +138,7 @@ export async function executePlan(
     if (!deps.platform.cleanupSupported) {
       finish(
         'skipped',
-        `Cleanup is not available on ${PLATFORM_NAMES[deps.platform.platform]} in this beta`,
+        `Cleanup is not available on ${PLATFORM_NAMES[deps.platform.platform]} in this version`,
       );
       continue;
     }

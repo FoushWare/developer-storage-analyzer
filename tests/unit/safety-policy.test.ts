@@ -102,7 +102,7 @@ describe('safety classification', () => {
       );
       expect(d.eligible).toBe(false);
       expect(d.selectedByDefault).toBe(false);
-      expect(d.safetyNotes.join(' ')).toContain(`Disabled in this beta`);
+      expect(d.safetyNotes.join(' ')).toContain(`Disabled in this version`);
       expect(d.safetyNotes.join(' ')).toContain(preview);
     }
     const npm = policy.classify(

@@ -43,7 +43,7 @@ export async function verifyTarget(
   if (!opts.platform.cleanupSupported)
     return {
       ok: false,
-      reason: `Cleanup is not available on ${PLATFORM_NAMES[opts.platform.platform]} in this beta`,
+      reason: `Cleanup is not available on ${PLATFORM_NAMES[opts.platform.platform]} in this version`,
     };
   const lexical = checkPathPolicy(p, opts, projectRoots);
   if (!lexical.ok) return { ok: false, reason: lexical.reason };

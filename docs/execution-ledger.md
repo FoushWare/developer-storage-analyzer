@@ -115,6 +115,13 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 | RC    | version 0.3.0-beta.1, changelog, notes, README shots |                                           |
 
 - **Gates:** merge needs the maintainer's release approval; publishing needs a separate approval. Native M2 acceptance before the gate.
+- **Published 2026-12-12:** PR #97 merged (`44db0b0`), release run 48997230403, `beta` = 0.3.0-beta.1, `latest` unchanged, tag `v0.3.0-beta.1` and GitHub pre-release.
+
+## Stable launch: 0.3.0 (`latest`)
+
+- **Baseline:** `master` `44db0b0` (0.3.0-beta.1). Launch readiness only: no new features.
+- **Scope:** version 0.3.0 with `publishConfig.tag = latest`; tag-free install commands in README, guides, checklist and release notes; beta-only wording removed from docs and a few messages (behaviour unchanged); release gate refuses a `latest` publish that carries `publishConfig.tag = beta`.
+- **Publish:** with the maintainer's pre-approval (publish only if every check passes), through `release.yml` with `dist_tag=latest` and `npm_auth=oidc`.
 
 ## Decisions log
 
