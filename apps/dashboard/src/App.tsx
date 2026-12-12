@@ -149,7 +149,9 @@ export function App() {
         {session.supportLevel !== 'supported' && (
           <div className="mb-4">
             <Notice tone="warning">
-              {t('platform.experimental', { platform: session.platform })}
+              {session.cleanupSupported === false
+                ? t('platform.readOnly', { platform: session.platform })
+                : t('platform.experimental', { platform: session.platform })}
             </Notice>
           </div>
         )}

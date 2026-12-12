@@ -199,6 +199,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         version: app.toolVersion,
         platform: app.platform.platform,
         supportLevel: app.platform.supportLevel,
+        cleanupSupported: app.platform.cleanupSupported,
         homeDir: app.platform.homeDir,
         trashSupported: Boolean(app.platform.trashDir),
         revealSupported: (await revealSupport(app.platform.platform, runner)).supported,

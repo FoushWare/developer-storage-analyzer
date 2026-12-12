@@ -69,9 +69,9 @@ describe('CLI', () => {
   });
 
   it('refuses unsupported platforms with exit code 3', async () => {
-    const r = await cli(['scan'], { hostPlatform: 'win32' });
+    const r = await cli(['scan'], { hostPlatform: 'freebsd' });
     expect(r.code).toBe(3);
-    expect(r.stderr).toMatch(/macOS only/);
+    expect(r.stderr).toMatch(/freebsd is not supported/);
   });
 
   it('scan --json writes only valid JSON to stdout', async () => {

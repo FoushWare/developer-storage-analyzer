@@ -14,7 +14,7 @@ Developer Storage Analyzer scans for `node_modules`, build outputs, package-mana
 
 ## Requirements
 
-- macOS (Linux experimental; Windows not supported)
+- macOS (Linux experimental; Windows experimental and read-only: scan and report, no cleanup)
 - Node.js 22.12 or newer
 - No sudo, no Full Disk Access required for the default scan
 

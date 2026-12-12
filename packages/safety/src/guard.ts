@@ -40,6 +40,11 @@ export async function verifyTarget(
   opts: PolicyOptions,
   projectRoots: ReadonlySet<string> = new Set(),
 ): Promise<GuardResult> {
+  if (!opts.platform.cleanupSupported)
+    return {
+      ok: false,
+      reason: `Cleanup is not available on ${opts.platform.platform} in this beta`,
+    };
   const lexical = checkPathPolicy(p, opts, projectRoots);
   if (!lexical.ok) return { ok: false, reason: lexical.reason };
   if (!expected) return { ok: false, reason: 'No approved fingerprint for this target' };

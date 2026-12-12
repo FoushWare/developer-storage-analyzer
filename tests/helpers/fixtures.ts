@@ -27,7 +27,7 @@ export async function write(p: string, content: string | number = 'x'): Promise<
  * Everything lives under os.tmpdir(); nothing outside the fixture is touched.
  */
 export async function createFixture(
-  opts: { platform?: 'darwin' | 'linux' } = {},
+  opts: { platform?: 'darwin' | 'linux' | 'win32' } = {},
 ): Promise<Fixture> {
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'dsa-fixture-')));
   const home = path.join(root, 'home');

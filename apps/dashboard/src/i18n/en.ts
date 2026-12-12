@@ -28,6 +28,8 @@ export const en = {
   'theme.switchToDark': 'Switch to dark theme',
   'theme.light': 'Light',
   'theme.dark': 'Dark',
+  'platform.readOnly':
+    'Support for {platform} is experimental and read-only: scans and reports work, but cleanup is turned off on this system for now.',
   'platform.experimental':
     'Running on {platform}: support is experimental and unverified. macOS-specific scanners are skipped.',
   'time.justNow': 'just now',

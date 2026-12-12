@@ -83,8 +83,10 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
   const interactive = Boolean(io.stdin.isTTY && io.stdout.isTTY) && !io.env.CI;
 
   const hostPlatform = deps.hostPlatform ?? process.platform;
-  if (hostPlatform === 'win32') {
-    err('Developer Storage Analyzer currently supports macOS only. Windows is not supported.');
+  if (!['darwin', 'linux', 'win32'].includes(hostPlatform)) {
+    err(
+      `Developer Storage Analyzer supports macOS (Linux and Windows experimental). ${hostPlatform} is not supported.`,
+    );
     return EXIT_CODES.unsupportedPlatform;
   }
 
@@ -100,7 +102,9 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
     if (p.supportLevel === 'experimental')
       err(
         style.yellow(
-          `Note: ${p.platform} support is experimental and unverified; macOS-specific scanners are skipped.`,
+          p.cleanupSupported
+            ? `Note: ${p.platform} support is experimental and unverified; macOS-specific scanners are skipped.`
+            : `Note: ${p.platform} support is experimental and read-only: scans and reports work, cleanup is turned off, and macOS-specific scanners are skipped.`,
         ),
       );
   };
@@ -191,6 +195,12 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
     .option('--json', 'print the plan and report as JSON')
     .action(async (opts) => {
       experimentalBanner();
+      if (!getApp().platform.cleanupSupported) {
+        err(
+          `Cleanup is not available on ${getApp().platform.platform} in this beta. Use \`scan\`, \`report\` or the dashboard to review what takes space.`,
+        );
+        throw new ExitError(EXIT_CODES.unsupportedPlatform);
+      }
       if ((deps.isRoot ?? process.getuid?.() === 0) && !opts.dryRun) {
         err('Refusing to clean as root. Run as your normal user; this tool never needs sudo.');
         throw new ExitError(EXIT_CODES.refused);

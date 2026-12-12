@@ -134,6 +134,12 @@ export async function executePlan(
     }
     touched.add(key);
 
+    // Windows stage 1 (#66): no cleanup of any kind, native commands included.
+    if (!deps.platform.cleanupSupported) {
+      finish('skipped', `Cleanup is not available on ${deps.platform.platform} in this beta`);
+      continue;
+    }
+
     try {
       if (action.method === 'native') {
         if (!action.native) {

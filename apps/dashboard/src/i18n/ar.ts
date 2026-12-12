@@ -30,6 +30,8 @@ export const ar = {
   'theme.switchToDark': 'التبديل إلى المظهر الداكن',
   'theme.light': 'فاتح',
   'theme.dark': 'داكن',
+  'platform.readOnly':
+    'دعم {platform} تجريبي وللقراءة فقط: الفحص والتقارير تعمل، لكن التنظيف متوقف على هذا النظام حاليًا.',
   'platform.experimental':
     'يعمل على {platform}: الدعم تجريبي وغير مُتحقَّق منه. يتم تخطي الفاحصات الخاصة بنظام macOS.',
   'time.justNow': 'الآن',

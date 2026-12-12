@@ -4,14 +4,14 @@ Only what has actually been run is marked verified. Everything else is a target,
 
 ## Platform matrix
 
-| Platform                                     | Status                                                             | Evidence                                                                             |
-| -------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| macOS 26.6.2, Apple M2, 8 GB                 | **Verified** (fixture home and read-only real-home scan)           | [macOS acceptance](release/macos-acceptance.md) at `50ec909` (PR #51), report in #34 |
-| Other macOS versions (14, 15), Apple Silicon | Target, not yet verified                                           | Needs a manual run (checklist below)                                                 |
-| macOS, Intel                                 | Target, not yet verified                                           | Same                                                                                 |
-| macOS on GitHub Actions (`macos-latest`)     | Available as an opt-in CI job (`workflow_dispatch`, input `macos`) | Not run yet: uses 10× Actions minutes on private repos                               |
-| Linux x64 (Ubuntu, Node 22 and 24)           | Experimental support; verified in CI and the dev container         | CI `verify` and `e2e` jobs; dev container (Node 22.23)                               |
-| Windows                                      | Unsupported: exits with code 3 and a clear message                 | `cli.test.ts`                                                                        |
+| Platform                                     | Status                                                             | Evidence                                                                                       |
+| -------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| macOS 26.6.2, Apple M2, 8 GB                 | **Verified** (fixture home and read-only real-home scan)           | [macOS acceptance](release/macos-acceptance.md) at `50ec909` (PR #51), report in #34           |
+| Other macOS versions (14, 15), Apple Silicon | Target, not yet verified                                           | Needs a manual run (checklist below)                                                           |
+| macOS, Intel                                 | Target, not yet verified                                           | Same                                                                                           |
+| macOS on GitHub Actions (`macos-latest`)     | Available as an opt-in CI job (`workflow_dispatch`, input `macos`) | Not run yet: uses 10× Actions minutes on private repos                                         |
+| Linux x64 (Ubuntu, Node 22 and 24)           | Experimental support; verified in CI and the dev container         | CI `verify` and `e2e` jobs; dev container (Node 22.23)                                         |
+| Windows 10/11 x64                            | Experimental, **read-only** (scan and report; cleanup refused)     | `windows.test.ts`; opt-in CI job (input `windows`). See [Windows support](platform/windows.md) |
 
 Node.js `>=22.12` is required (`engines`). The package has no runtime dependencies and no install scripts.
 

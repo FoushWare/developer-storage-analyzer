@@ -26,6 +26,8 @@ export interface SessionInfo {
   version: string;
   platform: string;
   supportLevel: 'supported' | 'experimental' | 'unsupported';
+  /** False on Windows (read-only stage); older servers omit it. */
+  cleanupSupported?: boolean;
   homeDir: string;
   trashSupported: boolean;
   revealSupported: boolean;

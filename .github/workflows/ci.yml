@@ -10,6 +10,10 @@ on:
         description: 'Also run the macOS job (uses 10x Actions minutes on private repos)'
         type: boolean
         default: false
+      windows:
+        description: 'Also run the Windows job (uses 2x Actions minutes on private repos)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -70,3 +74,36 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+
+  # Windows, stage 1 of #66: experimental and read-only. Typecheck, the platform-neutral
+  # unit tests, the Windows and browser-cache tests, then a real read-only scan with the
+  # built CLI. Cleanup is off on Windows, so no cleanup is ever attempted here.
+  windows:
+    if: github.event_name == 'workflow_dispatch' && inputs.windows
+    runs-on: windows-latest
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm vitest run tests/unit tests/integration/windows.test.ts tests/integration/browser-caches.test.ts
+      - run: pnpm build
+      - name: Read-only scan with the built CLI
+        shell: pwsh
+        run: |
+          $proj = Join-Path $env:RUNNER_TEMP 'dsa-win\web'
+          New-Item -ItemType Directory -Force -Path (Join-Path $proj 'node_modules\x') | Out-Null
+          Set-Content -Path (Join-Path $proj 'package.json') -Value '{}'
+          Set-Content -Path (Join-Path $proj 'package-lock.json') -Value '{}'
+          Set-Content -Path (Join-Path $proj 'node_modules\x\index.js') -Value ('x' * 4096)
+          node dist/package/dist/cli.js doctor
+          node dist/package/dist/cli.js scan --json --path (Split-Path $proj) | Out-File -Encoding utf8 scan.json
+          node -e "const r=JSON.parse(require('fs').readFileSync('scan.json','utf8').replace(/^\uFEFF/,''));const nm=r.candidates.find(c=>(c.path||'').endsWith('node_modules'));if(!nm)throw new Error('node_modules not found');if(!(nm.sizes.allocatedBytes>0))throw new Error('size not measured');if(r.candidates.some(c=>c.eligible))throw new Error('Windows must be report-only');console.log('candidates',r.candidates.length,'status',r.status)"
+          node dist/package/dist/cli.js clean --yes
+          if ($LASTEXITCODE -ne 3) { throw "clean must refuse on Windows (exit 3), got $LASTEXITCODE" }
+          exit 0
