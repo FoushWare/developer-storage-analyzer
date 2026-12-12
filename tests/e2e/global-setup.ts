@@ -23,6 +23,11 @@ export default async function globalSetup() {
     '<?xml version="1.0"?><plist><dict><key>CFBundleIdentifier</key><string>com.example.scratch</string></dict></plist>',
   );
   await fs.writeFile(path.join(scratch, 'MacOS', 'Scratch'), Buffer.alloc(20_000, 1));
+  // A Spotlight that always fails, so the run is the same on Linux and on a real Mac
+  // (where /usr/bin/mdls exists): usage must show Unknown, never a guess.
+  const bin = path.join(fx.root, 'bin');
+  await fs.mkdir(bin, { recursive: true });
+  await fs.writeFile(path.join(bin, 'mdls'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
   const cli = path.resolve('dist/package/dist/cli.js');
   const child = spawn(process.execPath, [cli, 'dashboard', '--no-open', '--port', '0'], {
     env: {
@@ -34,6 +39,7 @@ export default async function globalSetup() {
         path.join(fx.root, 'Applications'),
         path.join(fx.home, 'Applications'),
       ].join(path.delimiter),
+      PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}`,
       NO_COLOR: '1',
     },
     stdio: ['ignore', 'pipe', 'pipe'],

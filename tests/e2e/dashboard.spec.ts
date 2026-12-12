@@ -377,7 +377,7 @@ test('applications inventory lists apps read-only with Unknown usage (#67)', asy
   const table = page.getByRole('table', { name: 'Installed applications' });
   const row = table.getByRole('row', { name: /Tower/ });
   await expect(row).toBeVisible();
-  // No Spotlight on the test machine: usage is Unknown, never guessed from file dates.
+  // Spotlight fails in the test setup: usage is Unknown, never guessed from file dates.
   await expect(row.getByRole('cell', { name: 'Unknown' }).first()).toBeVisible();
   await expect(page.getByText(/Spotlight usage data is not available/)).toBeVisible();
   // Only removable apps can be ticked, and nothing is ticked for you.
