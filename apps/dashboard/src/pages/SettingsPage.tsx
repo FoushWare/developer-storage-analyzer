@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { tildify } from '../format';
 import { Modal, Notice, Section } from '../components/ui';
 import { LanguageSwitch, ltr, useT, type MessageKey } from '../i18n';
+import { scannerText } from '../i18n/scanners';
 
 const STATUS_KEY: Record<RootCheck['status'], MessageKey> = {
   ok: 'roots.ok',
@@ -118,12 +119,12 @@ export function SettingsPage() {
               }
             />
             <span>
-              <strong>{s.name}</strong>{' '}
+              <strong>{scannerText(s).name}</strong>{' '}
               {s.optIn && <span className="muted">{t('settings.optInOff')}</span>}{' '}
               {!s.supported && <span className="muted">({t('personal.notSupported')})</span>}
-              <span className="muted block text-xs">{s.description}</span>
+              <span className="muted block text-xs">{scannerText(s).description}</span>
               <span className="muted block text-xs">
-                {t('settings.riskPolicy')} {s.riskPolicy}
+                {t('settings.riskPolicy')} {scannerText(s).riskPolicy}
               </span>
             </span>
           </label>

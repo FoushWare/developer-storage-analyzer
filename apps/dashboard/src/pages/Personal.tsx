@@ -7,6 +7,7 @@ import { bytes, CATEGORY_LABELS, sizeLabel, when } from '../format';
 import { Empty, Notice, RiskBadge, Section } from '../components/ui';
 import { CandidateDetails } from './Explorer';
 import { useT } from '../i18n';
+import { scannerText } from '../i18n/scanners';
 
 /**
  * Personal files are a separate, opt-in review flow: nothing is preselected, there is no
@@ -40,7 +41,7 @@ export function Personal({ go }: { go: (p: string) => void }) {
         <ul className="flex flex-col gap-2 text-sm">
           {optIn.map((s) => (
             <li key={s.id}>
-              <strong>{s.name}</strong>:{' '}
+              <strong>{scannerText(s).name}</strong>:{' '}
               {!s.supported ? (
                 <span className="muted">{t('personal.notSupported')}</span>
               ) : s.enabled ? (
@@ -48,7 +49,7 @@ export function Personal({ go }: { go: (p: string) => void }) {
               ) : (
                 <span className="muted">{t('common.off')}</span>
               )}
-              <span className="muted block text-xs">{s.description}</span>
+              <span className="muted block text-xs">{scannerText(s).description}</span>
             </li>
           ))}
         </ul>
