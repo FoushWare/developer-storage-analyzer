@@ -232,6 +232,18 @@ export function Applications() {
           </div>
         </Notice>
       )}
+      {inv.usageLimited && (
+        <Notice tone="warning">
+          <div data-testid="apps-usage-limited">
+            {t(
+              inv.spotlightIndexing === 'disabled'
+                ? 'apps.usageLimitedIndexingOff'
+                : 'apps.usageLimitedMostMissing',
+              { withDate: inv.usageWithDate, checked: inv.usageChecked },
+            )}
+          </div>
+        </Notice>
+      )}
       {inv.warnings.length > 0 && (
         <Notice tone="warning">
           {inv.warnings.map((w) => (

@@ -42,7 +42,7 @@ export function fileUri(p: string): string {
   return pathToFileURL(p).href.replace(/,/g, '%2C');
 }
 
-function windowsExplorer(env: NodeJS.ProcessEnv): string {
+export function windowsExplorer(env: NodeJS.ProcessEnv): string {
   const root = env.SystemRoot ?? env.windir ?? 'C:\\Windows';
   return path.win32.isAbsolute(root) && !WINDOWS_UNSAFE.test(root)
     ? path.win32.join(root, 'explorer.exe')

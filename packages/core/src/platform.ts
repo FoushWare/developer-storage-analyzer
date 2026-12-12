@@ -19,6 +19,11 @@ export interface PlatformAdapter {
   readonly isolatedHome: boolean;
   /** Directory for settings/history (created with 0700). */
   readonly dataDir: string;
+  /**
+   * False where cleanup is not available yet (Windows, stage 1 of #66): scans are
+   * read-only and every candidate is report-only; the executor refuses all actions.
+   */
+  readonly cleanupSupported: boolean;
   /** Directory where "move to Trash" places items, or null when unsupported. */
   readonly trashDir: string | null;
   diskUsage(p: string): Promise<DiskUsage | null>;
@@ -33,6 +38,13 @@ export interface PlatformAdapter {
   /** Installer receipts directory (macOS `/var/db/receipts`), listed by name only. */
   readonly receiptsDir: string | null;
 }
+
+/** Human-readable platform names for messages. */
+export const PLATFORM_NAMES: Record<Platform, string> = {
+  darwin: 'macOS',
+  linux: 'Linux',
+  win32: 'Windows',
+};
 
 export function currentPlatform(): Platform {
   const p = process.platform;
@@ -70,8 +82,10 @@ export function createPlatformAdapter(opts: AdapterOptions = {}): PlatformAdapte
           ));
 
   const h = (...s: string[]) => path.join(homeDir, ...s);
-  const supportLevel: SupportLevel =
-    platform === 'darwin' ? 'supported' : platform === 'linux' ? 'experimental' : 'unsupported';
+  // Windows is experimental and read-only (scan and report; no cleanup) until the Recycle
+  // Bin path and native semantics are verified on a real Windows machine (#66).
+  const supportLevel: SupportLevel = platform === 'darwin' ? 'supported' : 'experimental';
+  const cleanupSupported = platform !== 'win32';
 
   // DSA_APPLICATIONS_DIRS is a test-only hook (fixture apps for E2E); path-delimited.
   const appDirsEnv = process.env.DSA_APPLICATIONS_DIRS;
@@ -94,6 +108,7 @@ export function createPlatformAdapter(opts: AdapterOptions = {}): PlatformAdapte
   return {
     platform,
     supportLevel,
+    cleanupSupported,
     homeDir,
     isolatedHome,
     dataDir,
@@ -123,6 +138,7 @@ export function createPlatformAdapter(opts: AdapterOptions = {}): PlatformAdapte
       }
     },
     protectedPaths() {
+      if (platform === 'win32') return windowsProtectedPaths(homeDir);
       const system =
         platform === 'darwin'
           ? [
@@ -208,6 +224,22 @@ export function createPlatformAdapter(opts: AdapterOptions = {}): PlatformAdapte
       return [...system, ...personal];
     },
     defaultExclusions() {
+      if (platform === 'win32')
+        return [
+          'AppData',
+          'Desktop',
+          'Documents',
+          'Downloads',
+          'Pictures',
+          'Videos',
+          'Music',
+          'OneDrive',
+          'Favorites',
+          'Saved Games',
+          'Contacts',
+          'Links',
+          'Searches',
+        ].map((d) => h(d));
       return [
         h('Library'),
         h('Desktop'),
@@ -242,6 +274,62 @@ export function createPlatformAdapter(opts: AdapterOptions = {}): PlatformAdapte
       ].map((d) => h(d));
     },
   };
+}
+
+/**
+ * Windows protected locations (#66, stage 1). Cleanup is off on Windows, so these only
+ * make every candidate fail closed twice; they mirror the macOS/Linux lists.
+ */
+function windowsProtectedPaths(homeDir: string): string[] {
+  const h = (...s: string[]) => path.join(homeDir, ...s);
+  const drive = path.parse(homeDir).root || 'C:\\';
+  const env = (k: string) => process.env[k];
+  const system = [
+    drive,
+    env('SystemRoot') ?? path.join(drive, 'Windows'),
+    env('ProgramFiles') ?? path.join(drive, 'Program Files'),
+    env('ProgramFiles(x86)') ?? path.join(drive, 'Program Files (x86)'),
+    env('ProgramData') ?? path.join(drive, 'ProgramData'),
+    path.join(drive, 'Users'),
+    path.join(drive, '$Recycle.Bin'),
+    path.join(drive, 'System Volume Information'),
+  ];
+  const personal = [
+    homeDir,
+    h('AppData'),
+    h('AppData', 'Local'),
+    h('AppData', 'LocalLow'),
+    h('AppData', 'Roaming'),
+    h('AppData', 'Local', 'Temp'),
+    h('AppData', 'Local', 'Microsoft'),
+    h('AppData', 'Roaming', 'Microsoft'),
+    h('AppData', 'Local', 'Packages'),
+    h('Desktop'),
+    h('Documents'),
+    h('Downloads'),
+    h('Pictures'),
+    h('Videos'),
+    h('Music'),
+    h('OneDrive'),
+    h('.ssh'),
+    h('.gnupg'),
+    h('.aws'),
+    h('.azure'),
+    h('.kube'),
+    h('.docker'),
+    h('.config'),
+    h('.cache'),
+    h('.npm'),
+    h('.cargo'),
+    h('.rustup'),
+    h('.gradle'),
+    h('.m2'),
+    h('go'),
+    h('.ollama'),
+    h('.claude'),
+    h('.codex'),
+  ];
+  return [...system.map((p) => path.normalize(p)), ...personal];
 }
 
 function samePath(a: string, b: string): boolean {

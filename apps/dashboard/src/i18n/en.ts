@@ -28,6 +28,8 @@ export const en = {
   'theme.switchToDark': 'Switch to dark theme',
   'theme.light': 'Light',
   'theme.dark': 'Dark',
+  'platform.readOnly':
+    'Support for {platform} is experimental and read-only: scans and reports work, but cleanup is turned off on this system for now.',
   'platform.experimental':
     'Running on {platform}: support is experimental and unverified. macOS-specific scanners are skipped.',
   'time.justNow': 'just now',
@@ -648,6 +650,7 @@ export const en = {
   'category.test-tools': 'Browser & test tools',
   'category.devops': 'DevOps & VMs',
   'category.design': 'Design & creative tools',
+  'category.browser-caches': 'Browser caches',
   'reveal.darwin.label': 'Reveal in Finder',
   'reveal.darwin.short': 'Reveal',
   'reveal.darwin.aria': 'Reveal {name} in Finder',
@@ -817,4 +820,8 @@ export const en = {
   'apps.selectAria': 'Select {name} for removal',
   'apps.running': 'running',
   'apps.noRecord': 'macOS has no usage record for this app',
+  'apps.usageLimitedIndexingOff':
+    'Spotlight indexing is off for the startup disk, so macOS keeps no usage record for most apps ({withDate} of {checked} have a date). Here "Unknown" means "no record", not "never used". To get dates, turn indexing back on in System Settings > Spotlight and open your apps again; dates appear as you use them.',
+  'apps.usageLimitedMostMissing':
+    'macOS Spotlight has no usage record for most apps ({withDate} of {checked} have a date), for example after indexing was turned off or rebuilt. Here "Unknown" means "no record", not "never used".',
 } as const;

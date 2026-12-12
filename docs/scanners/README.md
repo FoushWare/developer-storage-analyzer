@@ -2,31 +2,32 @@
 
 <!-- Generated from scanner metadata by tests/unit/docs.test.ts. Do not edit by hand: run `UPDATE_DOCS=1 pnpm vitest run tests/unit/docs.test.ts`. -->
 
-| Scanner | id | Category | macOS | Linux | Default | Risk policy |
-| --- | --- | --- | --- | --- | --- | --- |
-| Node.js project artifacts | `node-projects` | Node.js dependencies | yes | experimental | on | node_modules with a lockfile is low risk; without a lockfile medium. dist/build/out are medium and only reported when Git-ignored. |
-| JavaScript build outputs | `js-build-artifacts` | Build artifacts | yes | experimental | on | Framework caches with matching config are low risk; generic build folders are medium and must be Git-ignored. |
-| JavaScript package manager caches | `node-caches` | Package manager caches | yes | experimental | on | Caches are low risk; the pnpm store is medium because projects hard-link into it. |
-| Python | `python` | Python | yes | experimental | on | Caches low; virtualenvs medium (high without a manifest); .tox medium. |
-| Gradle & Maven | `jvm` | Gradle & Maven | yes | experimental | on | Gradle caches low; Maven local repository medium (may contain artifacts installed locally with `mvn install` that cannot be re-downloaded). |
-| Rust & Cargo | `rust` | Rust & Cargo | yes | experimental | on | Low: fully regenerable build output and download caches. Installed binaries (~/.cargo/bin) are never candidates. |
-| Go | `go` | Go | yes | experimental | on | Build cache low; module cache medium (read-only files, needs network to restore). |
-| Ruby | `ruby` | Ruby | yes | experimental | on | Bundler cache low; vendor/bundle medium. Installed gems (~/.gem, rbenv) are never candidates. |
-| More languages | `more-languages` | More languages | yes | experimental | on | Download and compiler caches are low. NuGet global packages, conda package cache, Haskell Stack snapshots and Bazel output are medium. vendor/ is low only when Git-ignored. |
-| Xcode & simulators | `xcode` | Xcode & simulators | yes | no | on | DerivedData and simulator caches are low; device support medium; archives high (contain dSYMs needed to symbolicate crashes); simulator devices are handled only via `xcrun simctl delete unavailable`. |
-| Mobile tooling | `mobile-tooling` | Mobile tooling | yes | experimental | on | Download caches and project build folders are low. Pods/ is low only when Git-ignored, otherwise medium. CocoaPods spec repositories are medium. |
-| Homebrew cache | `homebrew` | Homebrew | yes | experimental | on | Low risk: downloads only, installed packages are untouched. |
-| IDE & editor caches | `ide-caches` | IDE & editor caches | yes | experimental | on | Cache folders are low; workspaceStorage (per-workspace editor state, local history) is high; settings and extensions are never candidates. |
-| Android tooling | `android` | Android tooling | yes | experimental | on | Build cache low; system images medium; AVDs high (emulator user data). |
-| Browser & test tools | `test-tools` | Browser & test tools | yes | experimental | on | Low risk: every item is downloaded again by the tool when needed. |
-| Docker | `docker` | Docker | yes | experimental | on | Build cache and dangling images low; stopped containers high; volumes protected. |
-| DevOps & VMs | `devops` | DevOps & VMs | yes | experimental | on | Plugin and chart caches are low. Project .terraform, Vagrant boxes and Pulumi plugins are medium. VM disks, minikube machines, Podman storage and project .vagrant folders are report-only. |
-| AI tools & models | `ai-tools` | AI tools & models | yes | experimental | on | Model weights are high risk and never preselected; assistant data (conversations, credentials) is protected. |
-| Design & creative tools | `design-tools` | Design & creative tools | yes | no | on | Caches are low risk; they only hold previews, conformed audio and render files the apps rebuild. |
-| SDKs & runtimes | `runtimes` | SDKs & runtimes | yes | experimental | on | Default or project-pinned versions are protected. Others are review-only unless the usage-confidence score is high (≥80), and even then high risk and never preselected. Xcode installs are report-only. |
-| App leftovers | `app-leftovers` | App leftovers | yes | no | on | Always high risk and never preselected. Only items with a high evidence score (≥80) are eligible; a name mismatch alone can never reach that. Apple, shared vendor and group folders are excluded. |
-| Device backups | `device-backups` | Device backups | yes | no | opt-in | Backups are protected and report-only (never selectable). Firmware files are medium risk, personal data, Trash only. |
-| Large files & archives | `large-files` | Large files & archives | yes | experimental | opt-in | Personal data: always high risk, never preselected or bulk-selected, Trash only (permanent deletion is refused). |
+| Scanner | id | Category | macOS | Linux | Windows | Default | Risk policy |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Node.js project artifacts | `node-projects` | Node.js dependencies | yes | experimental | report only | on | node_modules with a lockfile is low risk; without a lockfile medium. dist/build/out are medium and only reported when Git-ignored. |
+| JavaScript build outputs | `js-build-artifacts` | Build artifacts | yes | experimental | report only | on | Framework caches with matching config are low risk; generic build folders are medium and must be Git-ignored. |
+| JavaScript package manager caches | `node-caches` | Package manager caches | yes | experimental | report only | on | Caches are low risk; the pnpm store is medium because projects hard-link into it. |
+| Python | `python` | Python | yes | experimental | no | on | Caches low; virtualenvs medium (high without a manifest); .tox medium. |
+| Gradle & Maven | `jvm` | Gradle & Maven | yes | experimental | no | on | Gradle caches low; Maven local repository medium (may contain artifacts installed locally with `mvn install` that cannot be re-downloaded). |
+| Rust & Cargo | `rust` | Rust & Cargo | yes | experimental | no | on | Low: fully regenerable build output and download caches. Installed binaries (~/.cargo/bin) are never candidates. |
+| Go | `go` | Go | yes | experimental | no | on | Build cache low; module cache medium (read-only files, needs network to restore). |
+| Ruby | `ruby` | Ruby | yes | experimental | no | on | Bundler cache low; vendor/bundle medium. Installed gems (~/.gem, rbenv) are never candidates. |
+| More languages | `more-languages` | More languages | yes | experimental | no | on | Download and compiler caches are low. NuGet global packages, conda package cache, Haskell Stack snapshots and Bazel output are medium. vendor/ is low only when Git-ignored. |
+| Xcode & simulators | `xcode` | Xcode & simulators | yes | no | no | on | DerivedData and simulator caches are low; device support medium; archives high (contain dSYMs needed to symbolicate crashes); simulator devices are handled only via `xcrun simctl delete unavailable`. |
+| Mobile tooling | `mobile-tooling` | Mobile tooling | yes | experimental | no | on | Download caches and project build folders are low. Pods/ is low only when Git-ignored, otherwise medium. CocoaPods spec repositories are medium. |
+| Homebrew cache | `homebrew` | Homebrew | yes | experimental | no | on | Low risk: downloads only, installed packages are untouched. |
+| IDE & editor caches | `ide-caches` | IDE & editor caches | yes | experimental | no | on | Cache folders are low; workspaceStorage (per-workspace editor state, local history) is high; settings and extensions are never candidates. |
+| Android tooling | `android` | Android tooling | yes | experimental | no | on | Build cache low; system images medium; AVDs high (emulator user data). |
+| Browser & test tools | `test-tools` | Browser & test tools | yes | experimental | no | on | Low risk: every item is downloaded again by the tool when needed. |
+| Browser caches | `browser-caches` | Browser caches | yes | experimental | report only | opt-in | HTTP, code and GPU caches are low risk; service worker caches are medium (they can hold offline site data). A running browser raises its caches to medium. Never preselected or recommended. |
+| Docker | `docker` | Docker | yes | experimental | no | on | Build cache and dangling images low; stopped containers high; volumes protected. |
+| DevOps & VMs | `devops` | DevOps & VMs | yes | experimental | no | on | Plugin and chart caches are low. Project .terraform, Vagrant boxes and Pulumi plugins are medium. VM disks, minikube machines, Podman storage and project .vagrant folders are report-only. |
+| AI tools & models | `ai-tools` | AI tools & models | yes | experimental | no | on | Model weights are high risk and never preselected; assistant data (conversations, credentials) is protected. |
+| Design & creative tools | `design-tools` | Design & creative tools | yes | no | no | on | Caches are low risk; they only hold previews, conformed audio and render files the apps rebuild. |
+| SDKs & runtimes | `runtimes` | SDKs & runtimes | yes | experimental | no | on | Default or project-pinned versions are protected. Others are review-only unless the usage-confidence score is high (≥80), and even then high risk and never preselected. Xcode installs are report-only. |
+| App leftovers | `app-leftovers` | App leftovers | yes | no | no | on | Always high risk and never preselected. Only items with a high evidence score (≥80) are eligible; a name mismatch alone can never reach that. Apple, shared vendor and group folders are excluded. |
+| Device backups | `device-backups` | Device backups | yes | no | no | opt-in | Backups are protected and report-only (never selectable). Firmware files are medium risk, personal data, Trash only. |
+| Large files & archives | `large-files` | Large files & archives | yes | experimental | no | opt-in | Personal data: always high risk, never preselected or bulk-selected, Trash only (permanent deletion is refused). |
 
 ## Details
 
@@ -209,6 +210,18 @@ Browsers downloaded by Playwright, Cypress and Puppeteer, plus Electron, electro
 - **Regeneration:** npx playwright install, npx cypress install, the next puppeteer install, or the next build.
 - **Cancellation:** Abort checked between locations.
 - **Errors:** Missing tools are skipped.
+
+### Browser caches (`browser-caches`)
+
+Disk caches of Chrome (Beta, Dev, Canary), Chromium, Edge, Brave, Arc and Firefox: HTTP, compiled-code and GPU caches only. Profiles, cookies, history, logins, extensions and site storage are never touched.
+
+- **Detection:** Known cache folders inside each browser profile; links are not followed.
+- **Permissions:** Read access to the browser cache and profile folders in your home directory.
+- **Risk policy:** HTTP, code and GPU caches are low risk; service worker caches are medium (they can hold offline site data). A running browser raises its caches to medium. Never preselected or recommended.
+- **Cleanup:** Move to Trash only, after you tick them yourself. Quit the browser first.
+- **Regeneration:** Rebuilt by the browser as you browse (the first page loads are slower).
+- **Cancellation:** Abort checked between browsers.
+- **Errors:** Browsers that are not installed are skipped.
 
 ### Docker (`docker`)
 

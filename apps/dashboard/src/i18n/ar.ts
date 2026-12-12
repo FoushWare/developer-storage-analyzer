@@ -30,6 +30,8 @@ export const ar = {
   'theme.switchToDark': 'التبديل إلى المظهر الداكن',
   'theme.light': 'فاتح',
   'theme.dark': 'داكن',
+  'platform.readOnly':
+    'دعم {platform} تجريبي وللقراءة فقط: الفحص والتقارير تعمل، لكن التنظيف متوقف على هذا النظام حاليًا.',
   'platform.experimental':
     'يعمل على {platform}: الدعم تجريبي وغير مُتحقَّق منه. يتم تخطي الفاحصات الخاصة بنظام macOS.',
   'time.justNow': 'الآن',
@@ -672,6 +674,7 @@ export const ar = {
   'category.test-tools': 'أدوات المتصفح والاختبار',
   'category.devops': 'DevOps والأجهزة الافتراضية',
   'category.design': 'أدوات التصميم والإبداع',
+  'category.browser-caches': 'ذاكرة المتصفحات المؤقتة',
   'reveal.darwin.label': 'إظهار في Finder',
   'reveal.darwin.short': 'إظهار',
   'reveal.darwin.aria': 'إظهار {name} في Finder',
@@ -853,4 +856,8 @@ export const ar = {
   'apps.selectAria': 'تحديد {name} للإزالة',
   'apps.running': 'قيد التشغيل',
   'apps.noRecord': 'لا يوجد لدى macOS سجل استخدام لهذا التطبيق',
+  'apps.usageLimitedIndexingOff':
+    'فهرسة Spotlight متوقفة على قرص بدء التشغيل، لذلك لا يحتفظ macOS بسجل استخدام لمعظم التطبيقات ({withDate} من {checked} لها تاريخ). هنا «غير معروف» تعني «لا يوجد سجل»، وليس «لم يُستخدم أبدًا». لتظهر التواريخ، أعد تشغيل الفهرسة من «إعدادات النظام» > Spotlight ثم افتح تطبيقاتك؛ تظهر التواريخ مع الاستخدام.',
+  'apps.usageLimitedMostMissing':
+    'لا يملك Spotlight في macOS سجل استخدام لمعظم التطبيقات ({withDate} من {checked} لها تاريخ)، مثلًا بعد إيقاف الفهرسة أو إعادة بنائها. هنا «غير معروف» تعني «لا يوجد سجل»، وليس «لم يُستخدم أبدًا».',
 } satisfies Messages;

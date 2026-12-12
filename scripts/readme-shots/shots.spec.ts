@@ -63,6 +63,27 @@ for (const locale of ['en', 'ar'] as const) {
       await shot(page, '04-duplicates');
     });
 
+    test('browser caches', async ({ page }) => {
+      await page.goto('/#/settings');
+      // check() never unticks, so the second language run keeps it on.
+      await page
+        .getByRole('checkbox', {
+          name: new RegExp(locale === 'ar' ? 'ذاكرة المتصفحات' : 'Browser caches'),
+        })
+        .check();
+      await page.getByRole('button', { name: L('settings.save') }).click();
+      await page.goto('/#/scan');
+      await page.getByRole('button', { name: L('scanPage.start') }).click();
+      await page.waitForTimeout(500);
+      await expect(page.getByRole('button', { name: L('scanPage.start') })).toBeEnabled({
+        timeout: 60_000,
+      });
+      await page.goto('/#/explorer');
+      await page.getByLabel(L('col.category'), { exact: true }).selectOption('browser-caches');
+      await page.waitForTimeout(500);
+      await shot(page, '06-browser-caches');
+    });
+
     test('explorer', async ({ page }) => {
       await page.goto('/#/explorer');
       await expect(page.getByRole('heading', { level: 1, name: L('nav.explorer') })).toBeVisible();

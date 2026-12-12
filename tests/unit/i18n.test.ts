@@ -197,3 +197,30 @@ describe('safety wording', () => {
     expect(arDict['cleanup.cannotRestore']).toMatch(/لا يمكن/);
   });
 });
+
+describe('scanner texts in Arabic', () => {
+  it('cover every built-in scanner and fall back to English otherwise', async () => {
+    const { ALL_SCANNERS } = await import('@dsa/scanners');
+    const { SCANNER_TEXT_AR, scannerText } =
+      await import('../../apps/dashboard/src/i18n/scanners.ts');
+    const { setCurrentLocale } = await import('../../apps/dashboard/src/i18n/core.ts');
+    const arabic = /[؀-ۿ]/;
+    for (const s of ALL_SCANNERS) {
+      const ar = SCANNER_TEXT_AR[s.id];
+      expect(ar, s.id).toBeDefined();
+      expect(ar!.description, s.id).toMatch(arabic);
+      expect(ar!.riskPolicy, s.id).toMatch(arabic);
+    }
+    expect(Object.keys(SCANNER_TEXT_AR).sort()).toEqual(ALL_SCANNERS.map((s) => s.id).sort());
+    const s = ALL_SCANNERS[0]!;
+    try {
+      setCurrentLocale('ar');
+      expect(scannerText(s).name).toBe(SCANNER_TEXT_AR[s.id]!.name);
+      expect(scannerText({ ...s, id: 'custom' }).name).toBe(s.name);
+      setCurrentLocale('en');
+      expect(scannerText(s).name).toBe(s.name);
+    } finally {
+      setCurrentLocale('en');
+    }
+  });
+});

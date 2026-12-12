@@ -8,6 +8,7 @@ import {
 import {
   isWithin,
   normalizeAbsolute,
+  PLATFORM_NAMES,
   type PlatformAdapter,
   type RawCandidate,
   type SafetyDecision,
@@ -159,7 +160,14 @@ export function createSafetyPolicy(opts: PolicyOptions): SafetyPolicy {
         notes.push(
           `Disabled in this beta: review it and run \`${raw.native!.preview}\` yourself if you want to remove it`,
         );
+      // Windows stage 1 (#66): scan and report only. The executor refuses as well.
+      const cleanupOff = !opts.platform.cleanupSupported;
+      if (cleanupOff)
+        notes.push(
+          `Report only: cleanup is not available on ${PLATFORM_NAMES[opts.platform.platform]} in this beta`,
+        );
       const eligible =
+        !cleanupOff &&
         !betaDisabled &&
         risk !== 'protected' &&
         raw.method !== 'none' &&

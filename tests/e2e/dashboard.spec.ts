@@ -155,7 +155,8 @@ test('advanced discovery shows evidence scores and protects personal data', asyn
     page.getByLabel('Category', { exact: true }).locator('option[value="large-files"]'),
   ).toHaveCount(0);
   await page.goto('/#/settings');
-  await expect(page.getByText('(opt-in, off by default)')).toHaveCount(2);
+  await expect(page.getByText('(opt-in, off by default)')).toHaveCount(3);
+  await expect(page.getByRole('checkbox', { name: /Browser caches/ })).not.toBeChecked();
 });
 
 test('personal files are opt-in, separate, never preselected and Trash-only', async ({ page }) => {

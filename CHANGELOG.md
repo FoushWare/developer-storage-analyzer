@@ -4,7 +4,21 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
-## [0.2.0-beta.1] - unreleased
+## [0.3.0-beta.1] - unreleased
+
+Feature beta: browser caches, a first read-only Windows build, and clearer app usage when Spotlight has no records. Published with the npm `beta` dist-tag once approved.
+
+### Added
+
+- **Browser caches** (#86, opt-in): Chrome (Beta, Dev, Canary), Chromium, Edge, Brave, Arc and Firefox on macOS, Linux and Windows. Only named cache folders inside a profile are listed (HTTP cache, compiled-code cache, GPU and shader caches, Firefox `cache2`); profiles, cookies, history, logins, extensions, local storage and IndexedDB never are. Trash only, never preselected or recommended. Service worker caches, and every cache of a browser that is running, are medium risk. Links are not followed.
+- **Windows, stage 1** (#66, experimental and read-only): the CLI and dashboard run on Windows instead of exiting. Scans and reports work for Node.js projects, JavaScript build outputs, JavaScript package caches and browser caches; every item is report-only, `clean` exits with code 3, and the safety guard and executor refuse any action. Audit and staged plan: `docs/platform/windows.md`. An opt-in Windows CI job runs the tests and a real read-only scan.
+- **Arabic scanner texts**: scanner names, descriptions and risk policies are shown in Arabic in Settings, Personal files and Scan. The CLI stays in English.
+
+### Fixed
+
+- **Applications: "Last used: Unknown" explained** (#96). The inventory reads the Spotlight indexing state (`mdutil -s /`, status only) and, when indexing is off or most apps have no usage record, the page says so: Unknown means "no record", not "never used". Linked apps say that usage is not read because links are not followed. Usage is still never guessed from file dates.
+
+## [0.2.0-beta.1] - 2026-12-12
 
 Feature beta: compare and track storage over time, manage scan roots, find duplicates, review installed apps, use the dashboard in Arabic, and reveal any item before cleanup. Published with the npm `beta` dist-tag once approved.
 

@@ -30,6 +30,7 @@ export const CATEGORIES = [
   'mobile',
   'languages',
   'test-tools',
+  'browser-caches',
   'devops',
   'design',
   'ai',
@@ -59,6 +60,7 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   mobile: 'Mobile tooling',
   languages: 'More languages',
   'test-tools': 'Browser & test tools',
+  'browser-caches': 'Browser caches',
   devops: 'DevOps & VMs',
   design: 'Design & creative tools',
   ai: 'AI tools & models',
@@ -82,6 +84,8 @@ export const NEVER_AUTO_SELECT_CATEGORIES: readonly Category[] = [
   'app-leftovers',
   'ai',
   'runtimes',
+  // Opt-in browser caches (#86): the browser must be quit first, so always the user's pick.
+  'browser-caches',
 ];
 
 export const Platform = z.enum(['darwin', 'linux', 'win32']);
@@ -720,6 +724,19 @@ export const ApplicationInventory = z.object({
   supported: z.boolean(),
   /** True when Spotlight usage data could be read at all. */
   usageAvailable: z.boolean(),
+  /**
+   * Spotlight indexing state of the startup volume (`mdutil -s /`, read-only). When it is
+   * off, Spotlight keeps few or no usage records, so most apps show Unknown (#96).
+   */
+  spotlightIndexing: z.enum(['enabled', 'disabled', 'unknown']).default('unknown'),
+  /**
+   * True when usage dates are missing for most apps (indexing off, or most records
+   * missing): "Last used: Unknown" then means "no record", not "never used".
+   */
+  usageLimited: z.boolean().default(false),
+  /** Bundles asked about (links excluded) and how many of them have a Spotlight date. */
+  usageChecked: z.number().int().default(0),
+  usageWithDate: z.number().int().default(0),
   apps: z.array(InstalledApplication),
   warnings: z.array(z.string()),
   durationMs: z.number(),

@@ -10,7 +10,7 @@ import type {
   PlanAction,
 } from '@dsa/contracts';
 import { SCHEMA_VERSION } from '@dsa/contracts';
-import { randomId, type CommandRunner, type PlatformAdapter } from '@dsa/core';
+import { PLATFORM_NAMES, randomId, type CommandRunner, type PlatformAdapter } from '@dsa/core';
 import { verifyTarget, type PolicyOptions } from '@dsa/safety';
 import { runNativeAdapter } from './native.ts';
 import { checkApproval } from './plan.ts';
@@ -133,6 +133,15 @@ export async function executePlan(
       continue;
     }
     touched.add(key);
+
+    // Windows stage 1 (#66): no cleanup of any kind, native commands included.
+    if (!deps.platform.cleanupSupported) {
+      finish(
+        'skipped',
+        `Cleanup is not available on ${PLATFORM_NAMES[deps.platform.platform]} in this beta`,
+      );
+      continue;
+    }
 
     try {
       if (action.method === 'native') {

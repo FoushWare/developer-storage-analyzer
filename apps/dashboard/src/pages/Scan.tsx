@@ -7,6 +7,7 @@ import { Notice, Section } from '../components/ui';
 import { LiveScanPanel } from '../components/LiveScan';
 import { useT } from '../i18n';
 import { scanStatusLabel } from '../serverText';
+import { scannerText } from '../i18n/scanners';
 
 export function Scan() {
   const { live, startScan, scan, error, settings } = useStore();
@@ -173,7 +174,7 @@ function ScanOutcome() {
         <tbody>
           {scan.scanners.map((s) => (
             <tr key={s.id}>
-              <td>{s.name}</td>
+              <td>{scannerText({ ...s, description: '', riskPolicy: '' }).name}</td>
               <td>{scanStatusLabel(s.status)}</td>
               <td className="tabular">{s.candidateCount}</td>
               <td className="muted">{s.message ?? ''}</td>

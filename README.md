@@ -14,7 +14,7 @@ Developer Storage Analyzer scans for `node_modules`, build outputs, package-mana
 
 ## Requirements
 
-- macOS (Linux experimental; Windows not supported)
+- macOS (Linux experimental; Windows experimental and read-only: scan and report, no cleanup)
 - Node.js 22.12 or newer
 - No sudo, no Full Disk Access required for the default scan
 
@@ -61,6 +61,7 @@ Exit codes: `0` ok, `1` error, `2` usage error, `3` unsupported platform, `4` pa
 | Runtimes            | SDKs & runtimes                                                     | nvm, fnm, pyenv, SDKMAN, rustup versions, with usage evidence                                                                                                    |
 | Leftovers           | App leftovers                                                       | `~/Library` folders of apps that seem to be uninstalled, with evidence scores                                                                                    |
 | Personal (opt-in)   | Device backups, Large files & archives                              | iPhone backups (report-only), old installers and archives                                                                                                        |
+| Browsers (opt-in)   | Browser caches                                                      | Chrome (Beta, Dev, Canary), Chromium, Edge, Brave, Arc, Firefox: HTTP, code and GPU caches only; never profiles, cookies, history or logins                      |
 
 Every scanner's detection method, permissions and risk policy: [scanner support matrix](docs/scanners/README.md).
 
@@ -188,6 +189,12 @@ Duplicates finds files with identical content in your scan folders or the folder
 
 ![Duplicates page: 1 duplicate group with 8.0 MB in extra copies after looking at 31 files. The file intro copy.mov, 4.0 MB each, has 3 copies in the mono, next-site and web-app projects, each with its changed date and a Reveal button.](docs/images/readme/duplicates-en.webp)
 
+### 13. Browser caches (opt-in)
+
+Turn on **Browser caches** in Settings and scan again. Only cache folders inside each browser profile are listed; cookies, history, logins and extensions never are. Nothing is ticked for you: quit the browser, then tick what you want to move to the Trash.
+
+![Explorer filtered to Browser caches: Google Chrome HTTP, compiled script and GPU caches for two profiles and a Firefox HTTP cache, from 6.0 MB down to 405.5 KB, all low risk and none ticked, each with Details and Reveal buttons.](docs/images/readme/browser-caches-en.webp)
+
 ### Arabic interface
 
 Choose **العربية** in the language menu at the bottom of the sidebar. The whole dashboard switches to Arabic and a right-to-left layout; command output, file paths and the typed confirmation words stay as they are.
@@ -204,7 +211,9 @@ Choose **العربية** in the language menu at the bottom of the sidebar. The
 
 ![Arabic Duplicates page with one group of three identical video files and Reveal buttons.](docs/images/readme/duplicates-ar.webp)
 
-Screenshots 1 to 8 were captured from the 0.1.0-beta.1 dashboard; the Overview at the top, 9 to 12 and the Arabic screenshots from the 0.2.0-beta.1 dashboard. All use its presentation mode (dark theme, Privacy Mode on, real disk capacity hidden) in a Linux test environment with synthetic data, not on a real Mac. App usage in screenshot 9 comes from a simulated Spotlight.
+![Arabic Explorer filtered to browser caches: the same Chrome and Firefox cache folders, none ticked.](docs/images/readme/browser-caches-ar.webp)
+
+Screenshots 1 to 8 were captured from the 0.1.0-beta.1 dashboard; the Overview at the top, 9 to 12 and the Arabic screenshots from the 0.2.0-beta.1 dashboard; 13 and the Arabic browser caches screenshot from the 0.3.0-beta.1 dashboard. All use its presentation mode (dark theme, Privacy Mode on, real disk capacity hidden) in a Linux test environment with synthetic data, not on a real Mac. App usage in screenshot 9 comes from a simulated Spotlight.
 
 ## Documentation
 

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startServer } from '@dsa/server';
+import { startServer, windowsExplorer } from '@dsa/server';
 import { createCommandRunner } from '@dsa/core';
 import type { DashboardLauncher } from './program.ts';
 
@@ -32,11 +32,17 @@ export const launchDashboard: DashboardLauncher = async (
   io.stderr.write('Press Ctrl-C to stop. The server only listens on 127.0.0.1.\n');
   if (open) {
     const runner = createCommandRunner(io.env);
+    const win = app.platform.platform === 'win32';
     const opener =
-      app.platform.platform === 'darwin' ? '/usr/bin/open' : await runner.which('xdg-open');
+      app.platform.platform === 'darwin'
+        ? '/usr/bin/open'
+        : win
+          ? windowsExplorer(io.env) // opens the URL in the default browser; argv, no shell
+          : await runner.which('xdg-open');
     if (opener) {
       const r = await runner.run(opener, [launch], { timeoutMs: 10_000 });
-      if (r.exitCode !== 0)
+      // explorer.exe exits with 1 even when it worked.
+      if (win ? r.exitCode === null || r.timedOut : r.exitCode !== 0)
         io.stderr.write('Could not open a browser automatically; use the link above.\n');
     }
   }

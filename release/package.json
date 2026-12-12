@@ -1,6 +1,6 @@
 {
   "name": "developer-storage-analyzer",
-  "version": "0.2.0-beta.1",
+  "version": "0.3.0-beta.1",
   "description": "Local-first, safety-first developer storage analyzer and cleanup assistant for macOS (CLI + local dashboard).",
   "type": "module",
   "bin": {

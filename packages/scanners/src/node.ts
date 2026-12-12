@@ -1,5 +1,6 @@
+import path from 'node:path';
 import type { ArtifactContext, ArtifactRule, ScannerDefinition } from '@dsa/core';
-import { has, hasMatching, isGitIgnored, probeLocations } from './helpers.ts';
+import { has, hasMatching, isGitIgnored, probeLocations, type LocationSpec } from './helpers.ts';
 
 const LOCKS = ['pnpm-lock.yaml', 'yarn.lock', 'package-lock.json', 'bun.lockb', 'bun.lock'];
 
@@ -171,7 +172,7 @@ export const nodeProjectScanner: ScannerDefinition = {
   name: 'Node.js project artifacts',
   category: 'node',
   description: 'node_modules folders and framework build caches inside JavaScript projects.',
-  platforms: ['darwin', 'linux'],
+  platforms: ['darwin', 'linux', 'win32'],
   detection:
     'Project traversal; requires package.json beside the folder. Build folders also require a build tool config and a .gitignore entry.',
   permissions:
@@ -193,7 +194,7 @@ export const jsBuildScanner: ScannerDefinition = {
   category: 'build-artifacts',
   description:
     'Next.js, Nuxt, SvelteKit, Vite, Parcel, Angular, Astro, Docusaurus, Vercel output and Git-ignored dist/build folders.',
-  platforms: ['darwin', 'linux'],
+  platforms: ['darwin', 'linux', 'win32'],
   detection:
     'Project traversal; folder names matched together with package.json and framework configuration files.',
   permissions: 'Read access to the scan roots.',
@@ -242,12 +243,59 @@ export const jsBuildScanner: ScannerDefinition = {
   ],
 };
 
+/** Default Windows locations (#66, stage 1: report only, cleanup is off on Windows). */
+const WINDOWS_NODE_CACHES: LocationSpec[] = [
+  {
+    path: path.join('AppData', 'Local', 'npm-cache', '_cacache'),
+    displayName: 'npm cache',
+    risk: 'low',
+    reason: 'npm content-addressable download cache',
+    regeneration: 'Re-downloaded by npm on demand',
+  },
+  {
+    path: path.join('AppData', 'Local', 'pnpm', 'store'),
+    displayName: 'pnpm store',
+    risk: 'medium',
+    reason: 'pnpm global content-addressable store shared by all pnpm projects',
+    regeneration: 'Re-downloaded by pnpm install',
+    method: 'none',
+  },
+  {
+    path: path.join('AppData', 'Local', 'Yarn', 'Cache'),
+    displayName: 'Yarn cache',
+    risk: 'low',
+    reason: 'Yarn classic global cache',
+    regeneration: 'Re-downloaded by yarn install',
+  },
+  {
+    path: path.join('AppData', 'Local', 'Yarn', 'Berry', 'cache'),
+    displayName: 'Yarn Berry global cache',
+    risk: 'low',
+    reason: 'Yarn 2+ global cache',
+    regeneration: 'Re-downloaded by yarn install',
+  },
+  {
+    path: path.join('.bun', 'install', 'cache'),
+    displayName: 'Bun install cache',
+    risk: 'low',
+    reason: 'Bun package download cache',
+    regeneration: 'Re-downloaded by bun install',
+  },
+  {
+    path: path.join('AppData', 'Local', 'node', 'corepack'),
+    displayName: 'Corepack cache',
+    risk: 'low',
+    reason: 'Package manager binaries downloaded by Corepack',
+    regeneration: 'Downloaded again by Corepack when needed',
+  },
+];
+
 export const nodeCachesScanner: ScannerDefinition = {
   id: 'node-caches',
   name: 'JavaScript package manager caches',
   category: 'package-cache',
   description: 'npm, pnpm, Yarn, Bun and Corepack global caches/stores.',
-  platforms: ['darwin', 'linux'],
+  platforms: ['darwin', 'linux', 'win32'],
   detection: 'Known default locations in the home directory.',
   permissions: 'Read access to the home directory.',
   riskPolicy: 'Caches are low risk; the pnpm store is medium because projects hard-link into it.',
@@ -258,6 +306,7 @@ export const nodeCachesScanner: ScannerDefinition = {
   errorHandling: 'Missing locations are skipped silently; permission errors reported.',
   async scan(ctx) {
     const darwin = ctx.platform.platform === 'darwin';
+    if (ctx.platform.platform === 'win32') return probeLocations(ctx, WINDOWS_NODE_CACHES);
     return probeLocations(ctx, [
       {
         path: '.npm/_cacache',

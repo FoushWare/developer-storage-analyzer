@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { FileFingerprint } from '@dsa/contracts';
-import { isWithin } from '@dsa/core';
+import { isWithin, PLATFORM_NAMES } from '@dsa/core';
 import { checkPathPolicy, type PolicyOptions } from './policy.ts';
 
 export interface GuardResult {
@@ -40,6 +40,11 @@ export async function verifyTarget(
   opts: PolicyOptions,
   projectRoots: ReadonlySet<string> = new Set(),
 ): Promise<GuardResult> {
+  if (!opts.platform.cleanupSupported)
+    return {
+      ok: false,
+      reason: `Cleanup is not available on ${PLATFORM_NAMES[opts.platform.platform]} in this beta`,
+    };
   const lexical = checkPathPolicy(p, opts, projectRoots);
   if (!lexical.ok) return { ok: false, reason: lexical.reason };
   if (!expected) return { ok: false, reason: 'No approved fingerprint for this target' };
