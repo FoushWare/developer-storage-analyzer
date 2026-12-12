@@ -80,7 +80,7 @@ describe('browser cache scanner (#86)', () => {
 
     const r = await scan();
     const mine = r.candidates.filter((c) => c.category === 'browser-caches');
-    const rel = mine.map((c) => path.relative(fx.home, c.path!)).sort();
+    const rel = mine.map((c) => path.relative(fx.home, c.path!).split(path.sep).join('/')).sort();
     expect(rel).toEqual(
       [
         'Library/Application Support/Google/Chrome/Default/GPUCache',
@@ -164,7 +164,7 @@ describe('browser cache scanner (#86)', () => {
     const r = await scan();
     const got = r.candidates
       .filter((c) => c.category === 'browser-caches')
-      .map((c) => path.relative(fx.home, c.path!))
+      .map((c) => path.relative(fx.home, c.path!).split(path.sep).join('/'))
       .sort();
     expect(got).toEqual([...rels].sort());
   });

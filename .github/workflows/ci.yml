@@ -91,7 +91,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      - run: pnpm vitest run tests/unit tests/integration/windows.test.ts tests/integration/browser-caches.test.ts
+      # The excluded unit files assert POSIX paths (/Users/…, file URIs, tar listings) by design.
+      - run: >-
+          pnpm vitest run tests/unit tests/integration/windows.test.ts tests/integration/browser-caches.test.ts
+          --exclude tests/unit/core.test.ts --exclude tests/unit/safety-policy.test.ts
+          --exclude tests/unit/reveal.test.ts --exclude tests/unit/release-package-check.test.ts
       - run: pnpm build
       - name: Read-only scan with the built CLI
         shell: pwsh
