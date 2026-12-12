@@ -430,7 +430,7 @@ function AppRow({
           </button>
           {a.running && <span className="muted ms-2 text-xs">{t('apps.running')}</span>}
           {a.location === 'user-applications' && (
-            <span className="muted ms-2 text-xs" dir="ltr">
+            <span className="muted mx-2 inline-block text-xs" dir="ltr">
               ~/Applications
             </span>
           )}

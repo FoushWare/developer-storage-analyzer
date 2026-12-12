@@ -8,9 +8,9 @@ Developer Storage Analyzer scans for `node_modules`, build outputs, package-mana
 
 > **Status: public beta.** Verified on one Apple Silicon Mac (Apple M2, macOS 26.6.2); other Macs and macOS versions are expected to work but are not verified yet. Linux support is experimental. See [compatibility](docs/compatibility.md) and the [known beta limitations](#beta-limitations).
 
-![Developer Storage Analyzer dashboard in dark mode: the Overview page after a scan, with five figures from storage discovered to space actually recovered, and a Recommended cleanup list of nine low-risk items such as rusty/target, next-site/.next and Xcode DerivedData, each with its estimated size and the reason it is recommended.](docs/images/readme/00-dashboard-overview.webp)
+![Developer Storage Analyzer dashboard in dark mode: the Overview page after a scan, with five figures from storage discovered (12.9 MB) to space actually recovered, and a Recommended cleanup list of low-risk items such as rusty/target, next-site/.next and Xcode DerivedData, each with its estimated size, the reason it is recommended and a Reveal button.](docs/images/readme/overview-en.webp)
 
-<sub>All screenshots show the dashboard on a synthetic demo home folder with Privacy Mode on. The sizes are demo data, not real savings.</sub>
+<sub>All screenshots show the dashboard on a synthetic demo home folder with Privacy Mode on. The sizes, apps and dates are demo data, not real savings. The dashboard is also available in Arabic: see [the Arabic screenshots](#arabic-interface).</sub>
 
 ## Requirements
 
@@ -103,7 +103,7 @@ Risk is a judgement about regeneration cost, not a promise. Nothing here is "alw
 
 ## Dashboard
 
-`dsa dashboard` starts a server bound to `127.0.0.1` and prints a one-time link. The dashboard has Overview, Scan, Explorer (with treemap), Projects, Personal files, Cleanup, History and Settings pages, light and dark themes, and keyboard navigation. Requests from other websites, other hosts or without the session's CSRF token are rejected. See the [dashboard guide](docs/guides/dashboard.md) and [security audit](docs/security/dashboard-audit.md).
+`dsa dashboard` starts a server bound to `127.0.0.1` and prints a one-time link. The dashboard has Overview, Scan, Explorer (with treemap), Projects, Personal files, Applications, Duplicates, Cleanup, History and Settings pages, light and dark themes, English and Arabic (right-to-left) interfaces, and keyboard navigation. Requests from other websites, other hosts or without the session's CSRF token are rejected. See the [dashboard guide](docs/guides/dashboard.md) and [security audit](docs/security/dashboard-audit.md).
 
 ## Beta limitations
 
@@ -164,7 +164,47 @@ History records every scan and cleanup on this computer, keeping the estimate se
 
 ![History page with a dry-run cleanup entry, “56 checked, nothing changed”, and a completed scan of 74 items, 92.0 MB on disk, plus Export report (JSON), Export redacted report and Delete history buttons.](docs/images/readme/08-history.webp)
 
-Screenshots were captured from the 0.1.0-beta.1 dashboard in its presentation mode (dark theme, Privacy Mode on, real disk capacity hidden) in a Linux test environment, not on a real Mac.
+### 9. Find apps you no longer use
+
+Applications lists every app in `/Applications` and `~/Applications` with its size, when you last opened it and how many times, as recorded by macOS Spotlight. When macOS has no record it says **Unknown**; file dates are never used as a guess. Nothing is preselected: tick an app marked "Can be removed", review it and type the confirmation to move it to the Trash. Running apps, Apple apps and apps that need an administrator are never removable, and the app's data in `~/Library` is only reported.
+
+![Applications page: 7 demo apps, 7.7 MB, sorted by last used with the oldest first. Pixel Studio was last used 420 days ago and opened once, and its details show the location, bundle ID, version, last-used date from macOS Spotlight and about 3.0 MB of app data that stays if the app is removed. Old IDE, Video Trimmer and Notes Pro can be removed, Chat is running and marked Review yourself, Safari is a protected Apple app and Map Viewer shows Unknown usage.](docs/images/readme/applications-en.webp)
+
+### 10. Watch how storage grows
+
+History charts on-disk and estimated reclaimable space across saved scans for 7, 30 or 90 days, names the categories that grew most and can switch to a table. Everything is computed on this computer.
+
+![Growth trends chart on the History page: on disk and estimated reclaimable space rising from about 3 MB to 13 MB across three scans, with the summary "on disk +10.0 MB" and the fastest-growing categories Rust & Cargo +5.0 MB, Node.js dependencies +3.0 MB and Build artifacts +2.0 MB, above the Compare scans form and the list of scans.](docs/images/readme/trends-en.webp)
+
+### 11. Compare two scans
+
+Pick any two saved scans to see what grew, shrank, appeared or disappeared, by category and by project. A smaller number later is not treated as proof that space was recovered.
+
+![Compare scans result: on disk +10.0 MB between two scans, with a table of categories where Rust & Cargo grew from 491.5 KB to 5.5 MB, Node.js dependencies from 458.8 KB to 3.5 MB and Build artifacts from 327.7 KB to 2.3 MB, while the other categories show no change, and a collapsed list of 3 changed projects.](docs/images/readme/compare-en.webp)
+
+### 12. Find duplicate files
+
+Duplicates finds files with identical content in your scan folders or the folders you enter. Only files of the same size are read, links are not followed, hard links count once, and private folders are skipped. Nothing is selected or deleted: use Reveal to decide yourself.
+
+![Duplicates page: 1 duplicate group with 8.0 MB in extra copies after looking at 31 files. The file intro copy.mov, 4.0 MB each, has 3 copies in the mono, next-site and web-app projects, each with its changed date and a Reveal button.](docs/images/readme/duplicates-en.webp)
+
+### Arabic interface
+
+Choose **العربية** in the language menu at the bottom of the sidebar. The whole dashboard switches to Arabic and a right-to-left layout; command output, file paths and the typed confirmation words stay as they are.
+
+![Arabic Overview page in right-to-left layout with the sidebar on the right: the five storage figures and the Recommended cleanup list with Reveal buttons.](docs/images/readme/overview-ar.webp)
+
+![Arabic Applications page: the same 7 demo apps with last used, times opened, source and status columns in Arabic, sorted by last used.](docs/images/readme/applications-ar.webp)
+
+![Arabic Explorer page: the storage explorer filters and the cleanup candidates table with risk badges, recommended items ticked, and Details and Reveal buttons.](docs/images/readme/explorer-ar.webp)
+
+![Arabic History page with the growth trends chart and the fastest-growing categories.](docs/images/readme/trends-ar.webp)
+
+![Arabic Compare scans result listing which categories grew between two scans.](docs/images/readme/compare-ar.webp)
+
+![Arabic Duplicates page with one group of three identical video files and Reveal buttons.](docs/images/readme/duplicates-ar.webp)
+
+Screenshots 1 to 8 were captured from the 0.1.0-beta.1 dashboard; the Overview at the top, 9 to 12 and the Arabic screenshots from the 0.2.0-beta.1 dashboard. All use its presentation mode (dark theme, Privacy Mode on, real disk capacity hidden) in a Linux test environment with synthetic data, not on a real Mac. App usage in screenshot 9 comes from a simulated Spotlight.
 
 ## Documentation
 
