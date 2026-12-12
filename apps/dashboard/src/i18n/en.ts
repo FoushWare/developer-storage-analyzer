@@ -817,4 +817,8 @@ export const en = {
   'apps.selectAria': 'Select {name} for removal',
   'apps.running': 'running',
   'apps.noRecord': 'macOS has no usage record for this app',
+  'apps.usageLimitedIndexingOff':
+    'Spotlight indexing is off for the startup disk, so macOS keeps no usage record for most apps ({withDate} of {checked} have a date). Here "Unknown" means "no record", not "never used". To get dates, turn indexing back on in System Settings > Spotlight and open your apps again; dates appear as you use them.',
+  'apps.usageLimitedMostMissing':
+    'macOS Spotlight has no usage record for most apps ({withDate} of {checked} have a date), for example after indexing was turned off or rebuilt. Here "Unknown" means "no record", not "never used".',
 } as const;

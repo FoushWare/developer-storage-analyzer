@@ -191,6 +191,40 @@ async function spotlightUsage(
   return { available, usage };
 }
 
+/** Parse `mdutil -s /` output; anything unrecognised is 'unknown'. */
+export function parseMdutil(stdout: string): 'enabled' | 'disabled' | 'unknown' {
+  if (/Indexing enabled/i.test(stdout)) return 'enabled';
+  if (
+    /Indexing disabled|Spotlight server is disabled|Indexing and searching disabled/i.test(stdout)
+  )
+    return 'disabled';
+  return 'unknown';
+}
+
+async function spotlightIndexing(deps: InventoryDeps): Promise<'enabled' | 'disabled' | 'unknown'> {
+  const mdutil = await deps.runner.which('mdutil');
+  if (!mdutil) return 'unknown';
+  // Status query only (-s): never changes the indexing state.
+  const r = await deps.runner.run(mdutil, ['-s', '/'], { timeoutMs: 5_000, signal: deps.signal });
+  return parseMdutil(`${r.stdout}\n${r.stderr}`);
+}
+
+/**
+ * Usage data is "limited" when Spotlight indexing is off, or when at least five apps were
+ * checked and more than half of them have no date. The UI then explains that Unknown
+ * means "no record", never "not used".
+ */
+export function isUsageLimited(
+  available: boolean,
+  indexing: 'enabled' | 'disabled' | 'unknown',
+  checked: number,
+  withDate: number,
+): boolean {
+  if (!available || checked === 0) return false;
+  if (indexing === 'disabled') return true;
+  return checked >= 5 && withDate * 2 < checked;
+}
+
 async function exists(p: string): Promise<boolean> {
   try {
     await fs.lstat(p);
@@ -215,6 +249,10 @@ export async function inventoryApplications(deps: InventoryDeps): Promise<Applic
       generatedAt: new Date().toISOString(),
       supported: false,
       usageAvailable: false,
+      spotlightIndexing: 'unknown',
+      usageLimited: false,
+      usageChecked: 0,
+      usageWithDate: 0,
       apps: [],
       warnings: ['The Applications inventory is available on macOS only.'],
       durationMs: 0,
@@ -233,6 +271,10 @@ export async function inventoryApplications(deps: InventoryDeps): Promise<Applic
   );
   if (!usageAvailable)
     warnings.push('Spotlight usage data is not available, so "Last used" shows Unknown.');
+  const indexing = usageAvailable ? await spotlightIndexing(deps) : 'unknown';
+  const checked = found.filter((f) => !f.symlink).length;
+  const withDate = [...usage.values()].filter((u) => u.lastUsedAt !== null).length;
+  const usageLimited = isUsageLimited(usageAvailable, indexing, checked, withDate);
 
   const limiter = new Limiter(4);
   const ledger = new InodeLedger();
@@ -334,7 +376,10 @@ export async function inventoryApplications(deps: InventoryDeps): Promise<Applic
       eligibility = 'protected';
       reasons.push('Apple or system app: managed by macOS.');
     }
-    if (f.symlink) demote('Is a link to an app elsewhere; links are not followed.');
+    if (f.symlink)
+      demote(
+        'Is a link to an app elsewhere; links are not followed, so usage and size are not read.',
+      );
     if (!bundleId) demote('App identity (bundle identifier) could not be read.');
     if (bundleId && (ids.get(bundleId) ?? 0) > 1)
       demote('Another copy with the same identifier is installed: check which one you use.');
@@ -397,6 +442,10 @@ export async function inventoryApplications(deps: InventoryDeps): Promise<Applic
     generatedAt: new Date().toISOString(),
     supported: true,
     usageAvailable,
+    spotlightIndexing: indexing,
+    usageLimited,
+    usageChecked: checked,
+    usageWithDate: withDate,
     apps,
     warnings,
     durationMs: Date.now() - started,

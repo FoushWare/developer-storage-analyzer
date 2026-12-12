@@ -3,7 +3,13 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '@dsa/app';
 import { ApplicationInventory } from '@dsa/contracts';
-import { inventoryApplications, isRunning, parseMdls } from '@dsa/scanners';
+import {
+  inventoryApplications,
+  isRunning,
+  isUsageLimited,
+  parseMdls,
+  parseMdutil,
+} from '@dsa/scanners';
 import { createFixture, fakeRunner, write, type Fixture } from '../helpers/fixtures.ts';
 
 /** #67: read-only Applications inventory over fixture bundles. */
@@ -50,9 +56,19 @@ beforeEach(async () => {
 });
 afterEach(async () => fx.cleanup());
 
-function runner(opts: { running?: string[]; mdls?: boolean } = {}) {
+function runner(
+  opts: { running?: string[]; mdls?: boolean; indexing?: 'enabled' | 'disabled' } = {},
+) {
   return fakeRunner({
     ps: () => ({ stdout: ['/sbin/launchd', ...(opts.running ?? [])].join('\n') }),
+    ...(opts.indexing
+      ? {
+          mdutil: (args: readonly string[]) => {
+            if (args.join(' ') !== '-s /') throw new Error(`unexpected mdutil ${args.join(' ')}`);
+            return { stdout: `/:\n\tIndexing ${opts.indexing}.\n` };
+          },
+        }
+      : {}),
     ...(opts.mdls === false
       ? {}
       : {
@@ -153,6 +169,34 @@ describe('Applications inventory (#67)', () => {
     expect(inv.warnings.join(' ')).toMatch(/Spotlight usage data is not available/);
   });
 
+  it('explains Unknown when Spotlight indexing is off (#96)', async () => {
+    const r = runner({ indexing: 'disabled' });
+    const inv = ApplicationInventory.parse(
+      await inventoryApplications({ platform: fx.platform, runner: r, caskroomDirs: [caskroom] }),
+    );
+    expect(inv).toMatchObject({ usageAvailable: true, spotlightIndexing: 'disabled' });
+    expect(inv.usageLimited).toBe(true);
+    // Links are not asked about; the two dated bundles are counted.
+    expect(inv.usageChecked).toBe(inv.apps.length - 1);
+    expect(inv.usageWithDate).toBe(2);
+    // Read-only status query only.
+    const mdutilCalls = r.calls.filter((c) => c.file.endsWith('/mdutil'));
+    expect(mdutilCalls.map((c) => c.args)).toEqual([['-s', '/']]);
+    // Dates that exist are kept; Unknown stays Unknown (never guessed).
+    expect(by(inv, 'Forgotten').lastUsedAt).toBe('2025-01-05T09:30:00.000Z');
+    expect(by(inv, 'Store App').lastUsedAt).toBeNull();
+  });
+
+  it('flags limited usage data when most dates are missing even with indexing on', async () => {
+    const inv = await inventoryApplications({
+      platform: fx.platform,
+      runner: runner({ indexing: 'enabled' }),
+      caskroomDirs: [caskroom],
+    });
+    expect(inv.spotlightIndexing).toBe('enabled');
+    expect(inv.usageLimited).toBe(true);
+  });
+
   it('is macOS only', async () => {
     const linux = await createFixture({ platform: 'linux' });
     try {
@@ -188,6 +232,18 @@ describe('inventory helpers', () => {
       { lastUsedAt: null, useCount: null },
     ]);
     expect(parseMdls('', 1)).toEqual([{ lastUsedAt: null, useCount: null }]);
+  });
+
+  it('reads the Spotlight indexing state and decides when usage data is limited', () => {
+    expect(parseMdutil('/:\n\tIndexing enabled. \n')).toBe('enabled');
+    expect(parseMdutil('/:\n\tIndexing disabled.\n')).toBe('disabled');
+    expect(parseMdutil('/:\n\tSpotlight server is disabled.\n')).toBe('disabled');
+    expect(parseMdutil('Error: unknown volume')).toBe('unknown');
+    expect(isUsageLimited(true, 'disabled', 3, 3)).toBe(true);
+    expect(isUsageLimited(true, 'enabled', 34, 3)).toBe(true);
+    expect(isUsageLimited(true, 'enabled', 34, 30)).toBe(false);
+    expect(isUsageLimited(true, 'unknown', 4, 0)).toBe(false); // too few to say
+    expect(isUsageLimited(false, 'disabled', 34, 0)).toBe(false); // already "not available"
   });
 
   it('matches running executables inside the bundle only', () => {
