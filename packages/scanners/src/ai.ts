@@ -143,6 +143,55 @@ async function scanAi(ctx: ScanContext): Promise<RawCandidate[]> {
       });
   }
 
+  // Other ML framework caches: model weights and datasets, high risk and never preselected (#83).
+  const darwin = ctx.platform.platform === 'darwin';
+  for (const [rel, label, regen, method] of [
+    [
+      '.cache/torch',
+      'PyTorch hub cache',
+      'Downloaded again by torch.hub / torchvision on next use',
+      'trash',
+    ],
+    [
+      '.cache/huggingface/datasets',
+      'Hugging Face datasets cache',
+      'Downloaded again by datasets.load_dataset',
+      'trash',
+    ],
+    [
+      '.cache/huggingface/xet',
+      'Hugging Face Xet cache',
+      'Downloaded again on the next hub download',
+      'trash',
+    ],
+    ['.cache/whisper', 'Whisper models', 'Downloaded again by whisper on next use', 'trash'],
+    ['.keras/models', 'Keras models', 'Downloaded again by keras.applications', 'trash'],
+    ['.keras/datasets', 'Keras datasets', 'Downloaded again by keras.datasets', 'trash'],
+    [
+      darwin ? 'Library/Application Support/nomic.ai/GPT4All' : '.local/share/nomic.ai/GPT4All',
+      'GPT4All models',
+      'Re-download from GPT4All',
+      'none',
+    ],
+  ] as const) {
+    if ((await ctx.exists(ctx.home(rel))) !== 'directory') continue;
+    out.push({
+      ...base,
+      kind: 'directory',
+      path: ctx.home(rel),
+      displayName: label,
+      proposedRisk: 'high',
+      method,
+      reason:
+        method === 'none'
+          ? `${label}; manage individual models from the app`
+          : `${label}: downloaded model weights or datasets`,
+      evidence: [`~/${rel} exists`],
+      safetyNotes: ['Large downloads; gated models may require re-authentication'],
+      regeneration: regen,
+    });
+  }
+
   // AI coding assistants: report footprint only — contain conversations, credentials and configuration.
   for (const [dir, label] of [
     ['.claude', 'Claude Code'],
@@ -175,7 +224,7 @@ export const aiScanner: ScannerDefinition = {
   name: 'AI tools & models',
   category: 'ai',
   description:
-    'Ollama models, Hugging Face cache, LM Studio models, and the footprint of AI coding assistants.',
+    'Ollama models, Hugging Face cache and datasets, LM Studio, PyTorch, Whisper, Keras and GPT4All models, and the footprint of AI coding assistants.',
   platforms: ['darwin', 'linux'],
   detection:
     '`ollama list`; Hugging Face hub cache directory names; known LM Studio and assistant directories. No file contents are read.',

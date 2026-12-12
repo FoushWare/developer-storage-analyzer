@@ -23,6 +23,7 @@ import type {
   ScanWarning,
   Settings,
 } from '@dsa/contracts';
+import { t } from './i18n';
 import { api, ApiError, type SessionInfo } from './api';
 
 export interface LiveScan {
@@ -122,7 +123,7 @@ interface Store {
   setReport(r: ExecutionReport | null): void;
   /** Record a finished execution: drop cleaned items and refresh totals and history. */
   applyExecution(r: ExecutionReport): Promise<void>;
-  saveSettings(s: Partial<Settings>): Promise<void>;
+  saveSettings(s: Partial<Settings>, opts?: { confirmRoots?: boolean }): Promise<void>;
   setPrivacyMode(on: boolean): Promise<void>;
   refreshHistory(): Promise<void>;
 }
@@ -277,7 +278,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           setLaunch(st);
           if ((st.state === 'started' || st.state === 'running') && st.scanId) showLive(st.scanId);
         } catch (e) {
-          setError(`Automatic scan did not start: ${(e as Error).message}`);
+          setError(t('overview.autoScanFailed', { message: (e as Error).message }));
         }
       })
       .catch((e) =>
@@ -478,8 +479,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       async setPrivacyMode(on) {
         setSettings(await api.saveSettings({ privacyMode: on }));
       },
-      async saveSettings(s) {
-        setSettings(await api.saveSettings(s));
+      async saveSettings(s, opts) {
+        setSettings(await api.saveSettings(s, opts));
         setScanners(await api.scanners());
       },
       refreshHistory,

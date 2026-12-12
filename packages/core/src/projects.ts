@@ -26,7 +26,21 @@ const MARKERS: Record<string, string> = {
   'pubspec.yaml': 'dart',
   'composer.json': 'php',
   'mix.exs': 'elixir',
+  'build.sbt': 'scala',
+  'build.zig': 'zig',
+  'CMakeLists.txt': 'cmake',
+  'stack.yaml': 'haskell',
+  'cabal.project': 'haskell',
+  'terragrunt.hcl': 'terraform',
+  Vagrantfile: 'vagrant',
 };
+
+/** Marker file patterns (names only) for ecosystems without one fixed file name. */
+const MARKER_PATTERNS: Array<[RegExp, string]> = [
+  [/\.(csproj|fsproj|vbproj|sln)$/, 'dotnet'],
+  [/\.cabal$/, 'haskell'],
+  [/\.tf$/, 'terraform'],
+];
 
 const TECH_HINTS: Array<[RegExp, string]> = [
   [/^next\.config\.(js|mjs|cjs|ts)$/, 'next.js'],
@@ -102,6 +116,7 @@ export function detectProject(dir: string, names: ReadonlySet<string>): Detected
   for (const name of names) {
     const marker = MARKERS[name];
     if (marker) technologies.add(marker);
+    else for (const [re, tech] of MARKER_PATTERNS) if (re.test(name)) technologies.add(tech);
   }
   const hasXcode = [...names].some((n) => n.endsWith('.xcodeproj') || n.endsWith('.xcworkspace'));
   if (technologies.size === 0 && !hasXcode) return null;

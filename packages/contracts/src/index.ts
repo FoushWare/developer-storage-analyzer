@@ -27,6 +27,11 @@ export const CATEGORIES = [
   'rust',
   'go',
   'ruby',
+  'mobile',
+  'languages',
+  'test-tools',
+  'devops',
+  'design',
   'ai',
   'runtimes',
   'app-leftovers',
@@ -51,6 +56,11 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   rust: 'Rust & Cargo',
   go: 'Go',
   ruby: 'Ruby',
+  mobile: 'Mobile tooling',
+  languages: 'More languages',
+  'test-tools': 'Browser & test tools',
+  devops: 'DevOps & VMs',
+  design: 'Design & creative tools',
   ai: 'AI tools & models',
   runtimes: 'SDKs & runtimes',
   'app-leftovers': 'App leftovers',
@@ -487,6 +497,80 @@ export const SettingsPatch = z.object(
   ),
 ) as unknown as z.ZodType<SettingsPatch>;
 
+const SizeBucket = z.object({
+  count: z.number(),
+  allocatedBytes: z.number(),
+  reclaimableBytes: z.number(),
+});
+
+/** Most projects kept per history entry (largest reclaimable first). */
+export const SNAPSHOT_PROJECT_LIMIT = 40;
+
+/**
+ * Compact breakdown saved with each history entry so that two scans can be compared
+ * later without keeping full scan results. Entries written before 0.2.0 have none.
+ */
+export const ScanSnapshot = z.object({
+  /** Categories with at least one scanner that finished ok: only these sizes are measured. */
+  measuredCategories: z.array(Category),
+  scanners: z.record(z.string(), ScannerStatus.shape.status),
+  byCategory: z.record(z.string(), SizeBucket),
+  personal: z.object({ count: z.number(), allocatedBytes: z.number() }),
+  unknownSizeCount: z.number(),
+  projects: z.array(
+    z.object({
+      root: z.string(),
+      name: z.string(),
+      reclaimableBytes: z.number(),
+      dependencyBytes: z.number(),
+      buildBytes: z.number(),
+      cacheBytes: z.number(),
+    }),
+  ),
+  /** True when more projects were found than SNAPSHOT_PROJECT_LIMIT. */
+  projectsTruncated: z.boolean(),
+});
+export type ScanSnapshot = z.infer<typeof ScanSnapshot>;
+/** Result of checking one scan-root entry before it is saved (#63). */
+export const RootCheck = z.object({
+  input: z.string(),
+  /** Absolute, normalised path; null when the entry is not a usable path. */
+  path: z.string().nullable(),
+  /**
+   * ok · missing (not there now, e.g. an unplugged drive; kept) · not-directory · symlink
+   * (not followed) · permission-denied (the OS refused to list it) · invalid (not a path)
+   * · blocked (system location, never scanned).
+   */
+  status: z.enum([
+    'ok',
+    'missing',
+    'not-directory',
+    'symlink',
+    'permission-denied',
+    'invalid',
+    'blocked',
+  ]),
+  /** broad: the home folder or above it · personal: inside a personal folder. Both need consent. */
+  sensitivity: z.enum(['normal', 'broad', 'personal']),
+  /** duplicate / inside: already covered by `other` and dropped on save · contains: covers `other`. */
+  overlap: z
+    .object({ kind: z.enum(['duplicate', 'inside', 'contains']), other: z.string() })
+    .nullable(),
+  message: z.string().nullable(),
+});
+export type RootCheck = z.infer<typeof RootCheck>;
+
+export const RootCheckResult = z.object({
+  roots: z.array(RootCheck),
+  /** Roots that would be saved (valid, not blocked, overlaps collapsed), in order. */
+  effective: z.array(z.string()),
+  /** True when a new root is broad or personal and must be confirmed explicitly. */
+  needsConfirmation: z.boolean(),
+  /** True when an entry cannot be saved (invalid, blocked or not a folder). */
+  hasErrors: z.boolean(),
+});
+export type RootCheckResult = z.infer<typeof RootCheckResult>;
+
 export const ScanHistoryEntry = z.object({
   scanId: z.string(),
   startedAt: z.string(),
@@ -499,6 +583,7 @@ export const ScanHistoryEntry = z.object({
   reclaimableBytes: z.number(),
   projectCount: z.number(),
   warningCount: z.number(),
+  snapshot: ScanSnapshot.optional(),
 });
 export type ScanHistoryEntry = z.infer<typeof ScanHistoryEntry>;
 
@@ -536,6 +621,194 @@ export const History = z.object({
   cleanups: z.array(CleanupHistoryEntry).default([]),
 });
 export type History = z.infer<typeof History>;
+
+// ---------------------------------------------------------------- scan comparison
+
+export const SizeChange = z.object({
+  /** null when the side has no data (not measured, or not in that scan). */
+  before: SizeBucket.nullable(),
+  after: SizeBucket.nullable(),
+  /** after - before, null when either side is missing. */
+  allocatedDelta: z.number().nullable(),
+  reclaimableDelta: z.number().nullable(),
+  change: z.enum(['added', 'removed', 'grew', 'shrank', 'unchanged', 'unknown']),
+});
+export type SizeChange = z.infer<typeof SizeChange>;
+
+export const ScanComparison = z.object({
+  before: ScanHistoryEntry.omit({ snapshot: true }),
+  after: ScanHistoryEntry.omit({ snapshot: true }),
+  /**
+   * full: same roots and categories, both scans complete and detailed.
+   * limited: the scans looked at different things or one is partial: deltas may reflect scope, not growth.
+   * summary-only: at least one scan was saved before detailed snapshots existed.
+   */
+  comparability: z.enum(['full', 'limited', 'summary-only']),
+  reasons: z.array(z.string()),
+  roots: z.object({
+    common: z.array(z.string()),
+    onlyBefore: z.array(z.string()),
+    onlyAfter: z.array(z.string()),
+  }),
+  totals: z.object({
+    allocatedDelta: z.number(),
+    reclaimableDelta: z.number(),
+    candidateDelta: z.number(),
+    projectDelta: z.number(),
+  }),
+  categories: z.array(SizeChange.extend({ category: z.string(), scanned: z.boolean() })),
+  projects: z.array(SizeChange.extend({ root: z.string(), name: z.string() })),
+  /** True when either snapshot dropped smaller projects: a missing project may only be below the cut. */
+  projectsTruncated: z.boolean(),
+  /**
+   * Cleanups that ran between the two scans. Their bytes are estimates unless measured;
+   * scan deltas are never presented as measured recovery.
+   */
+  cleanupsBetween: z.array(
+    z.object({
+      executionId: z.string(),
+      startedAt: z.string(),
+      dryRun: z.boolean(),
+      estimatedSucceededBytes: z.number(),
+      measuredRecoveredBytes: z.number().nullable(),
+    }),
+  ),
+});
+export type ScanComparison = z.infer<typeof ScanComparison>;
+// ---------------------------------------------------------------- applications (#67)
+
+export const AppSource = z.enum(['apple', 'app-store', 'homebrew', 'other']);
+export type AppSource = z.infer<typeof AppSource>;
+
+/**
+ * removable: verified standalone app you own; it can be moved to the Trash after review.
+ * review: keep or remove it yourself (needs a password, managed by a package manager,
+ * running, or not fully verified). protected: Apple or system app; never offered.
+ */
+export const AppEligibility = z.enum(['removable', 'review', 'protected']);
+export type AppEligibility = z.infer<typeof AppEligibility>;
+
+export const InstalledApplication = z.object({
+  id: z.string(),
+  name: z.string(),
+  bundleId: z.string().nullable(),
+  version: z.string().nullable(),
+  path: z.string(),
+  location: z.enum(['applications', 'user-applications', 'other']),
+  source: AppSource,
+  /** Bundle size on disk; null when it could not be measured. */
+  sizeBytes: z.number().nullable(),
+  sizeAccuracy: z.enum(['exact', 'partial', 'unknown']),
+  /** From macOS Spotlight (kMDItemLastUsedDate). Null means Unknown, never "unused". */
+  lastUsedAt: z.string().nullable(),
+  /** From macOS Spotlight (kMDItemUseCount). Null means Unknown. */
+  useCount: z.number().int().nullable(),
+  /** Null when running state could not be checked. */
+  running: z.boolean().nullable(),
+  /** Estimated size of this app's data in ~/Library (never removed with the app). */
+  associatedDataBytes: z.number().nullable(),
+  associatedDataPaths: z.array(z.string()),
+  eligibility: AppEligibility,
+  reasons: z.array(z.string()),
+  /** How to remove it when the app cannot be moved to the Trash from here. */
+  instructions: z.string().nullable(),
+});
+export type InstalledApplication = z.infer<typeof InstalledApplication>;
+
+export const ApplicationInventory = z.object({
+  generatedAt: z.string(),
+  supported: z.boolean(),
+  /** True when Spotlight usage data could be read at all. */
+  usageAvailable: z.boolean(),
+  apps: z.array(InstalledApplication),
+  warnings: z.array(z.string()),
+  durationMs: z.number(),
+});
+export type ApplicationInventory = z.infer<typeof ApplicationInventory>;
+
+export const AppRemovalPlan = z.object({
+  planId: z.string(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  /** Type exactly this to confirm. */
+  confirmation: z.string(),
+  items: z.array(
+    z.object({
+      appId: z.string(),
+      name: z.string(),
+      path: z.string(),
+      sizeBytes: z.number().nullable(),
+      /** Dry-run verdict: would this app be moved to the Trash right now? */
+      ok: z.boolean(),
+      reason: z.string(),
+    }),
+  ),
+});
+export type AppRemovalPlan = z.infer<typeof AppRemovalPlan>;
+
+export const AppRemovalRequest = z.object({
+  appIds: z.array(z.string().min(1).max(64)).min(1).max(50),
+});
+export type AppRemovalRequest = z.infer<typeof AppRemovalRequest>;
+
+export const AppRemovalApproval = z.object({
+  planId: z.string().min(1).max(200),
+  confirmation: z.string().max(200),
+});
+export type AppRemovalApproval = z.infer<typeof AppRemovalApproval>;
+
+export const AppRemovalReport = z.object({
+  planId: z.string(),
+  results: z.array(
+    z.object({
+      appId: z.string(),
+      name: z.string(),
+      status: z.enum(['moved-to-trash', 'skipped', 'failed']),
+      reason: z.string().nullable(),
+      trashedTo: z.string().nullable(),
+      sizeBytes: z.number().nullable(),
+    }),
+  ),
+});
+export type AppRemovalReport = z.infer<typeof AppRemovalReport>;
+// ---------------------------------------------------------------- duplicates (#62)
+
+export const DuplicateRequest = z.object({
+  /** Folders to search; defaults to the scan roots. */
+  roots: z.array(z.string().min(1).max(4096)).max(16).optional(),
+  /** Smallest file size considered (default 1 MB). */
+  minBytes: z.number().int().min(1).max(1e12).default(1_000_000),
+});
+export type DuplicateRequest = z.infer<typeof DuplicateRequest>;
+
+export const DuplicateReport = z.object({
+  startedAt: z.string(),
+  durationMs: z.number(),
+  status: z.enum(['completed', 'cancelled', 'truncated']),
+  roots: z.array(z.string()),
+  minBytes: z.number(),
+  groups: z.array(
+    z.object({
+      sizeBytes: z.number(),
+      /** First 12 hex characters of the SHA-256 of the content. */
+      hash: z.string(),
+      /** Space the extra copies take: size × (copies − 1). Hard links are not extra copies. */
+      extraBytes: z.number(),
+      files: z.array(z.object({ path: z.string(), mtime: z.string().nullable() })),
+      /** Paths that are hard links to a file already listed (same data, no extra space). */
+      hardLinks: z.array(z.string()),
+    }),
+  ),
+  totals: z.object({ groups: z.number(), extraBytes: z.number() }),
+  stats: z.object({
+    filesSeen: z.number(),
+    candidates: z.number(),
+    bytesHashed: z.number(),
+    skippedFolders: z.number(),
+  }),
+  warnings: z.array(z.string()),
+});
+export type DuplicateReport = z.infer<typeof DuplicateReport>;
 
 // ---------------------------------------------------------------- API helpers
 

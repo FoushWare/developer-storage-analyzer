@@ -84,6 +84,10 @@ describe('release workflow', () => {
 
   it('checks that README images load anonymously after publishing', () => {
     const smoke = job('smoke');
+    // Registry propagation: the exact version is installed with retries, then the tag is checked.
+    expect(smoke).toMatch(/for i in \$\(seq 1 10\)/);
+    expect(smoke).toMatch(/"\$PACKAGE@\$VERSION"/);
+    expect(smoke).toMatch(/npm view "\$PACKAGE@\$DIST_TAG" version/);
     expect(smoke).toMatch(/cdn\\\.jsdelivr\\\.net/);
     expect(smoke).toMatch(/"200 image\/"\*/);
     expect(smoke).not.toMatch(/Authorization|GH_TOKEN|NODE_AUTH_TOKEN/);

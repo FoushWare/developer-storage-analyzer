@@ -368,7 +368,17 @@ jobs:
           echo '{"name":"app","version":"1.0.0"}' > "$DSA_HOME_DIR/Projects/app/package.json"
           echo '{}' > "$DSA_HOME_DIR/Projects/app/package-lock.json"
           head -c 65536 /dev/zero > "$DSA_HOME_DIR/Projects/app/node_modules/x/index.js"
-          npm install --no-audit --no-fund --prefix "$W/install" "$PACKAGE@$DIST_TAG"
+          # A just-published version can take a few minutes to reach every registry edge.
+          for i in $(seq 1 10); do
+            npm install --no-audit --no-fund --prefix "$W/install" "$PACKAGE@$VERSION" && break
+            [ "$i" -lt 10 ] || { echo "npm install failed after $i attempts"; exit 1; }
+            echo "install attempt $i failed; retrying in 30 s"; sleep 30
+          done
+          for i in $(seq 1 10); do
+            [ "$(npm view "$PACKAGE@$DIST_TAG" version 2>/dev/null || true)" = "$VERSION" ] && break
+            [ "$i" -lt 10 ] || { echo "dist-tag $DIST_TAG does not point at $VERSION"; exit 1; }
+            sleep 30
+          done
           BIN="$W/install/node_modules/.bin/dsa"
           test "$("$BIN" --version)" = "$VERSION"
           "$BIN" doctor --json > doctor.json

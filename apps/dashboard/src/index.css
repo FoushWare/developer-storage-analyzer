@@ -146,7 +146,7 @@ table.data {
   font-size: 0.875rem;
 }
 table.data th {
-  text-align: left;
+  text-align: start;
   font-weight: 600;
   color: var(--ink-2);
   font-size: 0.75rem;
@@ -205,7 +205,7 @@ dialog::backdrop {
   background: var(--surface);
 }
 .seg > button + button {
-  border-left: 1px solid var(--hair);
+  border-inline-start: 1px solid var(--hair);
 }
 .seg > button[aria-pressed='true'],
 .seg > button[aria-selected='true'] {
@@ -227,7 +227,7 @@ dialog::backdrop {
 
 .linklike {
   color: var(--accent-ink);
-  text-align: left;
+  text-align: start;
 }
 .linklike:hover {
   text-decoration: underline;
@@ -246,4 +246,7 @@ dialog::backdrop {
 }
 tr.row-rec > td:first-child {
   box-shadow: inset 3px 0 0 var(--accent);
+}
+[dir='rtl'] tr.row-rec > td:first-child {
+  box-shadow: inset -3px 0 0 var(--accent);
 }

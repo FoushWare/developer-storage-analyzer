@@ -13,6 +13,18 @@ import {
   History,
   type PlanRequest,
   type ScanEvent,
+  type ScanComparison,
+  type RootCheck,
+  type RootCheckResult,
+  type ApplicationInventory,
+  type AppRemovalApproval,
+  type AppRemovalPlan,
+  type AppRemovalReport,
+  type AppRemovalRequest,
+  type FileFingerprint,
+  type InstalledApplication,
+  type DuplicateReport,
+  type DuplicateRequest,
   type ScanHistoryEntry,
   type ScannerInfo,
   type ScanRequest,
@@ -20,7 +32,7 @@ import {
   Settings,
   type SettingsPatch,
 } from '@dsa/contracts';
-import { createPlan, executePlan } from '@dsa/cleanup';
+import { createPlan, executePlan, moveToTrash, PLAN_TTL_MS } from '@dsa/cleanup';
 import {
   BrowseError,
   browseDirectory,
@@ -29,10 +41,13 @@ import {
   type BrowseDeps,
 } from './browse.ts';
 import {
+  buildSnapshot,
+  compareScans,
   createCommandRunner,
   createPlatformAdapter,
   ensurePrivateDir,
   expandHome,
+  findDuplicates,
   isWithin,
   JsonStore,
   normalizeAbsolute,
@@ -44,8 +59,8 @@ import {
   type PlatformAdapter,
   type ScannerRegistry,
 } from '@dsa/core';
-import { createSafetyPolicy, type PolicyOptions } from '@dsa/safety';
-import { createDefaultRegistry } from '@dsa/scanners';
+import { createSafetyPolicy, fingerprint, verifyAppRemoval, type PolicyOptions } from '@dsa/safety';
+import { createDefaultRegistry, DEFAULT_CASKROOMS, inventoryApplications } from '@dsa/scanners';
 
 export interface AppOptions {
   platform?: PlatformAdapter;
@@ -53,6 +68,8 @@ export interface AppOptions {
   registry?: ScannerRegistry;
   toolVersion: string;
   now?: () => Date;
+  /** Homebrew Caskroom folders for the Applications inventory (tests use fixtures). */
+  caskroomDirs?: readonly string[];
 }
 
 /** Warning added when Cancel reaches a scan that had already finished. */
@@ -104,6 +121,15 @@ export class App {
   private lastScan: ScanResult | null = null;
   private executing = false;
   private readonly now: () => Date;
+  private readonly caskroomDirs: readonly string[];
+  private inventory: ApplicationInventory | null = null;
+  private inventoryRun: Promise<ApplicationInventory> | null = null;
+  private readonly appPlans = new Map<
+    string,
+    { plan: AppRemovalPlan; prints: Map<string, FileFingerprint | null> }
+  >();
+  private duplicates: DuplicateReport | null = null;
+  private duplicateRun: AbortController | null = null;
   /** Recovery notices (e.g. corrupted settings moved aside). */
   readonly notices: string[] = [];
 
@@ -117,6 +143,7 @@ export class App {
     this.registry = opts.registry ?? createDefaultRegistry();
     this.toolVersion = opts.toolVersion;
     this.now = opts.now ?? (() => new Date());
+    this.caskroomDirs = opts.caskroomDirs ?? DEFAULT_CASKROOMS;
     this.events.setMaxListeners(50);
     const d = this.platform.dataDir;
     this.settingsStore = new JsonStore(path.join(d, 'settings.json'), Settings, () =>
@@ -143,13 +170,173 @@ export class App {
     return value;
   }
 
-  async updateSettings(patch: SettingsPatch): Promise<Settings> {
+  /**
+   * Save settings. New scan roots are checked first (#63): invalid, system and non-folder
+   * entries are refused; duplicates and roots inside another root are dropped; a new root
+   * that is the home folder (or above it) or inside a personal folder needs
+   * `confirmRoots`. Roots never widen what cleanup may touch beyond the safety policy.
+   */
+  async updateSettings(
+    patch: SettingsPatch,
+    opts: { confirmRoots?: boolean } = {},
+  ): Promise<Settings> {
     const current = await this.getSettings();
     const next = Settings.parse({ ...current, ...patch });
-    next.scanRoots = next.scanRoots.map((r) => this.resolveSettingsPath(r));
+    if (patch.scanRoots) {
+      const check = await this.checkScanRoots(patch.scanRoots, current.scanRoots);
+      const bad = check.roots.find((r) =>
+        ['invalid', 'blocked', 'not-directory', 'symlink'].includes(r.status),
+      );
+      if (bad) throw new AppError('invalid-path', `"${bad.input}": ${bad.message}`);
+      if (check.needsConfirmation && !opts.confirmRoots)
+        throw new AppError(
+          'confirmation-required',
+          'Some scan roots include your home folder or personal folders. Confirm them to save.',
+          409,
+        );
+      next.scanRoots = check.effective;
+    } else {
+      next.scanRoots = next.scanRoots.map((r) => this.resolveSettingsPath(r));
+    }
     next.exclusions = next.exclusions.map((r) => this.resolveSettingsPath(r));
     await this.settingsStore.save(next);
     return next;
+  }
+
+  /**
+   * Read-only check of scan-root entries (lstat and opening the folder; nothing is
+   * read or followed). `saved` are roots already approved, which need no new consent.
+   */
+  async checkScanRoots(
+    inputs: readonly string[],
+    saved?: readonly string[],
+  ): Promise<RootCheckResult> {
+    const approved = new Set(saved ?? (await this.getSettings()).scanRoots);
+    const home = this.platform.homeDir;
+    const fold = (p: string) => (this.platform.platform === 'linux' ? p : p.toLowerCase());
+    const blocked = [
+      '/System',
+      '/usr',
+      '/bin',
+      '/sbin',
+      '/etc',
+      '/dev',
+      '/proc',
+      '/sys',
+      '/boot',
+      '/cores',
+    ];
+    const broadExact = [
+      '/Users',
+      '/home',
+      '/Volumes',
+      '/Library',
+      '/Applications',
+      '/opt',
+      '/var',
+      '/private',
+      '/mnt',
+      '/media',
+    ];
+    const personal = this.platform.defaultExclusions();
+    const roots: RootCheck[] = [];
+    for (const raw of inputs) {
+      const input = raw.trim();
+      const base: RootCheck = {
+        input,
+        path: null,
+        status: 'ok',
+        sensitivity: 'normal',
+        overlap: null,
+        message: null,
+      };
+      let p: string;
+      try {
+        p = this.resolveSettingsPath(input);
+      } catch (err) {
+        roots.push({ ...base, status: 'invalid', message: (err as Error).message });
+        continue;
+      }
+      const r: RootCheck = { ...base, path: p };
+      roots.push(r);
+      const inHome = isWithin(p, home);
+      if (p === path.parse(p).root || (!inHome && blocked.some((b) => isWithin(p, b)))) {
+        r.status = 'blocked';
+        r.message = 'System location: not scanned.';
+        continue;
+      }
+      if (isWithin(home, p) || broadExact.includes(p)) {
+        r.sensitivity = 'broad';
+        r.message = 'Covers your whole home folder or more: slow, and includes personal files.';
+      } else if (personal.some((x) => isWithin(p, x))) {
+        r.sensitivity = 'personal';
+        r.message = 'Inside a personal folder that is normally excluded.';
+      }
+      try {
+        const st = await fs.lstat(p);
+        if (st.isSymbolicLink()) {
+          r.status = 'symlink';
+          r.message = 'Is a symbolic link; links are not followed. Add the real folder instead.';
+        } else if (!st.isDirectory()) {
+          r.status = 'not-directory';
+          r.message = 'Not a folder.';
+        } else {
+          const dir = await fs.opendir(p);
+          await dir.close();
+        }
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException).code;
+        if (code === 'ENOENT' || code === 'ENOTDIR') {
+          r.status = 'missing';
+          r.message =
+            'Not found right now (for example an unplugged drive). It is kept and skipped when absent.';
+        } else if (code === 'EACCES' || code === 'EPERM') {
+          r.status = 'permission-denied';
+          r.message =
+            this.platform.platform === 'darwin'
+              ? 'macOS blocked access. Allow your terminal app in System Settings › Privacy & Security › Files and Folders (or Full Disk Access), or remove this root.'
+              : 'Permission denied: this folder cannot be listed.';
+        } else {
+          r.status = 'invalid';
+          r.message = (err as Error).message;
+        }
+      }
+    }
+    // Overlaps, among entries that can be saved.
+    const usable = roots.filter(
+      (r) => r.path && ['ok', 'missing', 'permission-denied'].includes(r.status),
+    );
+    for (const r of usable) {
+      const dup = usable.find((o) => o !== r && fold(o.path!) === fold(r.path!));
+      if (dup && usable.indexOf(dup) < usable.indexOf(r)) {
+        r.overlap = { kind: 'duplicate', other: dup.path! };
+        continue;
+      }
+      const parent = usable.find(
+        (o) => o !== r && fold(o.path!) !== fold(r.path!) && isWithin(fold(r.path!), fold(o.path!)),
+      );
+      if (parent) {
+        r.overlap = { kind: 'inside', other: parent.path! };
+        continue;
+      }
+      const child = usable.find(
+        (o) => o !== r && fold(o.path!) !== fold(r.path!) && isWithin(fold(o.path!), fold(r.path!)),
+      );
+      if (child) r.overlap = { kind: 'contains', other: child.path! };
+    }
+    const effective = usable
+      .filter((r) => !r.overlap || r.overlap.kind === 'contains')
+      .map((r) => r.path!);
+    return {
+      roots,
+      effective,
+      needsConfirmation: usable.some(
+        (r) => r.sensitivity !== 'normal' && !approved.has(r.path!) && effective.includes(r.path!),
+      ),
+      hasErrors: roots.some((r) =>
+        ['invalid', 'blocked', 'not-directory', 'symlink'].includes(r.status),
+      ),
+    };
   }
 
   /**
@@ -524,6 +711,14 @@ export class App {
     return value;
   }
 
+  /** Compare two saved scans by id (order does not matter). Null when either is missing. */
+  async compareScans(a: string, b: string): Promise<ScanComparison | null> {
+    const h = await this.getHistory();
+    const x = h.scans.find((s) => s.scanId === a);
+    const y = h.scans.find((s) => s.scanId === b);
+    return x && y ? compareScans(x, y, h.cleanups) : null;
+  }
+
   async clearHistory(): Promise<void> {
     await this.historyStore.save(History.parse({}));
     await this.lastScanStore.delete();
@@ -552,6 +747,7 @@ export class App {
       reclaimableBytes: r.totals.reclaimableBytes,
       projectCount: r.projects.length,
       warningCount: r.warningCount,
+      snapshot: buildSnapshot(r),
     };
     const h = await this.getHistory();
     await this.historyStore.save(this.prune({ ...h, scans: [...h.scans, entry] }, settings));
@@ -627,9 +823,182 @@ export class App {
     }
   }
 
-  /** Reveal in Finder is allowed for scan results and anything the explorer may list. */
+  /** Reveal in Finder is allowed for scan results, inventoried apps, duplicate results and anything the explorer may list. */
   async isRevealablePath(p: string): Promise<boolean> {
-    return (await this.isKnownCandidatePath(p)) || isBrowsablePath(p, await this.browseDeps());
+    return (
+      (await this.isKnownCandidatePath(p)) ||
+      Boolean(this.inventory?.apps.some((a) => a.path === p)) ||
+      Boolean(this.duplicates?.groups.some((g) => g.files.some((f) => f.path === p))) ||
+      isBrowsablePath(p, await this.browseDeps())
+    );
+  }
+
+  // ------------------------------------------------------------ applications (#67, read-only)
+
+  /**
+   * Installed Applications inventory. Kept in memory only (it lists personal software, so
+   * it is never written to history or exports). Concurrent callers share one run.
+   */
+  async applications(opts: { refresh?: boolean } = {}): Promise<ApplicationInventory> {
+    if (this.inventory && !opts.refresh) return this.inventory;
+    this.inventoryRun ??= inventoryApplications({
+      platform: this.platform,
+      runner: this.runner,
+      caskroomDirs: this.caskroomDirs,
+    }).finally(() => {
+      this.inventoryRun = null;
+    });
+    this.inventory = await this.inventoryRun;
+    return this.inventory;
+  }
+
+  /** Fresh, unmeasured assessment of specific bundles (used right before acting). */
+  private async assessApps(paths: string[]): Promise<Map<string, InstalledApplication>> {
+    const inv = await inventoryApplications({
+      platform: this.platform,
+      runner: this.runner,
+      caskroomDirs: this.caskroomDirs,
+      onlyPaths: paths,
+      measure: false,
+    });
+    return new Map(inv.apps.map((a) => [a.path, a]));
+  }
+
+  /**
+   * Review (dry run) for moving apps the user ticked to the Trash. Nothing changes here.
+   * Each app is re-assessed and checked by the safety policy; the plan records its identity.
+   */
+  async planAppRemoval(req: AppRemovalRequest): Promise<AppRemovalPlan> {
+    const inv = this.inventory;
+    if (!inv) throw new AppError('no-inventory', 'Open the Applications list first.', 409);
+    const chosen = [...new Set(req.appIds)].map((id) => {
+      const a = inv.apps.find((x) => x.id === id);
+      if (!a)
+        throw new AppError('unknown-app', 'An app in your selection is no longer listed.', 409);
+      return a;
+    });
+    const fresh = await this.assessApps(chosen.map((a) => a.path));
+    const items: AppRemovalPlan['items'] = [];
+    const prints = new Map<string, FileFingerprint | null>();
+    for (const a of chosen) {
+      const fp = await fingerprint(a.path);
+      prints.set(a.id, fp);
+      const v = await verifyAppRemoval(a.path, fresh.get(a.path) ?? null, fp, this.platform);
+      items.push({
+        appId: a.id,
+        name: a.name,
+        path: a.path,
+        sizeBytes: a.sizeBytes,
+        ok: v.ok,
+        reason: v.reason,
+      });
+    }
+    const n = items.filter((i) => i.ok).length;
+    const created = this.now();
+    const plan: AppRemovalPlan = {
+      planId: randomId('apps'),
+      createdAt: created.toISOString(),
+      expiresAt: new Date(created.getTime() + PLAN_TTL_MS).toISOString(),
+      confirmation: `move ${n} app${n === 1 ? '' : 's'} to trash`,
+      items,
+    };
+    this.appPlans.set(plan.planId, { plan, prints });
+    return plan;
+  }
+
+  /**
+   * Move the reviewed apps to the Trash after the typed confirmation. Every app is
+   * re-assessed and re-verified immediately before its move; a plan runs once.
+   */
+  async removeApps(approval: AppRemovalApproval): Promise<AppRemovalReport> {
+    const entry = this.appPlans.get(approval.planId);
+    if (!entry)
+      throw new AppError(
+        'unknown-plan',
+        'This review has expired or was already used. Review again.',
+        409,
+      );
+    const { plan, prints } = entry;
+    if (this.now().getTime() > Date.parse(plan.expiresAt)) {
+      this.appPlans.delete(plan.planId);
+      throw new AppError('plan-expired', 'This review has expired. Review again.', 409);
+    }
+    if (approval.confirmation.trim().toLowerCase() !== plan.confirmation)
+      throw new AppError('confirmation-mismatch', `Type "${plan.confirmation}" to confirm.`, 400);
+    if (!plan.items.some((i) => i.ok))
+      throw new AppError('nothing-to-do', 'No app in this review can be moved to the Trash.', 400);
+    this.appPlans.delete(plan.planId); // single use, even if something below fails
+
+    const results: AppRemovalReport['results'] = [];
+    const todo = plan.items.filter((i) => i.ok);
+    const fresh = await this.assessApps(todo.map((i) => i.path));
+    for (const i of plan.items) {
+      const base = { appId: i.appId, name: i.name, sizeBytes: i.sizeBytes, trashedTo: null };
+      if (!i.ok) {
+        results.push({ ...base, status: 'skipped', reason: i.reason });
+        continue;
+      }
+      const v = await verifyAppRemoval(
+        i.path,
+        fresh.get(i.path) ?? null,
+        prints.get(i.appId) ?? null,
+        this.platform,
+      );
+      if (!v.ok) {
+        results.push({ ...base, status: 'skipped', reason: v.reason });
+        continue;
+      }
+      const r = await moveToTrash(i.path, this.platform.trashDir!, this.now());
+      results.push(
+        r.ok
+          ? { ...base, status: 'moved-to-trash', reason: null, trashedTo: r.trashedTo }
+          : { ...base, status: 'failed', reason: r.reason },
+      );
+    }
+    this.inventory = null; // the list is stale now
+    return { planId: plan.planId, results };
+  }
+
+  // ------------------------------------------------------------ duplicates (#62, read-only)
+
+  /**
+   * Find duplicate files under the given folders (default: the scan roots). Report only:
+   * results stay in memory and are never selected for cleanup. One search at a time.
+   */
+  async findDuplicates(req: DuplicateRequest): Promise<DuplicateReport> {
+    if (this.duplicateRun)
+      throw new AppError('busy', 'A duplicate search is already running.', 409);
+    const settings = await this.getSettings();
+    const roots = req.roots?.length
+      ? req.roots.map((r) => this.resolveUserPath(r))
+      : await this.defaultRoots(settings);
+    for (const r of roots)
+      if (
+        r === path.parse(r).root ||
+        this.platform.protectedPaths().some((p) => p === r && p !== this.platform.homeDir)
+      )
+        throw new AppError('invalid-path', `"${r}" is a system location and cannot be searched.`);
+    const controller = new AbortController();
+    this.duplicateRun = controller;
+    try {
+      this.duplicates = await findDuplicates({
+        roots,
+        exclusions: [...this.platform.defaultExclusions(), ...settings.exclusions],
+        minBytes: req.minBytes,
+        signal: controller.signal,
+        concurrency: Math.min(4, settings.concurrency),
+        now: this.now,
+      });
+      return this.duplicates;
+    } finally {
+      this.duplicateRun = null;
+    }
+  }
+
+  cancelDuplicates(): boolean {
+    if (!this.duplicateRun) return false;
+    this.duplicateRun.abort();
+    return true;
   }
 }
 

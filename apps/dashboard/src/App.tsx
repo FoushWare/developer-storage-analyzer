@@ -7,19 +7,24 @@ import { Projects } from './pages/Projects';
 import { Personal } from './pages/Personal';
 import { Cleanup } from './pages/Cleanup';
 import { HistoryPage } from './pages/History';
+import { Applications } from './pages/Applications';
+import { Duplicates } from './pages/Duplicates';
 import { SettingsPage } from './pages/SettingsPage';
 import { Notice } from './components/ui';
+import { LanguageSwitch, useT, type MessageKey } from './i18n';
 
 const PAGES = [
-  ['overview', 'Overview'],
-  ['scan', 'Scan'],
-  ['explorer', 'Explorer'],
-  ['projects', 'Projects'],
-  ['personal', 'Personal files'],
-  ['cleanup', 'Cleanup'],
-  ['history', 'History'],
-  ['settings', 'Settings'],
-] as const;
+  ['overview', 'nav.overview'],
+  ['scan', 'nav.scan'],
+  ['explorer', 'nav.explorer'],
+  ['projects', 'nav.projects'],
+  ['personal', 'nav.personal'],
+  ['applications', 'nav.applications'],
+  ['duplicates', 'nav.duplicates'],
+  ['cleanup', 'nav.cleanup'],
+  ['history', 'nav.history'],
+  ['settings', 'nav.settings'],
+] as const satisfies ReadonlyArray<readonly [string, MessageKey]>;
 type Page = (typeof PAGES)[number][0];
 
 function usePage(): [Page, (p: string) => void] {
@@ -42,14 +47,16 @@ export function App() {
   const presentation = Boolean(session?.presentation);
   const privacy = Boolean(settings?.privacyMode) || presentation;
   const [page, go] = usePage();
+  const t = useT();
+  const pageTitle = t(PAGES.find(([k]) => k === page)?.[1] ?? 'nav.overview');
 
   const first = useRef(true);
   useEffect(() => {
-    document.title = `${PAGES.find(([k]) => k === page)?.[1]} · Developer Storage Analyzer`;
+    document.title = `${pageTitle} · ${t('app.name')}`;
     // Move focus to the new page content on navigation (not on initial load) for screen readers.
     if (!first.current) document.getElementById('main')?.focus();
     first.current = false;
-  }, [page]);
+  }, [page, pageTitle, t]);
 
   if (authError)
     return (
@@ -57,9 +64,9 @@ export function App() {
         <Notice tone="error">
           {authError === 'unauthorized' ? (
             <>
-              <strong>Not signed in.</strong> For your safety the dashboard only opens from the
-              one-time link printed by <code>developer-storage-analyzer dashboard</code>. Run the
-              command again and open the new link.
+              <strong>{t('auth.notSignedIn')}</strong> {t('auth.onlyFromLink')}{' '}
+              <code dir="ltr">developer-storage-analyzer dashboard</code>
+              {t('auth.runAgain')}
             </>
           ) : (
             authError
@@ -67,24 +74,26 @@ export function App() {
         </Notice>
       </main>
     );
-  if (!session) return <main className="muted p-8">Loading…</main>;
+  if (!session) return <main className="muted p-8">{t('common.loading')}</main>;
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:p-2"
+        className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:p-2"
       >
-        Skip to content
+        {t('nav.skip')}
       </a>
       <nav
-        aria-label="Main"
-        className="flex shrink-0 flex-row gap-1 overflow-x-auto border-b p-2 md:w-56 md:flex-col md:border-b-0 md:border-r md:p-4"
+        aria-label={t('nav.main')}
+        className="flex shrink-0 flex-row gap-1 overflow-x-auto border-b p-2 md:w-56 md:flex-col md:border-b-0 md:border-e md:p-4"
         style={{ borderColor: 'var(--hair)', background: 'var(--surface)' }}
       >
         <div className="mb-0 hidden px-2 pb-4 md:block">
-          <div className="text-sm font-semibold">Developer Storage Analyzer</div>
-          <div className="muted text-xs">v{session.version} · local only</div>
+          <div className="text-sm font-semibold">{t('app.name')}</div>
+          <div className="muted text-xs">
+            <span dir="ltr">v{session.version}</span> · {t('app.localOnly')}
+          </div>
         </div>
         {PAGES.map(([k, label]) => (
           <a
@@ -98,18 +107,18 @@ export function App() {
                 : { color: 'var(--ink-2)' }
             }
           >
-            {label}
+            {t(label)}
             {k === 'cleanup' && selection.size > 0 && (
               <span
-                className="ml-1 rounded-full px-1.5 text-xs"
+                className="ms-1 rounded-full px-1.5 text-xs"
                 style={{ background: 'var(--accent)', color: '#fff' }}
               >
                 {selection.size}
               </span>
             )}
-            {k === 'scan' && live && <span className="sr-only"> (scan running)</span>}
+            {k === 'scan' && live && <span className="sr-only"> ({t('nav.scanRunning')})</span>}
             {k === 'scan' && live && (
-              <span aria-hidden="true" className="ml-1" style={{ color: 'var(--accent)' }}>
+              <span aria-hidden="true" className="ms-1" style={{ color: 'var(--accent)' }}>
                 ●
               </span>
             )}
@@ -121,40 +130,38 @@ export function App() {
             onClick={() => setPrivacyMode(!privacy)}
             aria-pressed={privacy}
             disabled={presentation}
-            title={
-              presentation
-                ? 'Always on in presentation mode (dsa dashboard --presentation)'
-                : 'Mask user names and home paths for screen sharing and recordings'
-            }
+            title={presentation ? t('privacy.alwaysOnPresentation') : t('privacy.toggleHint')}
           >
             <span aria-hidden="true">{privacy ? '◉' : '○'}</span>
-            Privacy{privacy ? ' on' : ''}
+            {privacy ? t('privacy.on') : t('privacy.label')}
           </button>
           <button
             className="btn whitespace-nowrap md:w-full md:justify-center"
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            aria-label={theme === 'dark' ? t('theme.switchToLight') : t('theme.switchToDark')}
           >
-            {theme === 'dark' ? '☀ Light' : '☾ Dark'}
+            {theme === 'dark' ? `☀ ${t('theme.light')}` : `☾ ${t('theme.dark')}`}
           </button>
+          <LanguageSwitch className="md:w-full" />
         </div>
       </nav>
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none md:p-6">
         {session.supportLevel !== 'supported' && (
           <div className="mb-4">
             <Notice tone="warning">
-              Running on {session.platform}: support is experimental and unverified. macOS-specific
-              scanners are skipped.
+              {t('platform.experimental', { platform: session.platform })}
             </Notice>
           </div>
         )}
-        <h1 className="mb-4 text-xl font-semibold">{PAGES.find(([k]) => k === page)?.[1]}</h1>
+        <h1 className="mb-4 text-xl font-semibold">{pageTitle}</h1>
         {page === 'overview' && <Overview go={go} />}
         {page === 'scan' && <Scan />}
         {page === 'explorer' && <Explorer go={go} />}
         {page === 'projects' && <Projects go={go} />}
         {page === 'personal' && <Personal go={go} />}
         {page === 'cleanup' && <Cleanup go={go} />}
+        {page === 'applications' && <Applications />}
+        {page === 'duplicates' && <Duplicates />}
         {page === 'history' && <HistoryPage />}
         {page === 'settings' && <SettingsPage />}
       </main>

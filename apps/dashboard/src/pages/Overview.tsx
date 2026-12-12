@@ -1,3 +1,4 @@
+import { RevealButton } from '../components/RevealButton';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { RiskLevel } from '@dsa/contracts';
 import { selectionEstimate } from '@dsa/contracts/selection';
@@ -8,26 +9,30 @@ import { useStore } from '../store';
 import { useDisplayPath } from '../privacy';
 import { ago, bytes, CATEGORY_LABELS, duration, RISKS, sizeLabel, when } from '../format';
 import { Empty, Notice, RiskBadge, riskColor, Section, Stat, Tip } from '../components/ui';
+import { useI18n, useT } from '../i18n';
+import { recommendationReason, scanStatusLabel } from '../serverText';
 import { useState } from 'react';
 
 /** What the launch scan covers, said plainly before and while it runs. */
 function LaunchScope() {
   const { launch, settings } = useStore();
   const dp = useDisplayPath();
+  const t = useT();
   if (!launch) return null;
   const roots = launch.roots.map((r) => dp(r));
   return (
     <p className="muted text-xs" data-testid="launch-scope">
-      {launch.state === 'disabled'
-        ? 'Automatic scan on launch is off. '
-        : 'Scanned automatically when the dashboard opened: '}
-      {roots.length ? `project folders ${roots.join(', ')}` : 'no project folders found'}, plus the
-      standard developer cache locations. Excluded folders
-      {settings?.exclusions.length ? ` (${settings.exclusions.length})` : ''} and disabled scanners
-      are skipped, and personal-file scanners never run automatically. Read-only: nothing is cleaned
-      without your review.{' '}
+      {launch.state === 'disabled' ? t('launch.off') : t('launch.auto')}{' '}
+      {roots.length
+        ? t('launch.projectFolders', { list: roots.join(t('common.listSep')) })
+        : t('launch.noProjectFolders')}
+      {t('launch.plusCaches')}{' '}
+      {settings?.exclusions.length
+        ? t('launch.excludedCount', { count: settings.exclusions.length })
+        : t('launch.excluded')}{' '}
+      {t('launch.readOnly')}{' '}
       <a href="#/settings" className="underline">
-        Change in Settings
+        {t('launch.change')}
       </a>
     </p>
   );
@@ -36,6 +41,8 @@ function LaunchScope() {
 export function Overview({ go }: { go: (page: string) => void }) {
   const { scan, lateCancel, disk, history, live, launch, rescan, selection, recommended, session } =
     useStore();
+  const { t, dir } = useI18n();
+  const rtl = dir === 'rtl';
   // Presentation preset: the disk tiles would show the real volume next to fixture data.
   const hideDisk = Boolean(session?.presentation);
   const [showTable, setShowTable] = useState(false);
@@ -44,8 +51,8 @@ export function Overview({ go }: { go: (page: string) => void }) {
     return (
       <div className="flex flex-col gap-4">
         <Section
-          title={scan ? 'Rescanning your developer storage…' : 'Scanning your developer storage…'}
-          description="Results appear below as soon as the scan finishes."
+          title={scan ? t('overview.rescanning') : t('overview.scanning')}
+          description={t('overview.resultsSoon')}
         >
           <LiveScanPanel />
           <div className="mt-3">
@@ -54,8 +61,7 @@ export function Overview({ go }: { go: (page: string) => void }) {
         </Section>
         {scan && (
           <p className="muted text-sm">
-            Previous results from {ago(scan.finishedAt)} are still available in Explorer and
-            Projects until this scan finishes.
+            {t('overview.previousResults', { ago: ago(scan.finishedAt) })}
           </p>
         )}
       </div>
@@ -64,14 +70,14 @@ export function Overview({ go }: { go: (page: string) => void }) {
   if (!scan)
     return (
       <Empty
-        title={launch?.state === 'disabled' ? 'Automatic scan is off' : 'No scan yet'}
+        title={launch?.state === 'disabled' ? t('overview.autoOff') : t('overview.noScan')}
         action={
           <button className="btn btn-primary mt-2" onClick={() => rescan()}>
-            Scan now
+            {t('overview.scanNow')}
           </button>
         }
       >
-        Scans are read-only. Nothing is deleted until you review and approve a cleanup plan.
+        {t('overview.scansReadOnly')}
         <div className="mt-2">
           <LaunchScope />
         </div>
@@ -96,81 +102,84 @@ export function Overview({ go }: { go: (page: string) => void }) {
     ...(scan.totals.byRisk[r] ?? { count: 0, allocatedBytes: 0, reclaimableBytes: 0 }),
   }));
   const lastCleanup = history?.cleanups.at(-1);
+  const hidden = t('overview.hidden');
+  const notInPresentation = t('overview.notInPresentation');
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="muted text-sm">
-          Last scan {ago(scan.finishedAt)} · {duration(scan.durationMs)} ·{' '}
-          {scan.status === 'completed' ? 'completed' : scan.status}
+          {t('overview.lastScan', { ago: ago(scan.finishedAt) })} · {duration(scan.durationMs)} ·{' '}
+          {scanStatusLabel(scan.status)}
         </p>
         <button className="btn" onClick={() => rescan()}>
-          Rescan
+          {t('overview.rescan')}
         </button>
       </div>
       <LaunchScope />
       {(lateCancel === scan.scanId ||
         scan.warnings.some((w) => w.message.startsWith('Cancel arrived after'))) && (
-        <Notice tone="info">
-          Cancel arrived after the scan had finished, so it was not applied. These results are
-          complete.
-        </Notice>
+        <Notice tone="info">{t('overview.lateCancel')}</Notice>
       )}
       {scan.partial && (
         <Notice tone="warning">
-          This scan is {scan.status === 'cancelled' ? 'incomplete (cancelled)' : 'partial'}:{' '}
-          {scan.warningCount} warning(s), e.g. folders that could not be read. Totals only include
-          what was measured.
+          {scan.status === 'cancelled'
+            ? t('overview.partialCancelled', { count: scan.warningCount })
+            : t('overview.partial', { count: scan.warningCount })}
         </Notice>
       )}
       <section aria-labelledby="figures-h" data-testid="storage-figures">
         <h2 id="figures-h" className="sr-only">
-          Storage figures
+          {t('overview.figures')}
         </h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
           <Stat
-            label="1 · Storage discovered"
+            label={t('overview.discovered')}
             value={bytes(scan.totals.allocatedBytes)}
-            hint={`${scan.totals.candidateCount} items found on disk. Not freed space.`}
+            hint={t('overview.discoveredHint', { count: scan.totals.candidateCount })}
           />
           <Stat
-            label="2 · Estimated reclaimable"
+            label={t('overview.reclaimable')}
             value={bytes(scan.totals.reclaimableBytes)}
             emphasis
-            hint="Eligible items, hard links excluded. An estimate."
+            hint={t('overview.reclaimableHint')}
           />
           <Stat
-            label="3 · Selected for review"
+            label={t('overview.selected')}
             value={bytes(selEst.bytes)}
-            hint={`${selection.size} item(s), estimate${selEst.covered ? '; nested items counted once' : ''}. Nothing runs until you approve.`}
-          />
-          <Stat
-            label="4 · Moved to Trash"
-            value={bytes(lastCleanupReal?.breakdown.movedToTrashBytes ?? 0)}
             hint={
-              lastCleanupReal
-                ? `Last cleanup ${ago(lastCleanupReal.finishedAt)}. Not freed until the Trash is emptied.`
-                : 'No cleanup yet.'
+              selEst.covered
+                ? t('overview.selectedHintNested', { count: selection.size })
+                : t('overview.selectedHint', { count: selection.size })
             }
           />
           <Stat
-            label="5 · Space actually recovered"
+            label={t('overview.movedToTrash')}
+            value={bytes(lastCleanupReal?.breakdown.movedToTrashBytes ?? 0)}
+            hint={
+              lastCleanupReal
+                ? t('overview.movedToTrashHint', { ago: ago(lastCleanupReal.finishedAt) })
+                : t('overview.noCleanupYet')
+            }
+          />
+          <Stat
+            label={t('overview.recovered')}
             value={lastCleanupReal ? measuredLabel(lastCleanupReal.measuredRecoveredBytes) : '—'}
-            hint="Measured free-space change after the last cleanup. Other apps affect it."
+            hint={t('overview.recoveredHint')}
           />
         </div>
       </section>
 
       <Section
-        title="Recommended cleanup"
-        description="Only verified low-risk items that tools can regenerate and that go to the Trash. Medium, high, protected and personal items and tool clean commands are never recommended."
+        title={t('overview.recommendedTitle')}
+        description={t('overview.recommendedDesc')}
         actions={
           <button
             className="btn btn-primary"
             onClick={() => go('cleanup')}
             disabled={selection.size === 0}
           >
-            Review {selection.size} selected
+            {t('overview.reviewSelected', { n: selection.size })}
           </button>
         }
       >
@@ -178,25 +187,30 @@ export function Overview({ go }: { go: (page: string) => void }) {
           <p className="text-sm">
             {recItems.length > 0 ? (
               <>
-                <strong>{recItems.length}</strong> recommended item(s), about{' '}
-                <strong>{bytes(recEst.bytes)}</strong> estimated
-                {recEst.covered ? ` (${recEst.covered} nested item(s) counted once)` : ''}. Cleanup
-                never starts on its own: you review the plan, can dry-run it, and confirm.
+                {t('overview.recommendedCount', {
+                  count: recItems.length,
+                  size: bytes(recEst.bytes),
+                })}
+                {recEst.covered ? ` ${t('overview.nestedOnce', { count: recEst.covered })}` : ''}
+                {t('overview.neverOnItsOwn')}
               </>
             ) : (
-              'Nothing is recommended in this scan. You can still choose items yourself in Explorer.'
+              t('overview.nothingRecommended')
             )}
           </p>
           <SelectionControls candidates={scan.candidates} />
           {recItems.length > 0 && (
             <table className="data tabular">
-              <caption className="sr-only">Recommended items</caption>
+              <caption className="sr-only">{t('overview.recommendedItems')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Item</th>
-                  <th scope="col">Est. reclaimable</th>
-                  <th scope="col">Why recommended</th>
-                  <th scope="col">Selection</th>
+                  <th scope="col">{t('col.item')}</th>
+                  <th scope="col">{t('col.estReclaimable')}</th>
+                  <th scope="col">{t('col.whyRecommended')}</th>
+                  <th scope="col">{t('col.selection')}</th>
+                  <th scope="col">
+                    <span className="sr-only">{t('files.reveal')}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -206,9 +220,14 @@ export function Overview({ go }: { go: (page: string) => void }) {
                       {c.displayName}
                     </td>
                     <td className="whitespace-nowrap">{bytes(c.sizes.reclaimableBytes)}</td>
-                    <td className="muted max-w-[360px] text-xs">{c.recommendation.reason}</td>
+                    <td className="muted max-w-[360px] text-xs">
+                      {recommendationReason(c.recommendation.reason)}
+                    </td>
                     <td>
                       <OriginBadge id={c.id} />
+                    </td>
+                    <td>
+                      <RevealButton path={c.path} name={c.displayName} compact />
                     </td>
                   </tr>
                 ))}
@@ -217,7 +236,7 @@ export function Overview({ go }: { go: (page: string) => void }) {
           )}
           {recItems.length > 6 && (
             <button className="linklike text-sm" onClick={() => go('explorer')}>
-              See all {recItems.length} in Explorer
+              {t('overview.seeAll', { n: recItems.length })}
             </button>
           )}
         </div>
@@ -225,70 +244,83 @@ export function Overview({ go }: { go: (page: string) => void }) {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat
-          label="Disk capacity"
-          value={hideDisk ? 'Hidden' : bytes(disk?.totalBytes)}
+          label={t('overview.diskCapacity')}
+          value={hideDisk ? hidden : bytes(disk?.totalBytes)}
           hint={
             hideDisk
-              ? 'Not shown in presentation mode'
+              ? notInPresentation
               : disk
-                ? `${bytes(disk.usedBytes)} used`
-                : 'unavailable'
+                ? t('overview.used', { size: bytes(disk.usedBytes) })
+                : t('overview.unavailable')
           }
         />
         <Stat
-          label="Available"
-          value={hideDisk ? 'Hidden' : bytes(disk?.freeBytes)}
-          hint={hideDisk ? 'Not shown in presentation mode' : 'Free space reported by the volume'}
+          label={t('overview.available')}
+          value={hideDisk ? hidden : bytes(disk?.freeBytes)}
+          hint={hideDisk ? notInPresentation : t('overview.availableHint')}
         />
-        <Stat label="Projects" value={scan.projects.length} hint="Detected from marker files" />
         <Stat
-          label="Cleanup candidates"
+          label={t('nav.projects')}
+          value={scan.projects.length}
+          hint={t('overview.projectsHint')}
+        />
+        <Stat
+          label={t('overview.candidates')}
           value={scan.candidates.filter((c) => c.eligible && !c.personalData).length}
-          hint={`${scan.candidates.filter((c) => !c.eligible && !c.personalData).length} report-only/protected`}
+          hint={t('overview.reportOnlyCount', {
+            n: scan.candidates.filter((c) => !c.eligible && !c.personalData).length,
+          })}
         />
-        <Stat label="Last scan" value={ago(scan.finishedAt)} hint={when(scan.finishedAt)} />
         <Stat
-          label="Scan duration"
+          label={t('overview.lastScanLabel')}
+          value={ago(scan.finishedAt)}
+          hint={when(scan.finishedAt)}
+        />
+        <Stat
+          label={t('overview.duration')}
           value={duration(scan.durationMs)}
-          hint={`${scan.stats.directoriesVisited.toLocaleString()} folders visited`}
+          hint={t('overview.foldersVisited', {
+            n: scan.stats.directoriesVisited.toLocaleString('en'),
+          })}
         />
       </div>
 
       {scan.totals.personal.count > 0 && (
         <Notice tone="info">
-          {scan.totals.personal.count} personal item(s) (
-          {bytes(scan.totals.personal.allocatedBytes)}) were found by opt-in scanners. They are not
-          part of these totals and are reviewed separately on the{' '}
+          {t('overview.personalFound', {
+            count: scan.totals.personal.count,
+            size: bytes(scan.totals.personal.allocatedBytes),
+          })}{' '}
           <a href="#/personal" className="underline">
-            Personal files
-          </a>{' '}
-          page.
+            {t('nav.personal')}
+          </a>
+          {t('overview.personalPage')}
         </Notice>
       )}
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <Section
-          title="Storage by category"
-          description="Allocated size on disk per category"
+          title={t('overview.byCategory')}
+          description={t('overview.byCategoryDesc')}
           actions={
             <button
               className="btn"
               onClick={() => setShowTable((v) => !v)}
               aria-pressed={showTable}
             >
-              {showTable ? 'Show chart' : 'Show table'}
+              {showTable ? t('overview.showChart') : t('overview.showTable')}
             </button>
           }
         >
           {showTable || cats.length === 0 ? (
             <table className="data tabular">
-              <caption className="sr-only">Storage by category</caption>
+              <caption className="sr-only">{t('overview.byCategory')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Category</th>
-                  <th scope="col">Items</th>
-                  <th scope="col">On disk</th>
-                  <th scope="col">Est. reclaimable</th>
+                  <th scope="col">{t('col.category')}</th>
+                  <th scope="col">{t('col.items')}</th>
+                  <th scope="col">{t('col.onDisk')}</th>
+                  <th scope="col">{t('col.estReclaimable')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -306,18 +338,27 @@ export function Overview({ go }: { go: (page: string) => void }) {
             <div
               style={{ height: Math.max(160, cats.length * 34) }}
               role="img"
-              aria-label={`Bar chart of storage by category. Largest: ${cats[0]?.name} ${bytes(cats[0]?.value)}. Use "Show table" for all values.`}
+              aria-label={t('overview.chartAria', {
+                name: cats[0]?.name ?? '',
+                size: bytes(cats[0]?.value),
+              })}
             >
               <ResponsiveContainer>
+                {/* In Arabic the bars grow from the right and the labels sit on the right. */}
                 <BarChart
                   data={cats}
                   layout="vertical"
-                  margin={{ left: 8, right: 56, top: 4, bottom: 4 }}
+                  margin={
+                    rtl
+                      ? { left: 56, right: 8, top: 4, bottom: 4 }
+                      : { left: 8, right: 56, top: 4, bottom: 4 }
+                  }
                   barCategoryGap={2}
                 >
                   <CartesianGrid horizontal={false} stroke="var(--hair)" />
                   <XAxis
                     type="number"
+                    reversed={rtl}
                     tickFormatter={(v) => bytes(v, 0)}
                     stroke="var(--axis)"
                     tick={{ fill: 'var(--ink-2)', fontSize: 11 }}
@@ -326,8 +367,9 @@ export function Overview({ go }: { go: (page: string) => void }) {
                     type="category"
                     dataKey="name"
                     width={150}
+                    orientation={rtl ? 'right' : 'left'}
                     stroke="var(--axis)"
-                    tick={{ fill: 'var(--ink-2)', fontSize: 12 }}
+                    tick={{ fill: 'var(--ink-2)', fontSize: 12, textAnchor: 'end' }}
                   />
                   <Tooltip
                     cursor={{ fill: 'var(--surface-2)' }}
@@ -338,17 +380,20 @@ export function Overview({ go }: { go: (page: string) => void }) {
                       borderRadius: 8,
                     }}
                     formatter={(v, _n, item) => [
-                      `${bytes(Number(v))} on disk · ${bytes((item.payload as { reclaimable: number }).reclaimable)} reclaimable`,
+                      t('overview.chartTooltip', {
+                        size: bytes(Number(v)),
+                        reclaimable: bytes((item.payload as { reclaimable: number }).reclaimable),
+                      }),
                       '',
                     ]}
                   />
                   <Bar
                     dataKey="value"
                     fill="var(--series-1)"
-                    radius={[0, 4, 4, 0]}
+                    radius={rtl ? [4, 0, 0, 4] : [0, 4, 4, 0]}
                     isAnimationActive={false}
                     label={{
-                      position: 'right',
+                      position: rtl ? 'left' : 'right',
                       fill: 'var(--ink-2)',
                       fontSize: 11,
                       formatter: (v: unknown) => bytes(Number(v), 0),
@@ -360,10 +405,7 @@ export function Overview({ go }: { go: (page: string) => void }) {
           )}
         </Section>
 
-        <Section
-          title="Cleanup risk distribution"
-          description="Allocated size by risk level (icon + label, never colour alone)"
-        >
+        <Section title={t('overview.riskTitle')} description={t('overview.riskDesc')}>
           <ul className="flex flex-col gap-3">
             {risks.map((r) => {
               const max = Math.max(1, ...risks.map((x) => x.allocatedBytes));
@@ -387,34 +429,32 @@ export function Overview({ go }: { go: (page: string) => void }) {
                       }}
                     />
                   </div>
-                  <span className="tabular text-right">
+                  <span className="tabular text-end">
                     {bytes(r.allocatedBytes)} <span className="muted">({r.count})</span>
                   </span>
                 </li>
               );
             })}
           </ul>
-          <p className="muted mt-3 text-xs">
-            Only low-risk items are ever recommended. Protected items cannot be selected.
-          </p>
+          <p className="muted mt-3 text-xs">{t('overview.riskNote')}</p>
         </Section>
       </div>
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <Section
-          title="Largest storage consumers"
+          title={t('overview.largest')}
           actions={
             <button className="btn" onClick={() => go('explorer')}>
-              Open explorer
+              {t('overview.openExplorer')}
             </button>
           }
         >
           <table className="data tabular">
             <thead>
               <tr>
-                <th scope="col">Item</th>
-                <th scope="col">Size</th>
-                <th scope="col">Risk</th>
+                <th scope="col">{t('col.item')}</th>
+                <th scope="col">{t('col.size')}</th>
+                <th scope="col">{t('col.risk')}</th>
               </tr>
             </thead>
             <tbody>
@@ -436,21 +476,27 @@ export function Overview({ go }: { go: (page: string) => void }) {
           </table>
         </Section>
         <Section
-          title="Recent cleanup activity"
+          title={t('overview.recentActivity')}
           actions={
             <button className="btn" onClick={() => go('history')}>
-              History
+              {t('nav.history')}
             </button>
           }
         >
           {lastCleanup ? (
             <div className="flex flex-col gap-2 text-sm">
               <div>
-                <strong>{lastCleanup.dryRun ? 'Dry run' : lastCleanup.status}</strong>{' '}
-                {ago(lastCleanup.finishedAt)} — {lastCleanup.succeeded} of {lastCleanup.actionCount}{' '}
-                actions succeeded
-                {lastCleanup.failed ? `, ${lastCleanup.failed} failed` : ''}
-                {lastCleanup.skipped ? `, ${lastCleanup.skipped} skipped` : ''}.
+                <strong>
+                  {lastCleanup.dryRun ? t('cleanup.dryRun') : scanStatusLabel(lastCleanup.status)}
+                </strong>{' '}
+                {ago(lastCleanup.finishedAt)} —{' '}
+                {t('overview.actionsSucceeded', {
+                  ok: lastCleanup.succeeded,
+                  count: lastCleanup.actionCount,
+                })}
+                {lastCleanup.failed ? t('overview.failedSuffix', { n: lastCleanup.failed }) : ''}
+                {lastCleanup.skipped ? t('overview.skippedSuffix', { n: lastCleanup.skipped }) : ''}
+                .
               </div>
               {!lastCleanup.dryRun && (
                 <RecoveryBreakdown
@@ -461,40 +507,40 @@ export function Overview({ go }: { go: (page: string) => void }) {
               )}
             </div>
           ) : (
-            <p className="muted text-sm">No cleanups yet.</p>
+            <p className="muted text-sm">{t('overview.noCleanups')}</p>
           )}
         </Section>
       </div>
 
-      <Section title="How sizes are measured">
+      <Section title={t('overview.howMeasured')}>
         <dl className="grid gap-3 text-sm md:grid-cols-4">
           <div>
             <dt className="font-semibold">
-              Logical size
-              <Tip text="Sum of file sizes as reported by the filesystem (st_size)." />
+              {t('measure.logical')}
+              <Tip text={t('measure.logicalTip')} />
             </dt>
-            <dd className="muted">Apparent size of the files.</dd>
+            <dd className="muted">{t('measure.logicalDesc')}</dd>
           </div>
           <div>
             <dt className="font-semibold">
-              On disk (allocated)
-              <Tip text="Blocks actually allocated; each hard-linked file is counted once per scan." />
+              {t('measure.allocated')}
+              <Tip text={t('measure.allocatedTip')} />
             </dt>
-            <dd className="muted">Real disk blocks used; sparse files are smaller.</dd>
+            <dd className="muted">{t('measure.allocatedDesc')}</dd>
           </div>
           <div>
             <dt className="font-semibold">
-              Estimated reclaimable
-              <Tip text="Allocated blocks of files with a single link that this tool could remove." />
+              {t('measure.reclaimable')}
+              <Tip text={t('measure.reclaimableTip')} />
             </dt>
-            <dd className="muted">What cleanup should free. An estimate.</dd>
+            <dd className="muted">{t('measure.reclaimableDesc')}</dd>
           </div>
           <div>
             <dt className="font-semibold">
-              Measured recovery
-              <Tip text="Change in free disk space before and after a cleanup." />
+              {t('measure.recovery')}
+              <Tip text={t('measure.recoveryTip')} />
             </dt>
-            <dd className="muted">Affected by Trash, APFS snapshots and other apps.</dd>
+            <dd className="muted">{t('measure.recoveryDesc')}</dd>
           </div>
         </dl>
       </Section>

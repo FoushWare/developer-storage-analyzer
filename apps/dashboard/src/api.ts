@@ -3,7 +3,13 @@ import type {
   AutoScanStatus,
   CleanupPlan,
   ExecutionReport,
+  ApplicationInventory,
+  AppRemovalPlan,
+  AppRemovalReport,
+  DuplicateReport,
   History,
+  ScanComparison,
+  RootCheckResult,
   PlanRequest,
   ScannerInfo,
   ScanRequest,
@@ -68,7 +74,10 @@ export const api = {
   },
   csrf: () => csrf,
   settings: () => request<Settings>('GET', '/api/settings'),
-  saveSettings: (patch: SettingsPatch) => request<Settings>('PUT', '/api/settings', patch),
+  saveSettings: (patch: SettingsPatch, opts: { confirmRoots?: boolean } = {}) =>
+    request<Settings>('PUT', `/api/settings${opts.confirmRoots ? '?confirmRoots=1' : ''}`, patch),
+  checkRoots: (roots: string[]) =>
+    request<RootCheckResult>('POST', '/api/settings/check-roots', { roots }),
   scanners: () => request<ScannerInfo[]>('GET', '/api/scanners'),
   disk: () => request<DiskUsage | null>('GET', '/api/disk'),
   autoScan: () => request<AutoScanStatus>('POST', '/api/scans/auto', {}),
@@ -90,8 +99,22 @@ export const api = {
   createPlan: (req: PlanRequest) => request<CleanupPlan>('POST', '/api/plans', req),
   execute: (approval: Approval) => request<ExecutionReport>('POST', '/api/executions', approval),
   cancelExecution: () => request<{ cancelled: boolean }>('POST', '/api/executions/cancel', {}),
+  applications: (refresh = false) =>
+    request<ApplicationInventory>('GET', `/api/applications${refresh ? '?refresh=1' : ''}`),
+  planAppRemoval: (appIds: string[]) =>
+    request<AppRemovalPlan>('POST', '/api/applications/plan', { appIds }),
+  removeApps: (planId: string, confirmation: string) =>
+    request<AppRemovalReport>('POST', '/api/applications/remove', { planId, confirmation }),
+  findDuplicates: (roots: string[] | undefined, minBytes: number) =>
+    request<DuplicateReport>('POST', '/api/duplicates', { roots, minBytes }),
+  cancelDuplicates: () => request<{ cancelled: boolean }>('POST', '/api/duplicates/cancel', {}),
   history: () => request<History>('GET', '/api/history'),
   clearHistory: () => request<{ cleared: boolean }>('DELETE', '/api/history'),
+  compareScans: (before: string, after: string) =>
+    request<ScanComparison>(
+      'GET',
+      `/api/history/compare?before=${encodeURIComponent(before)}&after=${encodeURIComponent(after)}`,
+    ),
   exportHistory: (redact = false) =>
     request<unknown>('GET', `/api/history/export${redact ? '?redact=1' : ''}`),
   browse: (path: string | null, showHidden: boolean) =>

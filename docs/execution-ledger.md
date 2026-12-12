@@ -80,6 +80,27 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 - **Maintainer actions:** configure npm trusted publishing (see `docs/release/automated-release.md`), then delete the `NPM_TOKEN` secret and revoke the token. Until then a publish needs `npm_auth=bootstrap-token`.
 - **Next action:** native M2 acceptance of the release-candidate tarball, then the release approval gate.
 
+## Release cycle 2: 0.2.0-beta.1 (label `release:0.2.0-beta.1`)
+
+- **Baseline:** `master` `d3fe62b` after 0.1.0-beta.2 was published (2026-12-11, tag `v0.1.0-beta.2` at `aa67d37`).
+- **Order (dependency-aware):** #60 → #61 (needs #60's snapshots) → #63 → #67 read-only inventory → #67 Trash removal (policy approved by the maintainer 2026-12-11) → #62. Parallel threads: #77 Reveal, #79–#85 scanner coverage, #76 Arabic/English (merged last so it covers every new string).
+
+| Issue   | PR  | Branch                         | Notes                                    |
+| ------- | --- | ------------------------------ | ---------------------------------------- |
+| #60     | #78 | `claude/c2-60-scan-comparison` | Snapshots in history; compare API and UI |
+| #61     | #88 | `claude/c2-61-trends`          | Stacked on #78                           |
+| #63     | #90 | `claude/c2-63-scan-roots`      | Server-side consent (409)                |
+| #67     | #92 | `claude/c2-67-applications`    | Read-only inventory, memory only         |
+| #67     | #93 | `claude/c2-67-app-removal`     | Stacked on #92; Trash only, re-verified  |
+| #62     | #94 | `claude/c2-62-duplicates`      | Report only                              |
+| #77     | #87 | `claude/project-thread-gcq78p` | Other thread                             |
+| #79–#85 | #89 | `claude/project-thread-98cfp5` | Other thread                             |
+| #76     | #91 | `claude/project-thread-kb0sgx` | Other thread; rebased on the RC          |
+| RC      | RC  | `claude/c2-release-candidate`  | Merges all of the above, version, notes  |
+
+- **Merge plan:** the release-candidate PR merges every branch above with conflicts resolved; merging it into `master` lands all of them (each PR shows as merged).
+- **Maintainer approval (2026-12-11):** merge all when every check is green, publish 0.2.0-beta.1 with the `beta` tag, and refresh the README screenshots in dark theme, English and Arabic.
+
 ## Decisions log
 
 | Date       | Decision                                                                              | Reason                                                                   |
@@ -105,3 +126,5 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 | 2026-12-10 | README screenshots ship in the package and load from jsDelivr (version-pinned)        | Private repo: GitHub raw URLs 404 on npm; no visibility change           |
 | 2026-12-10 | beta.2: release labels instead of milestones; one PR per issue; RC branch merges them | Focused reviews; the RC tree is the exact tree master will have          |
 | 2026-12-10 | Release workflow defaults to OIDC; bootstrap token only on explicit request           | Token-free publishing (#58) without blocking a publish before OIDC setup |
+| 2026-12-11 | App removal: Trash only, ticked by the user, typed confirmation, re-verified (#67)    | Maintainer-approved policy; recoverable and fail-closed                  |
+| 2026-12-11 | App inventory and duplicate results stay in memory, never exported                    | They list personal software and files                                    |

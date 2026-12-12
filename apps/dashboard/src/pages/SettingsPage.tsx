@@ -1,8 +1,62 @@
 import { useEffect, useState } from 'react';
-import type { Settings } from '@dsa/contracts';
+import type { RootCheck, RootCheckResult, Settings } from '@dsa/contracts';
+import { api } from '../api';
 import { useStore } from '../store';
 import { tildify } from '../format';
-import { Notice, Section } from '../components/ui';
+import { Modal, Notice, Section } from '../components/ui';
+import { LanguageSwitch, ltr, useT, type MessageKey } from '../i18n';
+
+const STATUS_KEY: Record<RootCheck['status'], MessageKey> = {
+  ok: 'roots.ok',
+  missing: 'roots.missing',
+  'not-directory': 'roots.notDirectory',
+  symlink: 'roots.symlink',
+  'permission-denied': 'roots.permissionDenied',
+  invalid: 'roots.invalid',
+  blocked: 'roots.blocked',
+};
+
+function RootCheckList({ check, home }: { check: RootCheckResult; home: string }) {
+  const t = useT();
+  return (
+    <ul
+      className="mt-2 flex flex-col gap-1 text-xs"
+      aria-label={t('roots.checkLabel')}
+      data-testid="root-check"
+    >
+      {check.roots.map((r, i) => {
+        const bad = ['invalid', 'blocked', 'not-directory', 'symlink'].includes(r.status);
+        const warn = r.status !== 'ok' || r.sensitivity !== 'normal' || r.overlap;
+        return (
+          <li key={`${i}-${r.input}`} className="flex gap-2">
+            <span
+              aria-hidden="true"
+              style={{ color: bad ? 'var(--critical)' : warn ? 'var(--warning)' : 'var(--good)' }}
+            >
+              {bad ? '✗' : warn ? '!' : '✓'}
+            </span>
+            <span className="min-w-0">
+              <span className="font-mono" dir="ltr">
+                {r.path ? tildify(r.path, home) : r.input}
+              </span>{' '}
+              <span className="muted">· {t(STATUS_KEY[r.status])}</span>
+              {r.message && <span className="muted block">{r.message}</span>}
+              {r.overlap && (
+                <span className="muted block">
+                  {r.overlap.kind === 'duplicate'
+                    ? t('roots.duplicate')
+                    : r.overlap.kind === 'inside'
+                      ? t('roots.inside', { path: ltr(tildify(r.overlap.other, home)) })
+                      : t('roots.covers', { path: ltr(tildify(r.overlap.other, home)) })}
+                </span>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 const lines = (s: string) =>
   s
@@ -16,7 +70,13 @@ export function SettingsPage() {
   const [roots, setRoots] = useState('');
   const [excl, setExcl] = useState('');
   const [status, setStatus] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [check, setCheck] = useState<RootCheckResult | null>(null);
+  const [consent, setConsent] = useState<{ open: boolean; agreed: boolean }>({
+    open: false,
+    agreed: false,
+  });
   const home = session?.homeDir ?? '';
+  const t = useT();
   useEffect(() => {
     setDraft(settings);
     setRoots(settings?.scanRoots.map((r) => tildify(r, home)).join('\n') ?? '');
@@ -59,10 +119,12 @@ export function SettingsPage() {
             />
             <span>
               <strong>{s.name}</strong>{' '}
-              {s.optIn && <span className="muted">(opt-in, off by default)</span>}{' '}
-              {!s.supported && <span className="muted">(not supported on this platform)</span>}
+              {s.optIn && <span className="muted">{t('settings.optInOff')}</span>}{' '}
+              {!s.supported && <span className="muted">({t('personal.notSupported')})</span>}
               <span className="muted block text-xs">{s.description}</span>
-              <span className="muted block text-xs">Risk policy: {s.riskPolicy}</span>
+              <span className="muted block text-xs">
+                {t('settings.riskPolicy')} {s.riskPolicy}
+              </span>
             </span>
           </label>
         </li>
@@ -70,96 +132,121 @@ export function SettingsPage() {
     </ul>
   );
 
+  const save = async (confirmRoots: boolean) => {
+    try {
+      const { schemaVersion: _s, ...rest } = draft;
+      await saveSettings(
+        { ...rest, scanRoots: lines(roots), exclusions: lines(excl) },
+        { confirmRoots },
+      );
+      setTheme(draft.theme);
+      setStatus({ tone: 'success', text: t('settings.saved') });
+    } catch (err) {
+      setStatus({ tone: 'error', text: (err as Error).message });
+    }
+  };
+  const sensitive = check?.roots.filter(
+    (r) => r.sensitivity !== 'normal' && r.path && check.effective.includes(r.path),
+  );
+
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={async (e) => {
         e.preventDefault();
+        setStatus(null);
         try {
-          const { schemaVersion: _s, ...rest } = draft;
-          await saveSettings({ ...rest, scanRoots: lines(roots), exclusions: lines(excl) });
-          setTheme(draft.theme);
-          setStatus({ tone: 'success', text: 'Settings saved.' });
+          const c = await api.checkRoots(lines(roots));
+          setCheck(c.roots.length ? c : null);
+          if (c.hasErrors) {
+            setStatus({ tone: 'error', text: t('roots.fixFirst') });
+            return;
+          }
+          if (c.needsConfirmation) {
+            setConsent({ open: true, agreed: false });
+            return;
+          }
+          await save(false);
         } catch (err) {
           setStatus({ tone: 'error', text: (err as Error).message });
         }
       }}
     >
       {status && <Notice tone={status.tone}>{status.text}</Notice>}
-      <Section title="Scan locations">
+      <Section title={t('settings.language')} description={t('settings.languageDesc')}>
+        <div className="max-w-xs">
+          <LanguageSwitch />
+        </div>
+      </Section>
+      <Section title={t('scanPage.locations')}>
         <div className="grid gap-4 md:grid-cols-2">
           <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium">Scan roots (one per line)</span>
+            <span className="font-medium">{t('settings.roots')}</span>
             <textarea
               className="input min-h-28 font-mono text-xs"
+              dir="ltr"
               value={roots}
               onChange={(e) => setRoots(e.target.value)}
               placeholder="~/Projects"
             />
-            <span className="muted text-xs">
-              Empty: use common folders such as ~/Projects, ~/Developer, ~/code.
-            </span>
+            <span className="muted text-xs">{t('settings.rootsHint')}</span>
+            {check && <RootCheckList check={check} home={home} />}
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium">Excluded folders (one per line)</span>
+            <span className="font-medium">{t('settings.excluded')}</span>
             <textarea
               className="input min-h-28 font-mono text-xs"
+              dir="ltr"
               value={excl}
               onChange={(e) => setExcl(e.target.value)}
               placeholder="~/Projects/archive"
             />
-            <span className="muted text-xs">
-              Documents, Desktop, Downloads, Pictures, Music, Movies and ~/Library are always
-              excluded from project discovery.
-            </span>
+            <span className="muted text-xs">{t('settings.excludedHint')}</span>
           </label>
         </div>
       </Section>
-      <Section title="Developer storage scanners">
+      <Section title={t('settings.devScanners')}>
         {scannerList(scanners.filter((s) => !s.optIn))}
       </Section>
-      <Section
-        title="Personal files (opt-in)"
-        description="Off by default. These look at your own files (Downloads, Desktop, Documents, Movies, device backups). Results are reviewed separately and are never selected automatically."
-      >
+      <Section title={t('settings.personal')} description={t('settings.personalDesc')}>
         {scannerList(scanners.filter((s) => s.optIn))}
       </Section>
-      <Section title="Behaviour">
+      <Section title={t('settings.behaviour')}>
         <div className="grid gap-4 text-sm md:grid-cols-3">
           <label className="flex flex-col gap-1">
-            <span className="font-medium">Risk preference</span>
+            <span className="font-medium">{t('settings.riskPreference')}</span>
             <select
-              aria-label="Risk preference"
+              aria-label={t('settings.riskPreference')}
               className="input"
               value={draft.riskPreference}
               onChange={(e) => set('riskPreference', e.target.value as Settings['riskPreference'])}
             >
-              <option value="conservative">Conservative — CLI preselects low risk only</option>
-              <option value="balanced">Balanced — CLI also preselects medium</option>
+              <option value="conservative">{t('settings.conservative')}</option>
+              <option value="balanced">{t('settings.balanced')}</option>
             </select>
             <span className="muted text-xs">
-              Applies to <code>dsa clean</code>. The dashboard only ever recommends low risk;
-              high-risk items are never preselected.
+              {t('settings.appliesTo')} <code dir="ltr">dsa clean</code>
+              {t('settings.appliesToEnd')}
             </span>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="font-medium">Default cleanup mode</span>
+            <span className="font-medium">{t('settings.defaultMode')}</span>
             <select
-              aria-label="Default cleanup mode"
+              aria-label={t('settings.defaultMode')}
               className="input"
               value={draft.defaultCleanupMode}
               onChange={(e) =>
                 set('defaultCleanupMode', e.target.value as Settings['defaultCleanupMode'])
               }
             >
-              <option value="trash">Move to Trash</option>
-              <option value="permanent">Delete permanently (still asks every time)</option>
+              <option value="trash">{t('details.moveToTrash')}</option>
+              <option value="permanent">{t('settings.permanentAsks')}</option>
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="font-medium">Filesystem concurrency</span>
+            <span className="font-medium">{t('settings.concurrency')}</span>
             <input
-              aria-label="Filesystem concurrency"
+              aria-label={t('settings.concurrency')}
               className="input"
               type="number"
               min={1}
@@ -167,12 +254,12 @@ export function SettingsPage() {
               value={draft.concurrency}
               onChange={(e) => set('concurrency', Number(e.target.value))}
             />
-            <span className="muted text-xs">Lower values use less memory and I/O (default 8).</span>
+            <span className="muted text-xs">{t('settings.concurrencyHint')}</span>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="font-medium">Theme</span>
+            <span className="font-medium">{t('settings.theme')}</span>
             <select
-              aria-label="Theme"
+              aria-label={t('settings.theme')}
               className="input"
               value={draft.theme}
               onChange={(e) => {
@@ -180,15 +267,15 @@ export function SettingsPage() {
                 setTheme(e.target.value as Settings['theme']); // preview immediately
               }}
             >
-              <option value="system">System</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
+              <option value="system">{t('settings.system')}</option>
+              <option value="light">{t('theme.light')}</option>
+              <option value="dark">{t('theme.dark')}</option>
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="font-medium">Keep history for (days)</span>
+            <span className="font-medium">{t('settings.retention')}</span>
             <input
-              aria-label="Keep history for (days)"
+              aria-label={t('settings.retention')}
               className="input"
               type="number"
               min={1}
@@ -198,9 +285,9 @@ export function SettingsPage() {
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="font-medium">Default dashboard port</span>
+            <span className="font-medium">{t('settings.port')}</span>
             <input
-              aria-label="Default dashboard port"
+              aria-label={t('settings.port')}
               className="input"
               type="number"
               min={1024}
@@ -215,14 +302,11 @@ export function SettingsPage() {
               checked={draft.autoOpenBrowser}
               onChange={(e) => set('autoOpenBrowser', e.target.checked)}
             />
-            <span className="font-medium">Open the browser automatically</span>
+            <span className="font-medium">{t('settings.autoOpen')}</span>
           </label>
         </div>
       </Section>
-      <Section
-        title="Scanning and recommendations"
-        description="Scans are always read-only. Cleanup never starts on its own."
-      >
+      <Section title={t('settings.scanning')} description={t('settings.scanningDesc')}>
         <div className="flex flex-col gap-3 text-sm">
           <label className="flex items-start gap-2">
             <input
@@ -232,13 +316,8 @@ export function SettingsPage() {
               onChange={(e) => set('autoScanOnLaunch', e.target.checked)}
             />
             <span>
-              <span className="font-medium">Scan automatically on launch</span>
-              <span className="muted block text-xs">
-                When the dashboard opens, scan the folders above (or ~/Projects, ~/Developer, ~/code
-                and similar if you set none) and the standard developer cache locations. Excluded
-                folders and disabled scanners are skipped. Personal-file scanners never run
-                automatically.
-              </span>
+              <span className="font-medium">{t('settings.autoScan')}</span>
+              <span className="muted block text-xs">{t('settings.autoScanDesc')}</span>
             </span>
           </label>
           <label className="flex items-start gap-2">
@@ -249,17 +328,13 @@ export function SettingsPage() {
               onChange={(e) => set('recommendSelection', e.target.checked)}
             />
             <span>
-              <span className="font-medium">Preselect recommended items after a scan</span>
-              <span className="muted block text-xs">
-                Only verified low-risk items that tools can regenerate and that go to the Trash. You
-                still review the plan, can dry-run it, and must confirm. Items you deselect stay
-                deselected on later scans.
-              </span>
+              <span className="font-medium">{t('settings.preselect')}</span>
+              <span className="muted block text-xs">{t('settings.preselectDesc')}</span>
             </span>
           </label>
         </div>
       </Section>
-      <Section title="Privacy" description="For screen sharing, screenshots and recordings.">
+      <Section title={t('privacy.label')} description={t('settings.privacyDesc')}>
         <label className="flex items-start gap-2 text-sm">
           <input
             type="checkbox"
@@ -267,21 +342,60 @@ export function SettingsPage() {
             onChange={(e) => set('privacyMode', e.target.checked)}
           />
           <span>
-            <span className="font-medium">Privacy mode (presentation)</span>
-            <span className="muted block text-xs">
-              Masks your home folder, user names and e-mail addresses in every path the dashboard
-              shows. Copy path still copies the real local path. Saved reports can be exported
-              redacted from History. Off by default; file contents, credentials and environment
-              variables are never shown either way.
-            </span>
+            <span className="font-medium">{t('settings.privacyMode')}</span>
+            <span className="muted block text-xs">{t('settings.privacyModeDesc')}</span>
           </span>
         </label>
       </Section>
       <div>
         <button className="btn btn-primary" type="submit">
-          Save settings
+          {t('settings.save')}
         </button>
       </div>
+      <Modal
+        open={consent.open}
+        onClose={() => setConsent({ open: false, agreed: false })}
+        title={t('roots.consentTitle')}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setConsent({ open: false, agreed: false })}
+              autoFocus
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!consent.agreed}
+              onClick={async () => {
+                setConsent({ open: false, agreed: false });
+                await save(true);
+              }}
+            >
+              {t('roots.saveRoots')}
+            </button>
+          </>
+        }
+      >
+        <p>{t('roots.consentIntro')}</p>
+        <ul className="my-2 list-disc ps-5 font-mono text-xs" dir="ltr">
+          {sensitive?.map((r) => (
+            <li key={r.path}>{tildify(r.path!, home)}</li>
+          ))}
+        </ul>
+        <p className="text-sm">{t('roots.consentBody')}</p>
+        <label className="mt-2 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={consent.agreed}
+            onChange={(e) => setConsent({ open: true, agreed: e.target.checked })}
+          />
+          {t('roots.consentAgree')}
+        </label>
+      </Modal>
     </form>
   );
 }

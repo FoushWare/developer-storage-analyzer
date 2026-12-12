@@ -1,16 +1,18 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { RiskLevel } from '@dsa/contracts';
+import { useT, type MessageKey } from '../i18n';
 
-const RISK_STYLE: Record<RiskLevel, { color: string; icon: string; label: string }> = {
-  low: { color: 'var(--good)', icon: '●', label: 'Low risk' },
-  medium: { color: 'var(--warning)', icon: '▲', label: 'Medium risk' },
-  high: { color: 'var(--critical)', icon: '■', label: 'High risk' },
-  protected: { color: 'var(--protected)', icon: '⊘', label: 'Protected' },
+const RISK_STYLE: Record<RiskLevel, { color: string; icon: string; label: MessageKey }> = {
+  low: { color: 'var(--good)', icon: '●', label: 'risk.lowRisk' },
+  medium: { color: 'var(--warning)', icon: '▲', label: 'risk.mediumRisk' },
+  high: { color: 'var(--critical)', icon: '■', label: 'risk.highRisk' },
+  protected: { color: 'var(--protected)', icon: '⊘', label: 'risk.protected' },
 };
 
 /** Risk is always icon + label + colour, never colour alone. */
 export function RiskBadge({ risk }: { risk: RiskLevel }) {
   const s = RISK_STYLE[risk];
+  const t = useT();
   return (
     <span
       className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium"
@@ -19,7 +21,7 @@ export function RiskBadge({ risk }: { risk: RiskLevel }) {
       <span aria-hidden="true" style={{ color: s.color }}>
         {s.icon}
       </span>
-      {s.label}
+      {t(s.label)}
     </span>
   );
 }
@@ -114,7 +116,7 @@ export function Notice({
     <div
       role={tone === 'error' ? 'alert' : 'status'}
       className="card flex gap-3 p-3 text-sm"
-      style={{ borderLeft: `4px solid ${color}` }}
+      style={{ borderInlineStart: `4px solid ${color}` }}
     >
       <span aria-hidden="true" className="font-bold" style={{ color }}>
         {icon}
@@ -139,6 +141,7 @@ export function Modal({
   footer?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const t = useT();
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -160,7 +163,7 @@ export function Modal({
         <h2 id="modal-title" className="text-base font-semibold">
           {title}
         </h2>
-        <button className="btn" onClick={onClose} aria-label="Close dialog">
+        <button className="btn" onClick={onClose} aria-label={t('common.closeDialog')}>
           ✕
         </button>
       </div>
@@ -175,12 +178,13 @@ export function Modal({
 }
 
 export function ProgressBar({ indeterminate, value }: { indeterminate?: boolean; value?: number }) {
+  const t = useT();
   return (
     <div
       className="relative h-2 w-full overflow-hidden rounded-full"
       style={{ background: 'var(--surface-2)' }}
       role="progressbar"
-      aria-label="Scan progress"
+      aria-label={t('scan.progress')}
       aria-valuemin={indeterminate ? undefined : 0}
       aria-valuemax={indeterminate ? undefined : 100}
       aria-valuenow={indeterminate ? undefined : value}
@@ -197,7 +201,7 @@ export function ProgressBar({ indeterminate, value }: { indeterminate?: boolean;
 export function Tip({ text }: { text: string }) {
   return (
     <span
-      className="muted ml-1 cursor-help text-xs"
+      className="muted ms-1 cursor-help text-xs"
       title={text}
       aria-label={text}
       role="note"

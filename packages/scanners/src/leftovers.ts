@@ -27,7 +27,7 @@ export const SHARED_ALLOWLIST: readonly RegExp[] = [
   /^com\.apple\./i,
   /^group\./i,
   /^(Apple|AddressBook|CallHistoryDB|CloudDocs|CrashReporter|DiskImages|FileProvider|Knowledge|MobileSync|iCloud|icdd|com\.crashlytics.*|SyncServices|Dock|Accounts|AppleMediaServices|CloudKit|GeoServices|homed|identityservicesd|networkserviced|tipsd|SpeechRecognitionCore|AMPLibraryAgent|Spotlight|familycircled|ContextStoreAgent|DifferentialPrivacy|Siri|Animoji|Dictionary|AssistantServices|MediaAnalysis)$/i,
-  /^(Google|Microsoft|JetBrains|Adobe|Mozilla|Firefox|Code|Cursor|Electron|Zoom|Slack|Docker|Homebrew|node-gyp|pip|pypoetry|ms-playwright|Yarn|pnpm|typescript|Jedi|Sublime Text|BraveSoftware|Chromium|Vivaldi|Arc)$/i,
+  /^(Google|Microsoft|JetBrains|Adobe|Mozilla|Firefox|Code|Code - Insiders|Cursor|Electron|Zoom|Slack|Docker|Homebrew|node-gyp|pip|pypoetry|ms-playwright|Yarn|pnpm|typescript|Jedi|Sublime Text|BraveSoftware|Chromium|Vivaldi|Arc)$/i,
   /^(org\.swift\.|com\.github\.|io\.sentry|com\.plausiblelabs|SentryCrash|Sparkle)/i,
   /^developer-storage-analyzer$/,
 ];

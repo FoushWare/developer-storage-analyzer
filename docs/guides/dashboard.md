@@ -57,6 +57,76 @@ The Overview keeps five figures apart: **1 Storage discovered**, **2 Estimated r
 
 ![Overview](../screenshots/overview-light.png)
 
+## Growth trends
+
+**History → Growth trends** plots on-disk and estimated reclaimable size for every completed scan in the
+chosen range (7, 30, 90 days or all). **Show table** lists the same values for screen readers and exact
+numbers. Below the chart, a summary gives the change over the range, the average per day, and the
+categories growing most.
+
+- Failed and cancelled scans are never plotted. Partial scans are plotted but left out of the summary.
+- The summary only uses scans of the same folders as the latest scan, so adding a folder to Settings
+  does not look like growth. Points where the folders changed are marked in the table.
+- Category growth needs scans saved by 0.2.0 or later, and only counts categories measured at both ends.
+- Everything is computed in the dashboard from the local history file. Nothing is sent anywhere.
+  **Settings → History retention** controls how long scans are kept (default 90 days, at most 200
+  scans).
+
+## Comparing scans
+
+**History → Compare scans** compares any two saved scans (needs at least two). It shows the change in
+on-disk and estimated reclaimable size, then a table per category (new, gone, grew, shrank, same) and,
+under **Projects**, the same per project.
+
+- Every size is a scan-time estimate. A smaller number later is not proof of recovered space; measured
+  free-space change only comes from cleanup reports, which are listed separately when a cleanup ran
+  between the two scans.
+- If the scans searched different folders, measured different categories (for example Docker was not
+  available in one), or one was cancelled or partial, the result is marked _not fully comparable_ with
+  the reasons. A category that was not measured in one scan shows "not comparable", never "gone".
+- Each history entry keeps a compact breakdown: totals per category and the 40 projects with the most
+  reclaimable space. A smaller project missing from one side is shown as "not comparable" because it may
+  only be below that cut-off. Scans saved by versions before 0.2.0 have no breakdown: only totals are
+  compared.
+- No file contents, candidate lists or personal-file paths are stored in the breakdown; project folder
+  paths are, the same as in the last-scan file. Delete history removes them.
+
+## Scan roots
+
+**Settings → Scan locations → Scan roots** lists the folders searched for projects (one per line; empty
+uses common folders such as `~/Projects`). Each entry is checked when you save, read-only: the folder is
+looked up and opened, nothing inside is read and links are not followed.
+
+| Check                                                                                                 | Result                                                     |
+| ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Not an absolute or `~/` path, a file, or a symbolic link                                              | Refused; add the real folder instead                       |
+| `/`, or a system location such as `/usr`, `/System`, `/etc`                                           | Refused                                                    |
+| Not found right now (for example an unplugged drive)                                                  | Kept; skipped while absent                                 |
+| The operating system refuses to list it                                                               | Kept, with how to allow access (macOS: Privacy & Security) |
+| Listed twice, or inside another root                                                                  | Saved once / dropped, since the outer root covers it       |
+| Your home folder or above it, or inside a personal folder (Documents, Desktop, Downloads, Library, …) | Needs an explicit confirmation the first time              |
+
+Adding a root never relaxes the cleanup rules: personal files, source code, credentials and protected
+locations stay ineligible wherever they are found.
+
+## Duplicates
+
+**Duplicates** finds files with identical content under the folders you enter (default: your scan
+roots), from a minimum size of 1, 10 or 100 MB. It is a report: nothing is selected, changed or deleted.
+Use **Reveal** to look at a copy in Finder and decide yourself.
+
+- Files are grouped by size first. Only files that share a size are read: the first 64 KB, then the
+  whole file (SHA-256). Reading large files takes time; **Cancel** stops the search and keeps a partial
+  result.
+- Symbolic links are never followed, other disks or volumes inside a folder are not entered, and hard
+  links to one file count as one copy (listed as "hard link: same data, no extra space").
+- Skipped: version control (`.git`), dependency and build trees (`node_modules`, `.venv`, `Pods`,
+  `DerivedData`, …), app bundles, the Trash, credential folders (`.ssh`, `.aws`, Keychains, …), the
+  private folders excluded from scans (Documents, Desktop, Downloads, Library, …) unless you enter a
+  folder inside one, and your own exclusions. `/` and system folders cannot be searched.
+- The search stops after 500,000 files and shows the 500 groups with the most extra space.
+- Results stay in memory and are never saved to history or reports.
+
 ## Files & folders
 
 A genuine, **read-only** filesystem view. It starts in your first scan root and can go up to your home folder; other scan roots appear under **Location**.
@@ -64,7 +134,7 @@ A genuine, **read-only** filesystem view. It starts in your first scan root and 
 - Regular and hidden entries (toggle **Show hidden files**), breadcrumbs and **Up**.
 - Sort by name, size, kind or modification date; filter the current folder; show only folders, files or cleanup candidates.
 - File sizes come from the filesystem (allocated blocks). Folder sizes come from the latest scan, or are measured on demand with **Measure** / **Calculate folder sizes** (no links followed, one filesystem, read-only).
-- **Copy path** copies the full local path; **Reveal** opens Finder on macOS.
+- **Copy path** copies the full local path; **Reveal** opens the containing folder with the item selected (Finder on macOS, File Explorer on Windows, the file manager on Linux).
 - States: _Permission denied_, _Privacy-protected_ (Desktop, Documents, Downloads, Mail, Messages, other apps' containers, iCloud Drive… are listed but never opened, so browsing never triggers a macOS prompt), _Credential store_ (`.ssh`, `.gnupg`, `.aws`, Keychains…), _Symbolic link_ (target shown, never followed) and _Other volume_.
 - Each row is either a **Cleanup candidate** (verified by a scanner, with its risk and eligibility), **Report only**, or **Discovered**. Seeing a file never makes it cleanable; only candidates from the latest scan can be selected.
 
@@ -88,7 +158,8 @@ Turn on **Privacy** in the sidebar (or Settings › Privacy) before screen shari
 - Session cookie is `HttpOnly; SameSite=Strict` and is issued only through the one-time launch link.
 - Every API call needs the `X-DSA-CSRF` header; foreign `Origin` and cross-site `Sec-Fetch-Site` requests are rejected.
 - Strict Content Security Policy, no CORS, no external network requests, no telemetry.
-- Reveal in Finder only accepts paths from the latest scan and runs `/usr/bin/open -R` without a shell.
+- **Reveal** sits next to every item that can be cleaned up (Overview recommendations, Explorer rows and details, Projects, Personal, and the Cleanup review) so you can look before you delete. It is read-only: it opens the containing folder with the item selected and never opens, runs or changes the item.
+- Reveal only accepts existing, canonical paths that are scan results or that the read-only explorer may list (never credential stores or privacy-protected folders), and runs a fixed program without a shell: `/usr/bin/open -R <path>` (macOS), `explorer.exe /select,<path>` (Windows), or the freedesktop `FileManager1.ShowItems` D-Bus call with an `xdg-open <containing folder>` fallback (Linux).
 
 See [threat model](../security/threat-model.md) for details.
 

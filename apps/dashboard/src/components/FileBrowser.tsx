@@ -5,26 +5,23 @@ import { useStore } from '../store';
 import { copyText, useDisplayPath } from '../privacy';
 import { bytes, CATEGORY_LABELS } from '../format';
 import { Notice, RiskBadge } from './ui';
+import { RevealButton } from './RevealButton';
+import { currentLocale, intlLocale, t, useT, type MessageKey } from '../i18n';
 
 type SortKey = 'name' | 'size' | 'modified' | 'type';
 type Show = 'all' | 'folders' | 'files' | 'candidates';
 
-const RESTRICTION_LABEL: Record<NonNullable<BrowseEntry['restriction']>, string> = {
-  'permission-denied': 'Permission denied',
-  'privacy-excluded': 'Privacy-protected',
-  protected: 'Credential store',
-  symlink: 'Symbolic link (not followed)',
-  'other-filesystem': 'Other volume (not crossed)',
+type Restriction = NonNullable<BrowseEntry['restriction']>;
+const RESTRICTION_KEY: Record<Restriction, string> = {
+  'permission-denied': 'permissionDenied',
+  'privacy-excluded': 'privacyExcluded',
+  protected: 'protected',
+  symlink: 'symlink',
+  'other-filesystem': 'otherFilesystem',
 };
-const RESTRICTION_HELP: Record<NonNullable<BrowseEntry['restriction']>, string> = {
-  'permission-denied':
-    'macOS or file permissions block reading this folder. Nothing is changed; grant access in System Settings › Privacy & Security if you need it.',
-  'privacy-excluded':
-    'Personal or app-private data (Documents, Desktop, Mail, other apps’ containers…). The explorer lists it but does not open it, so it never triggers a permission prompt.',
-  protected: 'Keys and credentials are never opened or cleaned.',
-  symlink: 'Links are shown with their target but never followed.',
-  'other-filesystem': 'A different volume is mounted here; the explorer stays on one filesystem.',
-};
+const restrictionLabel = (r: Restriction) => t(`restriction.${RESTRICTION_KEY[r]}` as MessageKey);
+const restrictionHelp = (r: Restriction) =>
+  t(`restriction.${RESTRICTION_KEY[r]}Help` as MessageKey);
 
 /**
  * Read-only filesystem explorer. Lists regular and hidden entries inside approved
@@ -34,6 +31,7 @@ const RESTRICTION_HELP: Record<NonNullable<BrowseEntry['restriction']>, string> 
 export function FileBrowser({ onDetails }: { onDetails: (c: Candidate) => void }) {
   const { scan, selection, toggle, session } = useStore();
   const dp = useDisplayPath();
+  useT(); // re-render on language change
   const [path, setPath] = useState<string | null>(
     () => sessionStorage.getItem('dsa-browse-path') || null,
   );
@@ -86,8 +84,8 @@ export function FileBrowser({ onDetails }: { onDetails: (c: Candidate) => void }
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 2500);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setToast(null), 2500);
+    return () => clearTimeout(timer);
   }, [toast]);
 
   const open = (p: string) => {
@@ -195,17 +193,18 @@ export function FileBrowser({ onDetails }: { onDetails: (c: Candidate) => void }
             className="btn btn-sm"
             onClick={() => data?.parent && open(data.parent)}
             disabled={!data?.parent || loading}
-            aria-label="Parent folder"
-            title="Parent folder"
+            aria-label={t('files.parent')}
+            title={t('files.parent')}
           >
-            ↑ Up
+            ↑ {t('files.up')}
           </button>
           {data && topRoots(data.roots).length > 1 && (
             <label className="flex items-center gap-2 text-sm">
-              <span className="muted">Location</span>
+              <span className="muted">{t('details.location')}</span>
               <select
                 className="input"
-                aria-label="Browse location"
+                dir="ltr"
+                aria-label={t('files.browseLocation')}
                 value={data.root}
                 onChange={(e) => open(e.target.value)}
               >
@@ -217,8 +216,9 @@ export function FileBrowser({ onDetails }: { onDetails: (c: Candidate) => void }
               </select>
             </label>
           )}
-          <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
-            <ol className="flex flex-wrap items-center gap-1 text-sm">
+          <nav aria-label={t('files.breadcrumb')} className="min-w-0 flex-1">
+            {/* A path reads left to right in every language. */}
+            <ol className="flex flex-wrap items-center gap-1 text-sm" dir="ltr">
               {data?.breadcrumbs.map((b, i) => {
                 const last = i === data.breadcrumbs.length - 1;
                 return (
@@ -247,38 +247,38 @@ export function FileBrowser({ onDetails }: { onDetails: (c: Candidate) => void }
               className="btn btn-sm"
               onClick={() =>
                 copyText(data.path).then((ok) =>
-                  say(ok, ok ? 'Folder path copied' : 'Could not copy'),
+                  say(ok, ok ? t('files.folderCopied') : t('details.copyFailed')),
                 )
               }
             >
-              Copy path
+              {t('details.copyPath')}
             </button>
           )}
         </div>
         <div className="flex flex-wrap items-end gap-3 text-sm">
           <label className="flex flex-col gap-1">
-            <span className="muted text-xs">Filter this folder</span>
+            <span className="muted text-xs">{t('files.filter')}</span>
             <input
               className="input w-52"
               type="search"
-              aria-label="Filter this folder"
-              placeholder="name contains…"
+              aria-label={t('files.filter')}
+              placeholder={t('files.filterPlaceholder')}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="muted text-xs">Show</span>
+            <span className="muted text-xs">{t('files.show')}</span>
             <select
               className="input"
-              aria-label="Show"
+              aria-label={t('files.show')}
               value={show}
               onChange={(e) => setShow(e.target.value as Show)}
             >
-              <option value="all">Everything</option>
-              <option value="folders">Folders</option>
-              <option value="files">Files</option>
-              <option value="candidates">Cleanup candidates</option>
+              <option value="all">{t('files.everything')}</option>
+              <option value="folders">{t('files.folders')}</option>
+              <option value="files">{t('details.files')}</option>
+              <option value="candidates">{t('overview.candidates')}</option>
             </select>
           </label>
           <label className="flex items-center gap-2 pb-2">
@@ -291,82 +291,79 @@ export function FileBrowser({ onDetails }: { onDetails: (c: Candidate) => void }
                 localStorage.setItem('dsa-show-hidden', e.target.checked ? '1' : '0');
               }}
             />
-            Show hidden files
+            {t('files.showHidden')}
             {data && !showHidden && data.hiddenCount > 0 && (
-              <span className="muted">({data.hiddenCount} hidden)</span>
+              <span className="muted">{t('files.hiddenCount', { n: data.hiddenCount })}</span>
             )}
           </label>
           <button
-            className="btn mb-0.5 ml-auto"
+            className="btn mb-0.5 ms-auto"
             disabled={unmeasured.length === 0 || measuring.size > 0}
             onClick={() => measure(unmeasured.map((e) => e.path))}
           >
             {measuring.size > 0
-              ? `Measuring… (${measuring.size} left)`
-              : `Calculate folder sizes${unmeasured.length ? ` (${unmeasured.length})` : ''}`}
+              ? t('files.measuring', { n: measuring.size })
+              : unmeasured.length
+                ? t('files.calculateCount', { n: unmeasured.length })
+                : t('files.calculate')}
           </button>
         </div>
-        <p className="muted text-xs">
-          Read-only. Browsing never deletes anything and never makes a file cleanable: only verified
-          cleanup candidates from the latest scan can be selected.
-        </p>
+        <p className="muted text-xs">{t('files.readOnly')}</p>
       </div>
 
       <div aria-live="polite" className="sr-only">
-        {loading ? 'Loading folder' : data ? `${data.entries.length} items` : ''}
+        {loading
+          ? t('files.loadingFolder')
+          : data
+            ? t('treemap.items', { count: data.entries.length })
+            : ''}
       </div>
       {toast && <Notice tone={toast.ok ? 'success' : 'warning'}>{toast.text}</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
       {data?.error === 'permission-denied' && (
         <Notice tone="warning">
-          <strong>Permission denied.</strong> {RESTRICTION_HELP['permission-denied']}
+          <strong>{t('files.permissionDenied')}</strong> {restrictionHelp('permission-denied')}
         </Notice>
       )}
-      {data?.error === 'not-found' && (
-        <Notice tone="warning">
-          This folder no longer exists. Go up or pick another location.
-        </Notice>
-      )}
-      {data?.truncated && (
-        <Notice tone="info">
-          This folder is very large; only the first 5,000 entries are listed. Use the filter to
-          narrow it down.
-        </Notice>
-      )}
+      {data?.error === 'not-found' && <Notice tone="warning">{t('files.notFound')}</Notice>}
+      {data?.truncated && <Notice tone="info">{t('files.truncated')}</Notice>}
 
       {data && !data.error && (
         <div className="grid gap-3 2xl:grid-cols-[1fr_260px]">
-          <section className="card relative min-w-0 overflow-x-auto" aria-label="Folder contents">
+          <section
+            className="card relative min-w-0 overflow-x-auto"
+            aria-label={t('files.contents')}
+          >
             <div
               className="muted flex flex-wrap gap-x-4 border-b px-4 py-2 text-xs"
               style={{ borderColor: 'var(--hair)' }}
             >
               <span>
-                {folders} folders · {files} files
-                {showHidden ? ` · ${data.hiddenCount} hidden shown` : ''}
+                {t('files.counts', { folders, files })}
+                {showHidden ? ` · ${t('files.hiddenShown', { n: data.hiddenCount })}` : ''}
               </span>
-              <span>{bytes(totalKnown)} in items with a known size</span>
-              {loading && <span>Loading…</span>}
+              <span>{t('files.knownSize', { size: bytes(totalKnown) })}</span>
+              {loading && <span>{t('common.loading')}</span>}
             </div>
             {rows.length === 0 ? (
               <p className="muted p-6 text-center text-sm">
                 {data.entries.length === 0
                   ? data.hiddenCount > 0 && !showHidden
-                    ? 'Only hidden items here. Turn on “Show hidden files” to see them.'
-                    : 'This folder is empty.'
-                  : 'Nothing matches this filter.'}
+                    ? t('files.onlyHidden')
+                    : t('files.empty')
+                  : t('files.noMatch')}
               </p>
             ) : (
               <table className="data tabular" style={{ opacity: loading ? 0.6 : 1 }}>
                 <thead>
                   <tr>
-                    {header('name', 'Name')}
-                    {header('size', 'Size', 'whitespace-nowrap')}
-                    {header('type', 'Kind')}
-                    {header('modified', 'Modified', 'whitespace-nowrap')}
-                    <th scope="col">Status</th>
+                    {header('name', t('projects.sortName'))}
+                    {header('size', t('col.size'), 'whitespace-nowrap')}
+                    {header('type', t('files.kind'))}
+                    {header('modified', t('col.modified'), 'whitespace-nowrap')}
+                    <th scope="col">{t('col.status')}</th>
                     <th scope="col">
-                      <span className="sr-only">Actions</span>
+                      <span className="sr-only">{t('files.actions')}</span>
                     </th>
                   </tr>
                 </thead>
@@ -385,7 +382,7 @@ export function FileBrowser({ onDetails }: { onDetails: (c: Candidate) => void }
                               <button
                                 className="linklike truncate font-medium"
                                 onClick={() => open(e.path)}
-                                aria-label={`Open folder ${e.name}`}
+                                aria-label={t('files.openFolder', { name: e.name })}
                               >
                                 {e.name}
                               </button>
@@ -399,26 +396,32 @@ export function FileBrowser({ onDetails }: { onDetails: (c: Candidate) => void }
                             )}
                           </div>
                           {e.linkTarget && (
-                            <div className="muted truncate pl-6 text-xs">→ {dp(e.linkTarget)}</div>
+                            <div className="muted truncate ps-6 text-xs">
+                              {/* "→" points along the reading direction. */}
+                              <span aria-hidden="true" className="rtl:-scale-x-100 inline-block">
+                                →
+                              </span>{' '}
+                              {dp(e.linkTarget)}
+                            </div>
                           )}
                         </td>
                         <td className="whitespace-nowrap">
                           {measuring.has(e.path) ? (
-                            <span className="muted">measuring…</span>
+                            <span className="muted">{t('files.measuringOne')}</span>
                           ) : size !== null && size !== undefined ? (
                             <>
                               {bytes(size)}
                               {e.sizeSource === 'scan' && !(e.path in measured) && (
-                                <span className="muted text-xs"> (scan)</span>
+                                <span className="muted text-xs"> ({t('files.fromScan')})</span>
                               )}
                             </>
                           ) : e.browsable ? (
                             <button
                               className="linklike text-xs"
                               onClick={() => measure([e.path])}
-                              aria-label={`Measure ${e.name}`}
+                              aria-label={t('files.measureAria', { name: e.name })}
                             >
-                              Measure
+                              {t('files.measure')}
                             </button>
                           ) : (
                             <span className="muted">—</span>
@@ -426,49 +429,52 @@ export function FileBrowser({ onDetails }: { onDetails: (c: Candidate) => void }
                         </td>
                         <td className="muted whitespace-nowrap text-xs">{e.type}</td>
                         <td className="muted whitespace-nowrap text-xs">
-                          {e.modifiedAt ? new Date(e.modifiedAt).toLocaleDateString() : '—'}
+                          {e.modifiedAt
+                            ? new Date(e.modifiedAt).toLocaleDateString(intlLocale(currentLocale()))
+                            : '—'}
                         </td>
                         <td className="text-xs">
                           {e.candidate ? (
                             <div className="flex flex-wrap items-center gap-1">
                               <RiskBadge risk={e.candidate.risk} />
                               <span className="chip">
-                                {e.candidate.eligible ? 'Cleanup candidate' : 'Report only'}
+                                {e.candidate.eligible
+                                  ? t('files.candidate')
+                                  : t('reason.reportOnly')}
                               </span>
                             </div>
                           ) : e.restriction ? (
-                            <span className="chip" title={RESTRICTION_HELP[e.restriction]}>
-                              {RESTRICTION_LABEL[e.restriction]}
+                            <span className="chip" title={restrictionHelp(e.restriction)}>
+                              {restrictionLabel(e.restriction)}
                             </span>
                           ) : e.candidatesInside > 0 ? (
                             <span className="muted">
-                              {e.candidatesInside} candidate{e.candidatesInside > 1 ? 's' : ''}{' '}
-                              inside
+                              {t('files.candidatesInside', { count: e.candidatesInside })}
                             </span>
                           ) : (
-                            <span className="muted">Discovered</span>
+                            <span className="muted">{t('files.discovered')}</span>
                           )}
                         </td>
-                        <td className="whitespace-nowrap text-right">
+                        <td className="whitespace-nowrap text-end">
                           <div className="flex justify-end gap-1">
                             {cand?.eligible && (
-                              <label className="btn btn-sm" title="Select this verified candidate">
+                              <label className="btn btn-sm" title={t('files.selectCandidate')}>
                                 <input
                                   type="checkbox"
-                                  aria-label={`Select ${cand.displayName}`}
+                                  aria-label={t('common.selectItem', { name: cand.displayName })}
                                   checked={selection.has(cand.id)}
                                   onChange={(ev) => toggle(cand.id, ev.target.checked)}
                                 />
-                                <span className="sr-only sm:not-sr-only">Select</span>
+                                <span className="sr-only sm:not-sr-only">{t('common.select')}</span>
                               </label>
                             )}
                             {cand && (
                               <button
                                 className="btn btn-sm"
                                 onClick={() => onDetails(cand)}
-                                aria-label={`Details for ${cand.displayName}`}
+                                aria-label={t('common.detailsFor', { name: cand.displayName })}
                               >
-                                Details
+                                {t('common.details')}
                               </button>
                             )}
                             <RowMenu
@@ -485,12 +491,10 @@ export function FileBrowser({ onDetails }: { onDetails: (c: Candidate) => void }
               </table>
             )}
           </section>
-          <aside className="card h-fit p-4 text-sm" aria-label="Largest in this folder">
-            <h3 className="mb-2 font-semibold">Largest here</h3>
+          <aside className="card h-fit p-4 text-sm" aria-label={t('files.largestAria')}>
+            <h3 className="mb-2 font-semibold">{t('files.largest')}</h3>
             {largest.length === 0 ? (
-              <p className="muted text-xs">
-                No sizes yet. Use “Calculate folder sizes” to measure folders.
-              </p>
+              <p className="muted text-xs">{t('files.noSizes')}</p>
             ) : (
               <ol className="flex flex-col gap-2">
                 {largest.map((e) => {
@@ -520,22 +524,23 @@ export function FileBrowser({ onDetails }: { onDetails: (c: Candidate) => void }
               </ol>
             )}
             <p className="muted mt-3 text-xs">
-              Blue bars are verified cleanup candidates; gray bars are discovered items.
+              {t('files.barsLegend')}
               {scan &&
-                ` Candidate categories here: ${
-                  [
-                    ...new Set(
-                      (data?.entries ?? [])
-                        .filter((e) => e.candidate)
-                        .map((e) => CATEGORY_LABELS[e.candidate!.category]),
-                    ),
-                  ].join(', ') || 'none'
-                }.`}
+                ` ${t('files.categoriesHere', {
+                  list:
+                    [
+                      ...new Set(
+                        (data?.entries ?? [])
+                          .filter((e) => e.candidate)
+                          .map((e) => CATEGORY_LABELS[e.candidate!.category]),
+                      ),
+                    ].join(t('common.listSep')) || t('files.none'),
+                })}`}
             </p>
           </aside>
         </div>
       )}
-      {!data && loading && <p className="muted text-sm">Loading folder…</p>}
+      {!data && loading && <p className="muted text-sm">{t('files.loadingFolderEllipsis')}</p>}
     </div>
   );
 }
@@ -553,27 +558,18 @@ function RowMenu({
     <>
       <button
         className="btn btn-sm"
-        aria-label={`Copy path of ${entry.name}`}
-        title="Copy the full local path"
+        aria-label={t('files.copyPathOf', { name: entry.name })}
+        title={t('files.copyTitle')}
         onClick={() =>
-          copyText(entry.path).then((ok) => onToast(ok, ok ? 'Path copied' : 'Could not copy'))
+          copyText(entry.path).then((ok) =>
+            onToast(ok, ok ? t('files.pathCopied') : t('details.copyFailed')),
+          )
         }
       >
-        Copy
+        {t('files.copy')}
       </button>
       {reveal && entry.restriction !== 'protected' && entry.restriction !== 'privacy-excluded' && (
-        <button
-          className="btn btn-sm"
-          aria-label={`Reveal ${entry.name} in Finder`}
-          onClick={() =>
-            api
-              .reveal(entry.path)
-              .then(() => onToast(true, 'Revealed in Finder'))
-              .catch((err) => onToast(false, (err as Error).message))
-          }
-        >
-          Reveal
-        </button>
+        <RevealButton path={entry.path} name={entry.name} compact onResult={onToast} />
       )}
     </>
   );

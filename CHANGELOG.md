@@ -4,7 +4,27 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
-## [0.1.0-beta.2] - unreleased
+## [0.2.0-beta.1] - unreleased
+
+Feature beta: compare and track storage over time, manage scan roots, find duplicates, review installed apps, use the dashboard in Arabic, and reveal any item before cleanup. Published with the npm `beta` dist-tag once approved.
+
+### Added
+
+- **Compare scans** (#60): History compares any two saved scans by category and project (new, gone, grew, shrank). Scope differences (folders, categories measured, unavailable scanners, partial scans) are flagged, unmeasured data is "not comparable" rather than "gone", and cleanups between the scans are listed with estimated vs measured recovery kept apart. Each history entry now keeps a compact per-category and top-40-project snapshot; older entries compare by totals only.
+- **Growth trends** (#61): a local chart and table of on-disk and reclaimable size over 7/30/90 days or all time, with change per day and the categories growing most. Only complete scans of the same folders are summarised. Computed in the dashboard; nothing leaves the computer.
+- **Scan root management** (#63): each root is checked when saved. Invalid, system, file and symlink roots are refused, missing and permission-denied roots are kept with guidance, and duplicates and nested roots collapse. Roots at or above home, or inside personal folders, need an explicit confirmation the first time. Cleanup rules are unchanged.
+- **Duplicates** (#62): an opt-in, report-only search for identical files (size, then 64 KB prefix, then full SHA-256). Hard links count once, links are not followed, and dependency, VCS, credential and private folders are skipped. Results stay in memory and can be revealed but not selected.
+- **Applications** (#67, macOS): every app in /Applications and ~/Applications with size, version, source (Apple / App Store / Homebrew / other), **Last used** and **Times opened** from Spotlight (Unknown when macOS has no record; file dates are never used), running state, and an estimate of its ~/Library data. Each app is Protected, Review yourself (with the reason and vendor instructions) or Can be removed. The inventory stays in memory and is never exported.
+- **Move apps to the Trash** (#67, policy approved 2026-12-11): only apps you tick (nothing preselected), after a dry-run review and a typed confirmation. Each app is re-verified immediately before the move: same bundle, not a link, owned by you, not running, not Apple. Apps go to the Trash (Put Back restores them). No sudo, no force quit, and ~/Library data is never removed.
+- **Reveal before cleanup** (#77): a Reveal in Finder / Show in File Explorer / Show in file manager button next to every cleanable item.
+- **Arabic and English** (#76): a language switch with a mirrored right-to-left layout in Arabic. Paths, commands and sizes stay left-to-right. The typed confirmation word is unchanged.
+- **More developer tools** (#79–#85): mobile (CocoaPods, Carthage, SwiftPM, Flutter, Expo), more languages (Composer, NuGet, conda, Deno, Hex, Haskell, Scala, Zig, ccache, Bazel…), browser and test tools (Playwright, Cypress, Puppeteer, Electron), DevOps and VMs (Terraform, Helm, minikube, Vagrant, Pulumi; report-only Podman, Colima, Lima, VirtualBox, UTM, Parallels), and design tools (Adobe Media Cache, Figma, Sketch, DaVinci Resolve), plus extended Xcode, Android, IDE and AI coverage.
+
+### Release infrastructure
+
+- The release smoke test installs the exact version with retries and waits for the dist-tag, so a just-published version that hasn't reached every registry edge no longer fails the run.
+
+## [0.1.0-beta.2] - 2026-12-11
 
 Stability and release-infrastructure update. Published with the npm `beta` dist-tag once approved. No change to what is scanned, what is recommended, or how cleanup works.
 
