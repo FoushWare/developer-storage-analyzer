@@ -1134,10 +1134,16 @@ export class App {
     const roots = req.roots?.length
       ? req.roots.map((r) => this.resolveUserPath(r))
       : await this.defaultRoots(settings);
+    // Personal folders such as Downloads or Pictures are protected from cleanup, but this
+    // search only reads them: allowed when they pass the same checks as media locations.
+    const mediaOk = new Set(
+      (await this.checkMediaRoots(roots)).roots.filter((c) => c.status === 'ok').map((c) => c.path),
+    );
     for (const r of roots)
       if (
         r === path.parse(r).root ||
-        this.platform.protectedPaths().some((p) => p === r && p !== this.platform.homeDir)
+        (!mediaOk.has(r) &&
+          this.platform.protectedPaths().some((p) => p === r && p !== this.platform.homeDir))
       )
         throw new AppError('invalid-path', `"${r}" is a system location and cannot be searched.`);
     const controller = new AbortController();

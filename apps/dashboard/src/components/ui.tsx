@@ -198,8 +198,9 @@ export function Modal({
           </button>
         )}
       </div>
-      <div className="max-h-[68vh] overflow-auto p-4 text-sm">{children}</div>
-      {footer && (
+      {/* Closed dialogs render no content: nothing hidden stays in the page or its searches. */}
+      <div className="max-h-[68vh] overflow-auto p-4 text-sm">{open && children}</div>
+      {open && footer && (
         <div
           className="flex flex-wrap justify-end gap-2 border-t p-4"
           style={{ borderColor: 'var(--hair)' }}

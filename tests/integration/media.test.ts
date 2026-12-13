@@ -205,6 +205,20 @@ describe('scan modes', () => {
     expect(check.roots[0]!.status).toBe('blocked');
   });
 
+  it('the read-only duplicate search accepts media folders but not the root or Library', async () => {
+    const pics = path.join(fx.home, 'Pictures');
+    await fs.copyFile(path.join(pics, 'Trip', 'IMG_0001.jpg'), path.join(pics, 'copy.jpg'));
+    const r = await app.findDuplicates({ roots: [pics], minBytes: 100 * KB });
+    expect(r.groups.some((g) => g.files.some((f) => f.path.endsWith('copy.jpg')))).toBe(true);
+    await expect(app.findDuplicates({ roots: ['/'], minBytes: 100 * KB })).rejects.toThrow(
+      /system location/,
+    );
+    await expect(
+      app.findDuplicates({ roots: [path.join(fx.home, 'Library')], minBytes: 100 * KB }),
+    ).rejects.toThrow(/system location/);
+    await fs.rm(path.join(pics, 'copy.jpg'));
+  });
+
   it('cancelling a media scan keeps it partial and cancelled', async () => {
     const { done } = await app.startScan({ mode: 'media' });
     app.cancelScan();

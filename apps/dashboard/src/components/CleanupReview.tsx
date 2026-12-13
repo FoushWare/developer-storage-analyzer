@@ -44,6 +44,8 @@ export function CleanupReview() {
   const [ackHigh, setAckHigh] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState<null | 'plan' | 'dry' | 'run'>(null);
+  /** Estimate from the last dry run of this plan, shown in the dialog (nothing changed). */
+  const [dry, setDry] = useState<number | null>(null);
   // A ref, not state: two quick clicks must never send two executions.
   const submitting = useRef(false);
 
@@ -63,6 +65,7 @@ export function CleanupReview() {
     setAckHigh(false);
     setTyped('');
     setError(null);
+    setDry(null);
   }, [reviewOpen]);
 
   // A fresh plan for the current selection and method.
@@ -75,6 +78,7 @@ export function CleanupReview() {
     setBusy('plan');
     setError(null);
     setPlan(null);
+    setDry(null);
     api
       .createPlan({ scanId: scan.scanId, candidateIds: selected.map((c) => c.id), mode })
       .then((p) => {
@@ -115,7 +119,8 @@ export function CleanupReview() {
         acknowledgePermanent: typedOk,
       });
       await applyExecution(r);
-      if (!dryRun) {
+      if (dryRun) setDry(r.estimatedBytes);
+      else {
         closeReview();
         location.hash = '#/cleanup';
       }
@@ -279,6 +284,14 @@ export function CleanupReview() {
           </Notice>
         ))}
         {error && <Notice tone="error">{error}</Notice>}
+        {dry !== null && (
+          <div role="status" data-testid="review-dry-run">
+            <Notice tone="success">
+              <strong>{t('cleanup.dryRunResult')}</strong>{' '}
+              {t('cleanup.dryRunSummary', { size: bytes(dry) })}
+            </Notice>
+          </div>
+        )}
         {live && <Notice tone="warning">{t('review.scanRunning')}</Notice>}
 
         {actions.length > 0 && (
