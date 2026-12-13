@@ -67,7 +67,7 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   ai: 'AI tools & models',
   runtimes: 'SDKs & runtimes',
   'app-leftovers': 'App leftovers',
-  'large-files': 'Large files & archives',
+  'large-files': 'Media & large files',
   backups: 'Device backups',
   other: 'Other',
 };

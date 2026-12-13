@@ -1,17 +1,20 @@
 import { RevealButton } from '../components/RevealButton';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { RiskLevel } from '@dsa/contracts';
 import { selectionEstimate } from '@dsa/contracts/selection';
-import { measuredLabel, RecoveryBreakdown } from '../components/Recovery';
+import { RecoveryBreakdown } from '../components/Recovery';
 import { LiveScanPanel } from '../components/LiveScan';
 import { OriginBadge, SelectionControls } from '../components/Recommended';
 import { useStore } from '../store';
 import { useDisplayPath } from '../privacy';
-import { ago, bytes, CATEGORY_LABELS, duration, RISKS, sizeLabel, when } from '../format';
+import { ago, bytes, duration, RISKS, sizeLabel, when } from '../format';
 import { Empty, Notice, RiskBadge, riskColor, Section, Stat, Tip } from '../components/ui';
 import { useI18n, useT } from '../i18n';
 import { recommendationReason, scanStatusLabel } from '../serverText';
 import { useState } from 'react';
+import type { Candidate } from '@dsa/contracts';
+import { StorageFigures } from '../components/StorageFigures';
+import { StorageSunburst } from '../components/StorageSunburst';
+import { CandidateDetails } from '../components/CandidateDetails';
 
 /** What the launch scan covers, said plainly before and while it runs. */
 function LaunchScope() {
@@ -39,13 +42,9 @@ function LaunchScope() {
 }
 
 export function Overview({ go }: { go: (page: string) => void }) {
-  const { scan, lateCancel, disk, history, live, launch, rescan, selection, recommended, session } =
-    useStore();
-  const { t, dir } = useI18n();
-  const rtl = dir === 'rtl';
-  // Presentation preset: the disk tiles would show the real volume next to fixture data.
-  const hideDisk = Boolean(session?.presentation);
-  const [showTable, setShowTable] = useState(false);
+  const { scan, lateCancel, history, live, launch, rescan, selection, recommended } = useStore();
+  const { t } = useI18n();
+  const [detail, setDetail] = useState<Candidate | null>(null);
 
   if (live)
     return (
@@ -86,24 +85,11 @@ export function Overview({ go }: { go: (page: string) => void }) {
 
   const recItems = scan.candidates.filter((c) => recommended.has(c.id));
   const recEst = selectionEstimate(recItems);
-  const selItems = scan.candidates.filter((c) => selection.has(c.id));
-  const selEst = selectionEstimate(selItems);
-  const lastCleanupReal = history?.cleanups.filter((c) => !c.dryRun).at(-1);
-  const cats = Object.entries(scan.totals.byCategory)
-    .map(([k, v]) => ({
-      name: CATEGORY_LABELS[k as keyof typeof CATEGORY_LABELS] ?? k,
-      value: v.allocatedBytes,
-      reclaimable: v.reclaimableBytes,
-      count: v.count,
-    }))
-    .sort((a, b) => b.value - a.value);
   const risks = RISKS.map((r) => ({
     risk: r,
     ...(scan.totals.byRisk[r] ?? { count: 0, allocatedBytes: 0, reclaimableBytes: 0 }),
   }));
   const lastCleanup = history?.cleanups.at(-1);
-  const hidden = t('overview.hidden');
-  const notInPresentation = t('overview.notInPresentation');
 
   return (
     <div className="flex flex-col gap-4">
@@ -128,47 +114,11 @@ export function Overview({ go }: { go: (page: string) => void }) {
             : t('overview.partial', { count: scan.warningCount })}
         </Notice>
       )}
-      <section aria-labelledby="figures-h" data-testid="storage-figures">
-        <h2 id="figures-h" className="sr-only">
-          {t('overview.figures')}
-        </h2>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-          <Stat
-            label={t('overview.discovered')}
-            value={bytes(scan.totals.allocatedBytes)}
-            hint={t('overview.discoveredHint', { count: scan.totals.candidateCount })}
-          />
-          <Stat
-            label={t('overview.reclaimable')}
-            value={bytes(scan.totals.reclaimableBytes)}
-            emphasis
-            hint={t('overview.reclaimableHint')}
-          />
-          <Stat
-            label={t('overview.selected')}
-            value={bytes(selEst.bytes)}
-            hint={
-              selEst.covered
-                ? t('overview.selectedHintNested', { count: selection.size })
-                : t('overview.selectedHint', { count: selection.size })
-            }
-          />
-          <Stat
-            label={t('overview.movedToTrash')}
-            value={bytes(lastCleanupReal?.breakdown.movedToTrashBytes ?? 0)}
-            hint={
-              lastCleanupReal
-                ? t('overview.movedToTrashHint', { ago: ago(lastCleanupReal.finishedAt) })
-                : t('overview.noCleanupYet')
-            }
-          />
-          <Stat
-            label={t('overview.recovered')}
-            value={lastCleanupReal ? measuredLabel(lastCleanupReal.measuredRecoveredBytes) : '—'}
-            hint={t('overview.recoveredHint')}
-          />
-        </div>
-      </section>
+      <StorageFigures scan={scan} />
+
+      <Section title={t('map.title')} description={t('map.desc')}>
+        <StorageSunburst candidates={scan.candidates} onDetails={setDetail} />
+      </Section>
 
       <Section
         title={t('overview.recommendedTitle')}
@@ -244,22 +194,6 @@ export function Overview({ go }: { go: (page: string) => void }) {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat
-          label={t('overview.diskCapacity')}
-          value={hideDisk ? hidden : bytes(disk?.totalBytes)}
-          hint={
-            hideDisk
-              ? notInPresentation
-              : disk
-                ? t('overview.used', { size: bytes(disk.usedBytes) })
-                : t('overview.unavailable')
-          }
-        />
-        <Stat
-          label={t('overview.available')}
-          value={hideDisk ? hidden : bytes(disk?.freeBytes)}
-          hint={hideDisk ? notInPresentation : t('overview.availableHint')}
-        />
-        <Stat
           label={t('nav.projects')}
           value={scan.projects.length}
           hint={t('overview.projectsHint')}
@@ -291,120 +225,14 @@ export function Overview({ go }: { go: (page: string) => void }) {
             count: scan.totals.personal.count,
             size: bytes(scan.totals.personal.allocatedBytes),
           })}{' '}
-          <a href="#/personal" className="underline">
-            {t('nav.personal')}
+          <a href="#/media" className="underline">
+            {t('nav.media')}
           </a>
           {t('overview.personalPage')}
         </Notice>
       )}
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-        <Section
-          title={t('overview.byCategory')}
-          description={t('overview.byCategoryDesc')}
-          actions={
-            <button
-              className="btn"
-              onClick={() => setShowTable((v) => !v)}
-              aria-pressed={showTable}
-            >
-              {showTable ? t('overview.showChart') : t('overview.showTable')}
-            </button>
-          }
-        >
-          {showTable || cats.length === 0 ? (
-            <table className="data tabular">
-              <caption className="sr-only">{t('overview.byCategory')}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{t('col.category')}</th>
-                  <th scope="col">{t('col.items')}</th>
-                  <th scope="col">{t('col.onDisk')}</th>
-                  <th scope="col">{t('col.estReclaimable')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {cats.map((c) => (
-                  <tr key={c.name}>
-                    <td>{c.name}</td>
-                    <td>{c.count}</td>
-                    <td>{bytes(c.value)}</td>
-                    <td>{bytes(c.reclaimable)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <div
-              style={{ height: Math.max(160, cats.length * 34) }}
-              role="img"
-              aria-label={t('overview.chartAria', {
-                name: cats[0]?.name ?? '',
-                size: bytes(cats[0]?.value),
-              })}
-            >
-              <ResponsiveContainer>
-                {/* In Arabic the bars grow from the right and the labels sit on the right. */}
-                <BarChart
-                  data={cats}
-                  layout="vertical"
-                  margin={
-                    rtl
-                      ? { left: 56, right: 8, top: 4, bottom: 4 }
-                      : { left: 8, right: 56, top: 4, bottom: 4 }
-                  }
-                  barCategoryGap={2}
-                >
-                  <CartesianGrid horizontal={false} stroke="var(--hair)" />
-                  <XAxis
-                    type="number"
-                    reversed={rtl}
-                    tickFormatter={(v) => bytes(v, 0)}
-                    stroke="var(--axis)"
-                    tick={{ fill: 'var(--ink-2)', fontSize: 11 }}
-                  />
-                  <YAxis
-                    type="category"
-                    dataKey="name"
-                    width={150}
-                    orientation={rtl ? 'right' : 'left'}
-                    stroke="var(--axis)"
-                    tick={{ fill: 'var(--ink-2)', fontSize: 12, textAnchor: 'end' }}
-                  />
-                  <Tooltip
-                    cursor={{ fill: 'var(--surface-2)' }}
-                    contentStyle={{
-                      background: 'var(--surface)',
-                      border: '1px solid var(--hair)',
-                      color: 'var(--ink)',
-                      borderRadius: 8,
-                    }}
-                    formatter={(v, _n, item) => [
-                      t('overview.chartTooltip', {
-                        size: bytes(Number(v)),
-                        reclaimable: bytes((item.payload as { reclaimable: number }).reclaimable),
-                      }),
-                      '',
-                    ]}
-                  />
-                  <Bar
-                    dataKey="value"
-                    fill="var(--series-1)"
-                    radius={rtl ? [4, 0, 0, 4] : [0, 4, 4, 0]}
-                    isAnimationActive={false}
-                    label={{
-                      position: rtl ? 'left' : 'right',
-                      fill: 'var(--ink-2)',
-                      fontSize: 11,
-                      formatter: (v: unknown) => bytes(Number(v), 0),
-                    }}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </Section>
-
         <Section title={t('overview.riskTitle')} description={t('overview.riskDesc')}>
           <ul className="flex flex-col gap-3">
             {risks.map((r) => {
@@ -544,6 +372,7 @@ export function Overview({ go }: { go: (page: string) => void }) {
           </div>
         </dl>
       </Section>
+      <CandidateDetails candidate={detail} onClose={() => setDetail(null)} />
     </div>
   );
 }

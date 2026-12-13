@@ -1157,6 +1157,11 @@ export class App {
     }
   }
 
+  /** The last duplicate report of this process (kept in memory only), or null. */
+  latestDuplicates(): DuplicateReport | null {
+    return this.duplicates ?? null;
+  }
+
   cancelDuplicates(): boolean {
     if (!this.duplicateRun) return false;
     this.duplicateRun.abort();

@@ -368,6 +368,10 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
           200,
           await app.findDuplicates(parse(DuplicateRequest, await readJson(req))),
         );
+      case 'GET /api/duplicates/latest': {
+        const latest = app.latestDuplicates();
+        return latest ? send(res, 200, latest) : fail(res, 404, 'none', 'No duplicate search yet');
+      }
       case 'POST /api/duplicates/cancel':
         return send(res, 200, { cancelled: app.cancelDuplicates() });
       case 'GET /api/history':

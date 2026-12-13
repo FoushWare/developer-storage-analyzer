@@ -27,7 +27,7 @@
 | SDKs & runtimes | `runtimes` | SDKs & runtimes | yes | experimental | no | on | Default or project-pinned versions are protected. Others are review-only unless the usage-confidence score is high (≥80), and even then high risk and never preselected. Xcode installs are report-only. |
 | App leftovers | `app-leftovers` | App leftovers | yes | no | no | on | Always high risk and never preselected. Only items with a high evidence score (≥80) are eligible; a name mismatch alone can never reach that. Apple, shared vendor and group folders are excluded. |
 | Device backups | `device-backups` | Device backups | yes | no | no | opt-in | Backups are protected and report-only (never selectable). Firmware files are medium risk, personal data, Trash only. |
-| Media & large files | `large-files` | Large files & archives | yes | experimental | no | opt-in | Personal data: always high risk, never preselected or bulk-selected, Trash only (permanent deletion is refused). |
+| Media & large files | `large-files` | Media & large files | yes | experimental | no | opt-in | Personal data: always high risk, never preselected or bulk-selected, Trash only (permanent deletion is refused). |
 
 ## Details
 

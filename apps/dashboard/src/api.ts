@@ -109,6 +109,14 @@ export const api = {
     request<AppRemovalReport>('POST', '/api/applications/remove', { planId, confirmation }),
   findDuplicates: (roots: string[] | undefined, minBytes: number) =>
     request<DuplicateReport>('POST', '/api/duplicates', { roots, minBytes }),
+  latestDuplicates: async () => {
+    try {
+      return await request<DuplicateReport>('GET', '/api/duplicates/latest');
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null;
+      throw e;
+    }
+  },
   cancelDuplicates: () => request<{ cancelled: boolean }>('POST', '/api/duplicates/cancel', {}),
   history: () => request<History>('GET', '/api/history'),
   clearHistory: () => request<{ cleared: boolean }>('DELETE', '/api/history'),
@@ -129,4 +137,14 @@ export const api = {
     ),
   measure: (path: string) => request<MeasureResult>('POST', '/api/fs/measure', { path }),
   reveal: (path: string) => request<{ revealed: boolean }>('POST', '/api/reveal', { path }),
+  mediaLocations: () =>
+    request<{ saved: string[]; suggestions: string[]; effective: string[] }>(
+      'GET',
+      '/api/media/locations',
+    ),
+  checkMediaLocations: (roots: string[]) =>
+    request<RootCheckResult>('POST', '/api/media/check-locations', { roots }),
+  openMedia: (id: string) => request<{ opened: boolean }>('POST', '/api/media/open', { id }),
+  /** Same-origin URL for <img>/<video>/<audio>: a candidate id of the latest scan, never a path. */
+  mediaUrl: (id: string) => `/api/media/content?${new URLSearchParams({ id, csrf })}`,
 };

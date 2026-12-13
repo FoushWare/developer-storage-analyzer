@@ -21,6 +21,7 @@ import type {
   ScanPhase,
   ScanResult,
   ScanWarning,
+  ScanMode,
   Settings,
 } from '@dsa/contracts';
 import { t } from './i18n';
@@ -111,7 +112,18 @@ interface Store {
   setTheme(t: 'system' | 'light' | 'dark'): void;
   setError(e: string | null): void;
   refresh(): Promise<Settings>;
-  startScan(roots: string[], categories: string[]): Promise<void>;
+  startScan(
+    roots: string[],
+    categories: string[],
+    opts?: { mode?: ScanMode; mediaRoots?: string[] },
+  ): Promise<void>;
+  /** The cleanup review dialog (opened from the selection bar or the Cleanup page). */
+  reviewOpen: boolean;
+  openReview(): void;
+  closeReview(): void;
+  /** Selected items a newer scan no longer found or no longer allows (dropped from the selection). */
+  staleDropped: number;
+  dismissStale(): void;
   /** Start a new scan with the launch scope (Rescan). */
   rescan(): Promise<void>;
   cancelScan(): Promise<void>;
@@ -153,6 +165,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [launch, setLaunch] = useState<AutoScanStatus | null>(null);
   const [lateCancel, setLateCancel] = useState<string | null>(null);
   const [excluded, setExcluded] = useState<Set<string>>(loadExcluded);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [staleDropped, setStaleDropped] = useState(0);
   const settingsRef = useRef<Settings | null>(null);
   settingsRef.current = settings;
   const [themeOverride, setThemeOverride] = useState(false);
@@ -197,7 +211,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setScan(r);
     const present = new Set(r?.candidates.map((c) => c.id) ?? []);
     if (r && prev && prev.scanId === r.scanId) {
-      setSel((sel) => new Set([...sel].filter((id) => present.has(id))));
+      setSel((sel) => {
+        const kept = [...sel].filter((id) => present.has(id));
+        if (kept.length < sel.size) setStaleDropped(sel.size - kept.length);
+        return kept.length === sel.size ? sel : new Set(kept);
+      });
       return;
     }
     const stored = r ? loadSessionSelection(r.scanId) : null;
@@ -211,10 +229,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // from another tab) arrives, as long as the new scan still finds them eligible.
       const prevRec = recommendedIds(prev);
       const eligible = new Set(r?.candidates.filter((c) => c.eligible).map((c) => c.id) ?? []);
-      setSel(
-        (sel) =>
-          new Set([...base, ...[...sel].filter((id) => !prevRec.has(id) && eligible.has(id))]),
-      );
+      setSel((sel) => {
+        const mine = [...sel].filter((id) => !prevRec.has(id));
+        const kept = mine.filter((id) => eligible.has(id));
+        // Revalidated against the new scan: hand-picked items it no longer finds (or no
+        // longer allows) leave the selection, and the selection bar says how many.
+        if (kept.length < mine.length) setStaleDropped(mine.length - kept.length);
+        return new Set([...base, ...kept]);
+      });
     }
     setPlan(null); // a new scan invalidates any plan made from the previous one
   }, []);
@@ -400,12 +422,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       setError,
       refresh,
-      async startScan(roots, categories) {
+      reviewOpen,
+      openReview() {
+        setReviewOpen(true);
+      },
+      closeReview() {
+        setReviewOpen(false);
+      },
+      staleDropped,
+      dismissStale() {
+        setStaleDropped(0);
+      },
+      async startScan(roots, categories, opts) {
         setError(null);
         try {
           const { scanId } = await api.startScan({
-            roots: roots.length ? roots : undefined,
-            categories: categories.length ? (categories as never) : undefined,
+            roots: roots.length && opts?.mode !== 'media' ? roots : undefined,
+            categories:
+              categories.length && opts?.mode !== 'media' ? (categories as never) : undefined,
+            mode: opts?.mode,
+            mediaRoots: opts?.mediaRoots?.length ? opts.mediaRoots : undefined,
           });
           showLive(scanId);
           setReport(null);
@@ -503,6 +539,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       report,
       error,
       theme,
+      reviewOpen,
+      staleDropped,
       refresh,
       refreshHistory,
       excludeRecommended,

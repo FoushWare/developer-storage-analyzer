@@ -185,9 +185,12 @@ describe('server texts', () => {
 
 describe('safety wording', () => {
   it('the typed confirmation word stays "delete" in every language', () => {
+    // The typed confirmation lives in the cleanup review dialog (#103).
+    const review = fs.readFileSync(path.join(DASHBOARD, 'components/CleanupReview.tsx'), 'utf8');
+    expect(review).toContain("const CONFIRM_WORD = 'delete';");
+    expect(review.match(/=== CONFIRM_WORD/g)?.length).toBe(1);
     const cleanup = fs.readFileSync(path.join(DASHBOARD, 'pages/Cleanup.tsx'), 'utf8');
-    expect(cleanup).toContain("const CONFIRM_WORD = 'delete';");
-    expect(cleanup.match(/=== CONFIRM_WORD/g)?.length).toBe(2);
+    expect(cleanup).not.toMatch(/CONFIRM_WORD/);
     expect(translate('ar', 'cleanup.typeAria', { word: 'delete' })).toContain('delete');
   });
 
