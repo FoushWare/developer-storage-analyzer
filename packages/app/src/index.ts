@@ -72,6 +72,17 @@ export interface AppOptions {
   caskroomDirs?: readonly string[];
 }
 
+/** Opt-in scanners that list personal files: only Media & Personal or Full scans run them. */
+export const PERSONAL_SCANNERS: readonly string[] = ['large-files', 'device-backups'];
+
+/** Media files the dashboard may preview or open: always one file of the latest scan. */
+export interface MediaTarget {
+  path: string;
+  size: number;
+  extension: string;
+  kind: string;
+}
+
 /** Warning added when Cancel reaches a scan that had already finished. */
 export const LATE_CANCEL_MESSAGE =
   'Cancel arrived after the scan had finished, so it was not applied. These results are complete.';
@@ -197,6 +208,14 @@ export class App {
       next.scanRoots = check.effective;
     } else {
       next.scanRoots = next.scanRoots.map((r) => this.resolveSettingsPath(r));
+    }
+    if (patch.mediaRoots) {
+      const check = await this.checkMediaRoots(patch.mediaRoots);
+      const bad = check.roots.find((r) =>
+        ['invalid', 'blocked', 'not-directory', 'symlink'].includes(r.status),
+      );
+      if (bad) throw new AppError('invalid-path', `"${bad.input}": ${bad.message}`);
+      next.mediaRoots = check.effective;
     }
     next.exclusions = next.exclusions.map((r) => this.resolveSettingsPath(r));
     await this.settingsStore.save(next);
@@ -337,6 +356,80 @@ export class App {
         ['invalid', 'blocked', 'not-directory', 'symlink'].includes(r.status),
       ),
     };
+  }
+
+  /**
+   * Media locations (#104): checked like scan roots, but stricter. A media location must
+   * be a specific folder: never the home folder or anything above it, never Library, the
+   * Trash, a hidden folder or a system location. External drives (/Volumes/…) are fine.
+   * Overlapping entries collapse to the outer folder so no file is counted twice.
+   */
+  async checkMediaRoots(inputs: readonly string[]): Promise<RootCheckResult> {
+    const base = await this.checkScanRoots(inputs, inputs);
+    const home = this.platform.homeDir;
+    const protectedInHome = [path.join(home, 'Library'), path.join(home, '.Trash')];
+    for (const r of base.roots) {
+      if (!r.path || r.status === 'blocked' || r.status === 'invalid') continue;
+      const rel = path.relative(home, r.path);
+      const hidden =
+        isWithin(r.path, home) && rel.split(path.sep).some((seg) => seg.startsWith('.'));
+      if (r.sensitivity === 'broad') {
+        r.status = 'blocked';
+        r.message = 'Too broad for a media location: choose specific folders such as Movies.';
+      } else if (hidden || protectedInHome.some((x) => isWithin(r.path!, x))) {
+        r.status = 'blocked';
+        r.message = 'Library, the Trash and hidden folders are never scanned for media.';
+      }
+    }
+    const effective = base.effective.filter((p) =>
+      base.roots.some((r) => r.path === p && !['blocked', 'invalid'].includes(r.status)),
+    );
+    return {
+      ...base,
+      effective,
+      needsConfirmation: false,
+      hasErrors: base.roots.some((r) =>
+        ['invalid', 'blocked', 'not-directory', 'symlink'].includes(r.status),
+      ),
+    };
+  }
+
+  /** The media locations a media scan lists: chosen ones, else the 0.3.0 default folders. */
+  async mediaRoots(settings?: Settings, requested?: readonly string[]): Promise<string[]> {
+    const s = settings ?? (await this.getSettings());
+    const inputs = requested?.length
+      ? requested
+      : s.mediaRoots.length
+        ? s.mediaRoots
+        : ['Downloads', 'Desktop', 'Documents', 'Movies'].map((f) =>
+            path.join(this.platform.homeDir, f),
+          );
+    const check = await this.checkMediaRoots(inputs);
+    if (requested?.length) {
+      const bad = check.roots.find((r) =>
+        ['invalid', 'blocked', 'not-directory', 'symlink'].includes(r.status),
+      );
+      if (bad) throw new AppError('invalid-path', `"${bad.input}": ${bad.message}`);
+    }
+    // Present folders only: a missing one (unplugged drive) is skipped for this scan.
+    return check.effective.filter((p) =>
+      check.roots.some((r) => r.path === p && r.status === 'ok'),
+    );
+  }
+
+  /** Standard media folders that exist, for the scan-mode picker. */
+  async mediaFolderSuggestions(): Promise<string[]> {
+    const out: string[] = [];
+    for (const f of ['Downloads', 'Desktop', 'Documents', 'Movies', 'Pictures', 'Music']) {
+      const p = path.join(this.platform.homeDir, f);
+      try {
+        const st = await fs.lstat(p);
+        if (st.isDirectory() && !st.isSymbolicLink()) out.push(p);
+      } catch {
+        /* absent */
+      }
+    }
+    return out;
   }
 
   /**
@@ -534,11 +627,40 @@ export class App {
     },
   ): Promise<{ scanId: string; done: Promise<ScanResult> }> {
     const settings = await this.getSettings();
-    const roots = opts.launch
-      ? opts.launch.roots
-      : req.roots?.length
-        ? req.roots.map((r) => this.resolveUserPath(r))
-        : await this.defaultRoots(settings);
+    const mode = opts.launch ? 'developer' : (req.mode ?? null);
+    // Media & Personal scans list only the media locations: no project discovery.
+    const roots =
+      mode === 'media'
+        ? []
+        : opts.launch
+          ? opts.launch.roots
+          : req.roots?.length
+            ? req.roots.map((r) => this.resolveUserPath(r))
+            : await this.defaultRoots(settings);
+    const wantsMedia =
+      mode === 'media' ||
+      mode === 'full' ||
+      (mode === null && settings.enabledScanners.includes('large-files')) ||
+      Boolean(req.scanners?.includes('large-files'));
+    const media = wantsMedia
+      ? {
+          roots: await this.mediaRoots(settings, req.mediaRoots),
+          minBytes: settings.mediaMinBytes,
+        }
+      : undefined;
+    const enabledScanners = opts.launch
+      ? []
+      : mode === 'developer'
+        ? settings.enabledScanners.filter((id) => !PERSONAL_SCANNERS.includes(id))
+        : mode === 'full'
+          ? [...new Set([...settings.enabledScanners, 'large-files'])]
+          : settings.enabledScanners;
+    const scannerIds =
+      mode === 'media' && !req.scanners?.length
+        ? PERSONAL_SCANNERS.filter(
+            (id) => id === 'large-files' || settings.enabledScanners.includes(id),
+          )
+        : req.scanners;
     for (const s of req.scanners ?? [])
       if (!this.registry.has(s)) throw new AppError('unknown-scanner', `Unknown scanner: ${s}`);
     const controller = new AbortController();
@@ -555,10 +677,14 @@ export class App {
       toolVersion: this.toolVersion,
       roots,
       exclusions,
-      categories: req.categories,
-      scannerIds: req.scanners,
+      categories: mode === 'media' ? undefined : req.categories,
+      scannerIds,
       disabledScanners: settings.disabledScanners,
-      enabledScanners: opts.launch ? [] : settings.enabledScanners,
+      enabledScanners,
+      modeExcluded: mode === 'developer' ? [...PERSONAL_SCANNERS] : undefined,
+      media,
+      mediaExclusions: settings.exclusions,
+      mode,
       concurrency: settings.concurrency,
       signal: controller.signal,
       onEvent: (e) => {
@@ -788,7 +914,43 @@ export class App {
     if (!scan) return false;
     const known =
       scan.candidates.some((c) => c.path === p) || scan.projects.some((x) => x.root === p);
-    return known && [this.platform.homeDir, ...scan.roots].some((r) => isWithin(p, r));
+    return (
+      known &&
+      [this.platform.homeDir, ...scan.roots, ...scan.mediaRoots].some((r) => isWithin(p, r))
+    );
+  }
+
+  // ------------------------------------------------------------ media previews (#105)
+
+  /**
+   * The file behind a media preview or "Open": only a personal media file of the latest
+   * scan, looked up by candidate id (never a path from the request). Re-checked now:
+   * still a regular file (not a link) at a canonical path with no linked parent folder,
+   * inside the home folder or an authorised media location.
+   */
+  async mediaTarget(candidateId: string): Promise<MediaTarget> {
+    const scan = await this.getLastScan();
+    const c = scan?.candidates.find((x) => x.id === candidateId);
+    if (!scan || !c || !c.personalData || c.kind !== 'file' || !c.path || !c.media)
+      throw new AppError('unknown-item', 'Not a media file of the latest scan', 404);
+    const roots = [this.platform.homeDir, ...scan.mediaRoots];
+    if (!roots.some((r) => isWithin(c.path!, r) && c.path !== r))
+      throw new AppError('unknown-item', 'Not a media file of the latest scan', 404);
+    let st;
+    try {
+      st = await fs.lstat(c.path);
+    } catch {
+      throw new AppError('not-found', 'This file no longer exists', 404);
+    }
+    if (!st.isFile()) throw new AppError('not-a-file', 'Not a regular file', 409);
+    try {
+      if ((await fs.realpath(c.path)) !== c.path)
+        throw new AppError('invalid-path', 'The path goes through a link', 409);
+    } catch (err) {
+      if (err instanceof AppError) throw err;
+      throw new AppError('not-found', 'This file no longer exists', 404);
+    }
+    return { path: c.path, size: st.size, extension: c.media.extension, kind: c.media.kind };
   }
 
   // ------------------------------------------------------------ file explorer (read-only)

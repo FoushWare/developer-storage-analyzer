@@ -106,3 +106,32 @@ export async function revealPath(
 
   return { ok: false, code: 'unsupported', message: 'Reveal is not available on this platform' };
 }
+
+/**
+ * "Open with default app" for a personal media file or document (#105). The caller has
+ * already checked that the file is a media item of the latest scan and that its kind may
+ * be opened (never installers, archives, scripts or apps). One argv element, no shell.
+ */
+export async function openWithDefaultApp(
+  platform: Platform,
+  target: string,
+  runner: CommandRunner,
+): Promise<RevealOutcome> {
+  if (CONTROL.test(target) || !path.isAbsolute(target))
+    return { ok: false, code: 'invalid-path', message: 'Invalid path' };
+  if (platform === 'darwin') {
+    const r = await runner.run('/usr/bin/open', [target], { timeoutMs: TIMEOUT_MS });
+    return r.exitCode === 0
+      ? { ok: true }
+      : { ok: false, code: 'reveal-failed', message: 'Could not open the file' };
+  }
+  if (platform === 'linux') {
+    const xdg = await runner.which('xdg-open');
+    if (xdg) {
+      const r = await runner.run(xdg, [target], { timeoutMs: TIMEOUT_MS });
+      if (r.exitCode === 0) return { ok: true };
+    }
+    return { ok: false, code: 'reveal-failed', message: 'Could not open the file' };
+  }
+  return { ok: false, code: 'unsupported', message: 'Opening files is not available here' };
+}

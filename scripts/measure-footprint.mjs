@@ -139,9 +139,7 @@ if (BROWSER) {
     await page.getByRole('heading', { level: 1 }).waitFor();
     const firstPageMs = Math.round(performance.now() - t0);
     const transferred = await page.evaluate(() =>
-      performance
-        .getEntriesByType('resource')
-        .reduce((a, e) => a + (e.encodedBodySize || 0), 0),
+      performance.getEntriesByType('resource').reduce((a, e) => a + (e.encodedBodySize || 0), 0),
     );
     runs.push({ firstPageMs, rssMb: await rssMb(d.child.pid), resourceBytes: transferred });
     await page.close();

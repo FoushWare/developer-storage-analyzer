@@ -36,6 +36,7 @@ function cand(over: Partial<Candidate> = {}): Candidate {
     personalData: false,
     confidence: null,
     artifactKind: 'dependencies',
+    media: null,
     recommendation: { recommended: false, reason: '' },
     ...over,
   };

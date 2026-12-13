@@ -46,6 +46,14 @@ export interface ScanOptions {
   signal?: AbortSignal;
   onEvent?: (event: ScanEvent) => void;
   scanId?: string;
+  /** Media locations and minimum size for the media scanner (media and full modes). */
+  media?: { roots: string[]; minBytes: number };
+  /** Personal exclusions for the media scanner (user exclusions only). */
+  mediaExclusions?: string[];
+  /** Scanners left out by the scan mode (reported as not part of this scan). */
+  modeExcluded?: string[];
+  /** Scan mode, recorded on the result. */
+  mode?: ScanResult['mode'];
 }
 
 const MAX_WARNINGS = 500;
@@ -92,6 +100,14 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
       durationMs: 0,
     };
     if (opts.scannerIds?.length && !opts.scannerIds.includes(def.id)) continue;
+    if (opts.modeExcluded?.includes(def.id)) {
+      statuses.set(def.id, {
+        ...base,
+        status: 'disabled',
+        message: 'Not part of this scan mode',
+      });
+      continue;
+    }
     if (opts.categories?.length && !opts.categories.includes(def.category)) continue;
     if (!def.platforms.includes(opts.platform.platform)) {
       statuses.set(def.id, {
@@ -153,6 +169,13 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
     signal,
     home: (...s) => path.join(opts.platform.homeDir, ...s),
     warn: (w) => warn({ ...w, scannerId: w.scannerId ?? def.id }),
+    media: opts.media,
+    isExcluded: (p) => mediaExclusions.some((e) => isWithin(p, e)),
+    onDirectory: (d) => {
+      directoriesVisited++;
+      currentPath = d;
+      progress();
+    },
     exists: async (p) => {
       try {
         const st = await fs.lstat(p);
@@ -177,6 +200,7 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
     },
   });
 
+  const mediaExclusions = (opts.mediaExclusions ?? []).map((e) => normalizeAbsolute(e));
   const raws: RawCandidate[] = [];
   let projects: DetectedProject[] = [];
   let status: ScanResult['status'] = 'completed';
@@ -385,6 +409,7 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
         confidence: raw.confidence ?? null,
         artifactKind: raw.artifactKind ?? null,
         recommendation: { recommended: false, reason: 'Decided when the scan finishes' },
+        media: raw.media ?? null,
       };
     }
     phase('done');
@@ -437,6 +462,8 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
     warningCount,
     totals: computeTotals(candidates),
     stats: { directoriesVisited, filesVisited },
+    mode: opts.mode ?? null,
+    mediaRoots: opts.media?.roots ?? [],
   };
   emit({ type: 'scan-finished', scanId, status, durationMs: result.durationMs });
   return result;
@@ -460,8 +487,18 @@ export function dedupe(raws: RawCandidate[], warn?: (w: ScanWarning) => void): R
   }
   const sorted = [...byPath.values()].sort((a, b) => a.path!.length - b.path!.length);
   const kept: RawCandidate[] = [];
+  // Ancestor lookup (O(items × depth)) instead of comparing every pair: a media scan can
+  // return thousands of files.
+  const keptByPath = new Map<string, RawCandidate>();
+  const parentOf = (p: string): RawCandidate | undefined => {
+    for (let d = path.dirname(p); ; d = path.dirname(d)) {
+      const k = keptByPath.get(d);
+      if (k && isStrictlyWithin(p, d)) return k;
+      if (path.dirname(d) === d) return undefined;
+    }
+  };
   for (const r of sorted) {
-    const parent = kept.find((k) => isStrictlyWithin(r.path!, k.path!));
+    const parent = parentOf(r.path!);
     if (parent) {
       warn?.({
         code: 'other',
@@ -472,6 +509,7 @@ export function dedupe(raws: RawCandidate[], warn?: (w: ScanWarning) => void): R
       continue;
     }
     kept.push(r);
+    keptByPath.set(r.path!, r);
   }
   return [...kept, ...natives];
 }
