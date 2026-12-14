@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./media": "./src/media.ts",
     "./redact": "./src/redact.ts",
     "./selection": "./src/selection.ts",
     "./trends": "./src/trends.ts"

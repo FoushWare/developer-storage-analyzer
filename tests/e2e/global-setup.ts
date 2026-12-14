@@ -28,6 +28,27 @@ export default async function globalSetup() {
   const bin = path.join(fx.root, 'bin');
   await fs.mkdir(bin, { recursive: true });
   await fs.writeFile(path.join(bin, 'mdls'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  // Media for the Media & files page (#104, #105): a real 1×1 PNG padded past the 1 MB
+  // minimum (browsers ignore bytes after the image end), an exact copy, a recording the
+  // browser cannot decode, and an old document.
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  const padded = Buffer.concat([png, Buffer.alloc(1_400_000, 7)]);
+  await fs.mkdir(path.join(fx.home, 'Pictures'), { recursive: true });
+  await fs.writeFile(path.join(fx.home, 'Pictures', 'sunset.png'), padded);
+  await fs.writeFile(path.join(fx.home, 'Pictures', 'sunset copy.png'), padded);
+  await fs.mkdir(path.join(fx.home, 'Movies'), { recursive: true });
+  await fs.writeFile(
+    path.join(fx.home, 'Movies', 'Screen Recording 2026-11-02 at 10.15.00.mov'),
+    Buffer.alloc(2_000_000, 3),
+  );
+  const oldDoc = path.join(fx.home, 'Documents', 'report-2019.pdf');
+  await fs.mkdir(path.dirname(oldDoc), { recursive: true });
+  await fs.writeFile(oldDoc, Buffer.alloc(1_100_000, 5));
+  const threeYears = new Date(Date.now() - 3 * 365 * 86_400_000);
+  await fs.utimes(oldDoc, threeYears, threeYears);
   const cli = path.resolve('dist/package/dist/cli.js');
   const child = spawn(process.execPath, [cli, 'dashboard', '--no-open', '--port', '0'], {
     env: {

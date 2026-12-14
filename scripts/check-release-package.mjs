@@ -5,8 +5,9 @@
 //   node scripts/check-release-package.mjs <tarball.tgz> --version <v> --dist-tag <tag>
 //
 // Checks, without network access:
-//   - the file list is exactly the allowlist: fixed files, one hashed dashboard .js and
-//     .css, and optional README images (WebP only, size-capped) under docs/images/readme/
+//   - the file list is exactly the allowlist: fixed files, one hashed dashboard entry .js
+//     and .css, a bounded number of hashed lazy-loaded page chunks (.js only), and optional
+//     README images (WebP only, size-capped) under docs/images/readme/
 //   - package.json: name, version, MIT license, no install scripts, no runtime
 //     dependencies, publishConfig.tag = beta for a beta release and latest (or unset)
 //     for a latest release, so a stable publish can never inherit the beta tag
@@ -30,6 +31,9 @@ const FIXED_FILES = [
   'package/package.json',
 ];
 const DASHBOARD_ASSET = /^package\/dist\/dashboard\/assets\/index-[A-Za-z0-9_-]+\.(js|css)$/;
+/** Lazy-loaded page chunks emitted by Vite code splitting (0.4.0): `<Name>-<hash>.js`. */
+const DASHBOARD_CHUNK = /^package\/dist\/dashboard\/assets\/[A-Z][A-Za-z0-9]*-[A-Za-z0-9_-]+\.js$/;
+export const MAX_DASHBOARD_CHUNKS = 24;
 const README_IMAGE = /^package\/docs\/images\/readme\/[a-z0-9][a-z0-9-]*\.webp$/;
 export const MAX_IMAGE_BYTES = 256 * 1024;
 export const MAX_IMAGES_TOTAL_BYTES = 1536 * 1024;
@@ -52,7 +56,12 @@ export async function checkReleasePackage(tarball, { version, distTag }) {
 
   // 1. File list.
   for (const f of files)
-    if (!FIXED_FILES.includes(f) && !DASHBOARD_ASSET.test(f) && !README_IMAGE.test(f))
+    if (
+      !FIXED_FILES.includes(f) &&
+      !DASHBOARD_ASSET.test(f) &&
+      !DASHBOARD_CHUNK.test(f) &&
+      !README_IMAGE.test(f)
+    )
       fail(`unexpected file in the package: ${f}`);
   for (const f of FIXED_FILES) if (!files.includes(f)) fail(`missing ${f}`);
   const assets = files.filter((f) => DASHBOARD_ASSET.test(f));
@@ -62,6 +71,9 @@ export async function checkReleasePackage(tarball, { version, distTag }) {
     !assets.some((f) => f.endsWith('.css'))
   )
     fail(`expected one dashboard .js and one .css, found: ${assets.join(', ') || 'none'}`);
+  const chunks = files.filter((f) => DASHBOARD_CHUNK.test(f));
+  if (chunks.length > MAX_DASHBOARD_CHUNKS)
+    fail(`too many dashboard chunks: ${chunks.length} > ${MAX_DASHBOARD_CHUNKS}`);
   for (const f of files) if (FORBIDDEN_FILE.test(f)) fail(`media, environment or key file: ${f}`);
 
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dsa-release-check-'));

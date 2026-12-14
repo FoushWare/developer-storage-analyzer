@@ -6,6 +6,7 @@
  * TypeScript type is derived from it. Nothing in this package touches the filesystem.
  */
 import { z } from 'zod';
+import { MEDIA_KINDS } from './media.ts';
 
 export const SCHEMA_VERSION = 1 as const;
 
@@ -66,7 +67,7 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   ai: 'AI tools & models',
   runtimes: 'SDKs & runtimes',
   'app-leftovers': 'App leftovers',
-  'large-files': 'Large files & archives',
+  'large-files': 'Media & large files',
   backups: 'Device backups',
   other: 'Other',
 };
@@ -166,6 +167,14 @@ export const Candidate = z.object({
   recommendation: z
     .object({ recommended: z.boolean(), reason: z.string() })
     .default({ recommended: false, reason: 'Not evaluated by this version' }),
+  /**
+   * Media & Large Files (personal files only): kind from the file name and its lower-case
+   * extension. Contents are never read to decide it. Null for everything else.
+   */
+  media: z
+    .object({ kind: z.enum(MEDIA_KINDS), extension: z.string().max(16) })
+    .nullable()
+    .default(null),
 });
 export type Candidate = z.infer<typeof Candidate>;
 
@@ -250,6 +259,14 @@ export type Totals = z.infer<typeof Totals>;
 export const ScanStatus = z.enum(['running', 'completed', 'cancelled', 'failed']);
 export type ScanStatus = z.infer<typeof ScanStatus>;
 
+/**
+ * developer: projects, dependencies, caches, SDKs and tools (no personal files).
+ * media: opt-in personal files, media, downloads, archives and large files in the
+ * authorised media locations only. full: both.
+ */
+export const ScanMode = z.enum(['developer', 'media', 'full']);
+export type ScanMode = z.infer<typeof ScanMode>;
+
 export const ScanResult = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   scanId: z.string(),
@@ -271,6 +288,10 @@ export const ScanResult = z.object({
   warningCount: z.number().int().nonnegative(),
   totals: Totals,
   stats: z.object({ directoriesVisited: z.number(), filesVisited: z.number() }),
+  /** Scan mode requested (absent: a scan from an older version or the CLI default). */
+  mode: ScanMode.nullable().default(null),
+  /** Media locations the media scan was authorised to list (empty when none ran). */
+  mediaRoots: z.array(z.string()).default([]),
 });
 export type ScanResult = z.infer<typeof ScanResult>;
 
@@ -280,6 +301,10 @@ export const ScanRequest = z.object({
   scanners: z.array(z.string()).optional(),
   /** `launch`: the launch-scan scope (default developer locations, no opt-in scanners). */
   scope: z.enum(['launch']).optional(),
+  /** Scan mode. Media and full scans are an explicit opt-in to list personal files. */
+  mode: ScanMode.optional(),
+  /** Media locations for this scan (default: the saved media locations). */
+  mediaRoots: z.array(z.string().min(1).max(4096)).max(32).optional(),
 });
 export type ScanRequest = z.infer<typeof ScanRequest>;
 
@@ -481,6 +506,13 @@ export const Settings = z.object({
   autoScanOnLaunch: z.boolean().default(true),
   /** Preselect the "Recommended cleanup" items (verified low risk only) after a scan. */
   recommendSelection: z.boolean().default(true),
+  /**
+   * Folders the Media & Personal scan may list (absolute or ~/…). Empty: Downloads,
+   * Desktop, Documents and Movies. Never the home folder itself, Library or system folders.
+   */
+  mediaRoots: z.array(z.string().min(1)).max(32).default([]),
+  /** Smallest media file (photos, videos, audio, documents) the media scan lists. */
+  mediaMinBytes: z.number().int().min(100_000).max(10_000_000_000).default(1_000_000),
 });
 export type Settings = z.infer<typeof Settings>;
 
@@ -874,6 +906,7 @@ export const BETA_DISABLED_NATIVE_ADAPTERS: readonly string[] = Object.freeze([
 export const OLLAMA_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\-/]*(:[A-Za-z0-9._-]+)?$/;
 
 export { redactPath } from './redact.ts';
+export * from './media.ts';
 export { isStrictlyInside, outermostOnly, selectionEstimate } from './selection.ts';
 
 // ---------------------------------------------------------------- file browser

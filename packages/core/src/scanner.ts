@@ -2,6 +2,7 @@ import type {
   Candidate,
   Category,
   CleanupMethod,
+  MediaKind,
   NativeCommand,
   Platform,
   RiskLevel,
@@ -43,6 +44,8 @@ export interface RawCandidate {
   confidence?: { score: number; label: 'low' | 'medium' | 'high' } | null;
   /** Scanner-private metadata passed from `scan` to `refine`; never exported. */
   meta?: Record<string, string | number | boolean | null>;
+  /** Media & Large Files kind (personal files only). */
+  media?: { kind: MediaKind; extension: string } | null;
 }
 
 export interface ScanContext {
@@ -54,6 +57,14 @@ export interface ScanContext {
   warn(w: Omit<ScanWarning, 'scannerId'> & { scannerId?: string | null }): void;
   /** Check whether a path exists (lstat, never follows links); returns kind or null. */
   exists(p: string): Promise<'directory' | 'file' | 'symlink' | 'other' | null>;
+  /** Media locations this scan is authorised to list (media and full scans only). */
+  media?: { roots: readonly string[]; minBytes: number };
+  /** True for paths under a user exclusion (subtrees are skipped, never listed). */
+  isExcluded?(p: string): boolean;
+  /** Report a folder a scanner listed, for real progress (counts and current path). */
+  onDirectory?(p: string): void;
+  /** Report how many file entries a scanner looked at (metadata only), for the scan stats. */
+  onFiles?(count: number): void;
 }
 
 /** Context handed to project-artifact rules for each directory child of a project. */

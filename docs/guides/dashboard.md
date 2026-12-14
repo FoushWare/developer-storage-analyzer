@@ -45,17 +45,30 @@ The Overview keeps five figures apart: **1 Storage discovered**, **2 Estimated r
 
 ## Pages
 
-| Page     | What it does                                                                                                                                                                                      |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Overview | Disk capacity, estimated reclaimable space, storage by category (chart with table view), risk distribution, largest items, recent cleanups                                                        |
-| Scan     | Choose roots and categories, start or cancel a scan, live progress, warnings and per-scanner status                                                                                               |
-| Explorer | Two tabs. **Cleanup candidates**: search, filter by category/risk/size, sort, group, storage map, item details, Reveal in Finder (macOS). **Files & folders**: read-only file browser (see below) |
-| Projects | Detected projects with their artifacts, risk, reclaimable size, item details and a "Browse files" shortcut                                                                                        |
-| Cleanup  | Review selection, choose Trash or permanent deletion, build an immutable plan, acknowledge high-risk and permanent actions, dry run, confirm and see per-item results                             |
-| History  | Past scans and cleanups, export as JSON (full or redacted), clear history                                                                                                                         |
-| Settings | Scan roots, exclusions, disabled scanners, concurrency, theme, retention, default cleanup mode                                                                                                    |
+| Page          | What it does                                                                                                                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview      | Disk bar (developer, personal, used but not analysed, free), seven storage figures, the storage map sunburst with breadcrumbs and a synced list (tri-state group checkboxes), risk distribution, largest items, recent cleanups |
+| Scan          | Choose a mode (Developer, Media & Personal, Full), roots and categories or media locations, start or cancel a scan, live progress, warnings and per-scanner status                                                              |
+| Explorer      | Two tabs. **Cleanup candidates**: search, filter by category/risk/size, sort, group, storage map, item details, Reveal in Finder (macOS). **Files & folders**: read-only file browser (see below)                               |
+| Projects      | Detected projects with their artifacts, risk, reclaimable size, item details and a "Browse files" shortcut                                                                                                                      |
+| Media & files | Opt-in personal media from the chosen locations: kinds, filters, grid/list, local previews, Reveal, Open, Copy path, exact duplicates; Trash only, never preselected                                                            |
+| Cleanup       | Review the selection, then the review dialog: immutable plan, Trash or permanent deletion (typed DELETE), high-risk acknowledgement, dry run, confirm; per-item results                                                         |
+| History       | Past scans and cleanups, export as JSON (full or redacted), clear history                                                                                                                                                       |
+| Settings      | Scan roots, exclusions, disabled scanners, concurrency, theme, retention, default cleanup mode                                                                                                                                  |
 
 ![Overview](../screenshots/overview-light.png)
+
+### Selection bar and review dialog
+
+What you select is kept per scan across pages, filters, views and reloads. A bar at the bottom of every page (except Cleanup) shows the count, estimate, categories and how many personal files are included, with **Clear**, **View list** (remove single items) and **Review and clean up…**. If a newer scan no longer finds a selected item, or no longer allows it, the item is dropped and the bar says how many.
+
+The review dialog is the only way to start a cleanup. It creates the immutable plan when it opens, shows items, estimate, categories and method, a risk summary, an expandable item list, warnings and rejected items, and offers a dry run. Move to Trash is the default; the dialog says the space is freed only when you empty the Trash. Permanent deletion needs **DELETE** typed inside the dialog (the word is English in every language) and never applies to personal files. Escape closes the dialog and focus returns to the button that opened it; while a cleanup runs the dialog is locked and offers **Stop after current action**.
+
+### Media & files
+
+Run a **Media & Personal** or **Full** scan from the Scan page and choose the media locations (Downloads, Desktop, Documents, Movies, Pictures, Music, or any folder or external drive you add). The home folder itself, Library, the Trash and hidden folders are refused. The scan reads names and sizes only; it skips links, hard-linked files, bundles and `node_modules`.
+
+The page groups files by kind and filters by size (50 MB to 5 GB, or custom), format, modified date, folder, duplicates (after **Find exact duplicates**) and selection, with five sorts, a grid and a list. Lists are windowed, so tens of thousands of files stay fast. Thumbnails and previews are made in the browser from the local server, which streams a file by its id in the latest scan, never by path, in a sandboxed response. Formats the browser cannot decode (HEIC in Chromium, RAW, documents) show an icon. **Open with default app** is refused for installers, archives and disk images.
 
 ## Growth trends
 

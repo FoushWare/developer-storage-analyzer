@@ -1,24 +1,35 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useStore } from './store';
 import { Overview } from './pages/Overview';
 import { Scan } from './pages/Scan';
-import { Explorer } from './pages/Explorer';
-import { Projects } from './pages/Projects';
-import { Personal } from './pages/Personal';
 import { Cleanup } from './pages/Cleanup';
-import { HistoryPage } from './pages/History';
-import { Applications } from './pages/Applications';
-import { Duplicates } from './pages/Duplicates';
-import { SettingsPage } from './pages/SettingsPage';
 import { Notice } from './components/ui';
+import { SelectionBar } from './components/SelectionBar';
+import { CleanupReview } from './components/CleanupReview';
 import { LanguageSwitch, useT, type MessageKey } from './i18n';
+
+// Pages other than Overview, Scan and Cleanup load on first visit, so the first screen
+// downloads and parses less JavaScript (charts live only in Explorer and History).
+const Explorer = lazy(() => import('./pages/Explorer').then((m) => ({ default: m.Explorer })));
+const Projects = lazy(() => import('./pages/Projects').then((m) => ({ default: m.Projects })));
+const Media = lazy(() => import('./pages/Media').then((m) => ({ default: m.Media })));
+const HistoryPage = lazy(() => import('./pages/History').then((m) => ({ default: m.HistoryPage })));
+const Applications = lazy(() =>
+  import('./pages/Applications').then((m) => ({ default: m.Applications })),
+);
+const Duplicates = lazy(() =>
+  import('./pages/Duplicates').then((m) => ({ default: m.Duplicates })),
+);
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
 
 const PAGES = [
   ['overview', 'nav.overview'],
   ['scan', 'nav.scan'],
   ['explorer', 'nav.explorer'],
   ['projects', 'nav.projects'],
-  ['personal', 'nav.personal'],
+  ['media', 'nav.media'],
   ['applications', 'nav.applications'],
   ['duplicates', 'nav.duplicates'],
   ['cleanup', 'nav.cleanup'],
@@ -29,7 +40,9 @@ type Page = (typeof PAGES)[number][0];
 
 function usePage(): [Page, (p: string) => void] {
   const read = () => {
-    const h = location.hash.replace('#/', '') as Page;
+    const raw = location.hash.replace('#/', '');
+    // Old links to the personal files page open Media & files, which replaced it.
+    const h = (raw === 'personal' ? 'media' : raw) as Page;
     return PAGES.some(([k]) => k === h) ? h : 'overview';
   };
   const [page, setPage] = useState<Page>(read);
@@ -100,12 +113,8 @@ export function App() {
             key={k}
             href={`#/${k}`}
             aria-current={page === k ? 'page' : undefined}
-            className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium"
-            style={
-              page === k
-                ? { background: 'var(--surface-2)', color: 'var(--ink)' }
-                : { color: 'var(--ink-2)' }
-            }
+            className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium ${page === k ? 'nav-active' : ''}`}
+            style={page === k ? undefined : { color: 'var(--ink-2)' }}
           >
             {t(label)}
             {k === 'cleanup' && selection.size > 0 && (
@@ -158,17 +167,21 @@ export function App() {
           </div>
         )}
         <h1 className="mb-4 text-xl font-semibold">{pageTitle}</h1>
-        {page === 'overview' && <Overview go={go} />}
-        {page === 'scan' && <Scan />}
-        {page === 'explorer' && <Explorer go={go} />}
-        {page === 'projects' && <Projects go={go} />}
-        {page === 'personal' && <Personal go={go} />}
-        {page === 'cleanup' && <Cleanup go={go} />}
-        {page === 'applications' && <Applications />}
-        {page === 'duplicates' && <Duplicates />}
-        {page === 'history' && <HistoryPage />}
-        {page === 'settings' && <SettingsPage />}
+        <Suspense fallback={<p className="muted text-sm">{t('common.loading')}</p>}>
+          {page === 'overview' && <Overview go={go} />}
+          {page === 'scan' && <Scan />}
+          {page === 'explorer' && <Explorer go={go} />}
+          {page === 'projects' && <Projects go={go} />}
+          {page === 'media' && <Media go={go} />}
+          {page === 'cleanup' && <Cleanup go={go} />}
+          {page === 'applications' && <Applications />}
+          {page === 'duplicates' && <Duplicates />}
+          {page === 'history' && <HistoryPage />}
+          {page === 'settings' && <SettingsPage />}
+        </Suspense>
+        {page !== 'cleanup' && <SelectionBar />}
       </main>
+      <CleanupReview />
     </div>
   );
 }

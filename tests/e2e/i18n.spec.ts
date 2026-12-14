@@ -27,7 +27,7 @@ const PAGES = [
   'scan',
   'explorer',
   'projects',
-  'personal',
+  'media',
   'cleanup',
   'applications',
   'duplicates',
@@ -192,14 +192,16 @@ test('Arabic cleanup keeps every safety step: Trash vs permanent, typed "delete"
   if (!(await box.isChecked())) await box.check();
   await page.goto('/#/cleanup');
   await expect(page.getByRole('heading', { name: '1. مراجعة التحديد' })).toBeVisible();
-  await expect(page.getByRole('radio', { name: /النقل إلى سلة المهملات/ })).toBeVisible();
+  await page.getByTestId('open-review').click();
+  // Found by test id: its title changes to name the method chosen.
+  const review = page.getByTestId('cleanup-review');
+  await expect(review).toHaveAccessibleName(/مراجعة التنظيف/);
+  await expect(review.getByRole('radio', { name: /النقل إلى سلة المهملات/ })).toBeChecked();
 
   // Permanent deletion: the typed word stays "delete"; an Arabic word does not unlock it.
-  await page.getByRole('radio', { name: /حذف نهائي/ }).check();
-  await page.getByRole('button', { name: 'إنشاء خطة التنظيف' }).click();
-  await expect(page.getByRole('heading', { name: '3. مراجعة الخطة' })).toBeVisible();
-  const confirm = page.getByRole('textbox', { name: 'اكتب delete للتأكيد' });
-  const run = page.getByRole('button', { name: 'حذف نهائي…' });
+  await review.getByRole('radio', { name: /حذف نهائي/ }).check();
+  const confirm = review.getByRole('textbox', { name: 'اكتب DELETE للتأكيد' });
+  const run = review.getByTestId('review-confirm');
   await expect(confirm).toHaveAttribute('dir', 'ltr');
   await expect(run).toBeDisabled();
   await confirm.fill('حذف');
@@ -207,15 +209,14 @@ test('Arabic cleanup keeps every safety step: Trash vs permanent, typed "delete"
   await confirm.fill('delete');
   await expect(run).toBeEnabled();
   // Dry run only: nothing is deleted by this test.
-  await page.getByRole('button', { name: 'تشغيل تجريبي', exact: true }).click();
-  await expect(
-    page.getByRole('heading', { name: 'نتيجة التشغيل التجريبي — لم يتغير شيء' }),
-  ).toBeVisible();
+  await review.getByRole('button', { name: 'تشغيل تجريبي (دون أي تغيير)' }).click();
+  await expect(review.getByTestId('review-dry-run')).toContainText(
+    'نتيجة التشغيل التجريبي — لم يتغير شيء',
+  );
 
   // Back to Trash mode for the screenshot; the plan is regenerated.
-  await page.getByRole('radio', { name: /النقل إلى سلة المهملات/ }).check();
-  await page.getByRole('button', { name: 'إنشاء خطة التنظيف' }).click();
-  await expect(page.getByRole('button', { name: 'تشغيل التنظيف…' })).toBeEnabled();
+  await review.getByRole('radio', { name: /النقل إلى سلة المهملات/ }).check();
+  await expect(run).toBeEnabled();
   await shot(page, 'ar-cleanup-review');
 });
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import type { RiskLevel } from '@dsa/contracts';
 import { useT, type MessageKey } from '../i18n';
 
@@ -126,50 +126,85 @@ export function Notice({
   );
 }
 
-/** Accessible modal built on the native <dialog> element (focus trap, Esc to close). */
+/**
+ * Accessible modal built on the native <dialog> element: `showModal()` makes the rest of
+ * the page inert (focus stays inside), Escape closes it unless `locked` (for example while
+ * a cleanup runs), and focus returns to the element that opened it.
+ */
 export function Modal({
   open,
   onClose,
   title,
   children,
   footer,
+  locked = false,
+  wide = false,
+  describedBy,
+  testId,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  /** Ignore Escape and hide the close button (an action is running). */
+  locked?: boolean;
+  wide?: boolean;
+  describedBy?: string;
+  testId?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const opener = useRef<Element | null>(null);
+  const titleId = useId();
   const t = useT();
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      opener.current = document.activeElement;
+      d.showModal();
+    }
     if (!open && d.open) d.close();
+  }, [open]);
+  useEffect(() => {
+    if (open) return;
+    const el = opener.current as HTMLElement | null;
+    opener.current = null;
+    if (el && typeof el.focus === 'function' && el.isConnected) el.focus();
   }, [open]);
   return (
     <dialog
       ref={ref}
       onClose={onClose}
-      aria-labelledby="modal-title"
-      className="card m-auto w-[min(640px,92vw)] p-0"
+      onCancel={(e) => {
+        if (locked) e.preventDefault();
+      }}
+      aria-labelledby={titleId}
+      aria-describedby={describedBy}
+      data-testid={testId}
+      className={`card m-auto p-0 ${wide ? 'w-[min(860px,94vw)]' : 'w-[min(640px,92vw)]'}`}
       style={{ color: 'var(--ink)' }}
     >
       <div
-        className="flex items-center justify-between border-b p-4"
+        className="flex items-center justify-between gap-3 border-b p-4"
         style={{ borderColor: 'var(--hair)' }}
       >
-        <h2 id="modal-title" className="text-base font-semibold">
+        <h2 id={titleId} className="text-base font-semibold">
           {title}
         </h2>
-        <button className="btn" onClick={onClose} aria-label={t('common.closeDialog')}>
-          ✕
-        </button>
+        {!locked && (
+          <button className="btn" onClick={onClose} aria-label={t('common.closeDialog')}>
+            ✕
+          </button>
+        )}
       </div>
-      <div className="max-h-[65vh] overflow-auto p-4 text-sm">{children}</div>
-      {footer && (
-        <div className="flex justify-end gap-2 border-t p-4" style={{ borderColor: 'var(--hair)' }}>
+      {/* Closed dialogs render no content: nothing hidden stays in the page or its searches. */}
+      <div className="max-h-[68vh] overflow-auto p-4 text-sm">{open && children}</div>
+      {open && footer && (
+        <div
+          className="flex flex-wrap justify-end gap-2 border-t p-4"
+          style={{ borderColor: 'var(--hair)' }}
+        >
           {footer}
         </div>
       )}

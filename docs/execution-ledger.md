@@ -123,6 +123,25 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 - **Scope:** version 0.3.0 with `publishConfig.tag = latest`; tag-free install commands in README, guides, checklist and release notes; beta-only wording removed from docs and a few messages (behaviour unchanged); release gate refuses a `latest` publish that carries `publishConfig.tag = beta`.
 - **Publish:** with the maintainer's pre-approval (publish only if every check passes), through `release.yml` with `dist_tag=latest` and `npm_auth=oidc`.
 
+- **Published 2026-12-12:** 0.3.0 under `latest` (release run 49013925401, bootstrap token after the OIDC exchange failed; follow-ups #99 and #100).
+
+## Storage UX redesign: 0.4.0-beta.1 (milestone "Storage UX Redesign & Media Management", label `release:0.4.0-beta.1`)
+
+- **Baseline:** `master` `857b8f2` (0.3.0). Branch `claude/project-thread-3mf3q0`, draft PR. Design, acceptance criteria and measurements: [product/storage-ux-redesign.md](product/storage-ux-redesign.md).
+- **Scope:** #107 audit and baselines, #101 storage overview and map, #102 persistent selection, #103 cleanup review dialog, #104 Media & Personal scan mode and Media & files page, #105 safe local previews, #106 duplicates and filters. Browser dashboard in the existing npm package only.
+
+| Issue     | Commit                                                    | Notes                                                       |
+| --------- | --------------------------------------------------------- | ----------------------------------------------------------- |
+| #107      | `chore(perf): footprint measurement script…`              | Baseline numbers and screenshots before any UI change       |
+| #104 #105 | `feat(media): Media & Personal scan mode…`                | Scanner, scan modes, media locations, preview/open by id    |
+| #101–#105 | `feat(dashboard): storage map, persistent selection bar…` | Overview, sunburst, selection bar, review dialog, Media     |
+| #103 #106 | `test(e2e): review dialog, media page, storage map…`      | E2E rewritten for the dialog; duplicate search in Downloads |
+| #107      | `docs: storage UX redesign…`                              | Docs, measurements, screenshots                             |
+
+- **Mac acceptance 2026-12-14:** commit `18e514a` on the maintainer's M2 (8 GB, macOS 26.6.2): unit 364/364, E2E 39/39, pack 16/16, acceptance read-only 67 / isolation 73 / Trash sandbox 74 passed with 0 failures. Tarball SHA-256 `cd3d46f7…ab47`, identical to Linux. First-screen JS+CSS 970,113 → 466,206 B (−51.9%). Recommendation APPROVED. Evidence on #101–#107 and PR #108.
+- **Release prep (merge approved 2026-12-14):** version 0.4.0-beta.1, `publishConfig.tag = beta`, CHANGELOG section, [release notes](release/v0.4.0-beta.1-notes.md). No code change after the Mac-tested commit.
+- **Gates:** publish, tag and milestone close still need the maintainer's separate approval. `latest` stays 0.3.0.
+
 ## Decisions log
 
 | Date       | Decision                                                                              | Reason                                                                    |

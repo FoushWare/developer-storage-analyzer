@@ -27,7 +27,7 @@
 | SDKs & runtimes | `runtimes` | SDKs & runtimes | yes | experimental | no | on | Default or project-pinned versions are protected. Others are review-only unless the usage-confidence score is high (≥80), and even then high risk and never preselected. Xcode installs are report-only. |
 | App leftovers | `app-leftovers` | App leftovers | yes | no | no | on | Always high risk and never preselected. Only items with a high evidence score (≥80) are eligible; a name mismatch alone can never reach that. Apple, shared vendor and group folders are excluded. |
 | Device backups | `device-backups` | Device backups | yes | no | no | opt-in | Backups are protected and report-only (never selectable). Firmware files are medium risk, personal data, Trash only. |
-| Large files & archives | `large-files` | Large files & archives | yes | experimental | no | opt-in | Personal data: always high risk, never preselected or bulk-selected, Trash only (permanent deletion is refused). |
+| Media & large files | `large-files` | Media & large files | yes | experimental | no | opt-in | Personal data: always high risk, never preselected or bulk-selected, Trash only (permanent deletion is refused). |
 
 ## Details
 
@@ -307,12 +307,12 @@ Opt-in: local iPhone/iPad backups (report-only) and downloaded device firmware.
 - **Cancellation:** Abort checked between locations.
 - **Errors:** Permission denied becomes a single explanatory warning.
 
-### Large files & archives (`large-files`)
+### Media & large files (`large-files`)
 
-Opt-in: installer images, archives and files over 500 MB in Downloads, Desktop, Documents and Movies.
+Opt-in: videos, photos, screenshots, recordings, audio, documents, archives, installers and other large files in the media locations you authorise.
 
-- **Detection:** Walks those folders up to 4 levels (no hidden folders, bundles, node_modules or links) using file metadata only. Archives ≥100 MB, other files ≥500 MB; largest 200 shown.
-- **Permissions:** macOS may ask for permission to access Downloads, Desktop and Documents. Denied folders are reported, not retried.
+- **Detection:** Lists the authorised media locations (default Downloads, Desktop, Documents and Movies) using file names and metadata only: no hidden folders, bundles or libraries, node_modules or links. Media and documents from the minimum size (default 1 MB), archives and installers from 10 MB, other files from 100 MB; largest 10,000 kept.
+- **Permissions:** macOS may ask for permission to access Downloads, Desktop, Documents, Pictures or Music. Denied folders are reported, not retried.
 - **Risk policy:** Personal data: always high risk, never preselected or bulk-selected, Trash only (permanent deletion is refused).
 - **Cleanup:** Move to Trash only.
 - **Regeneration:** Installers and archives can usually be downloaded again; other files cannot.

@@ -29,6 +29,8 @@
   --cat-6: #008a17;
   --cat-7: #6a4ce2;
   --cat-other: #8a8a8a;
+  /* Personal files family (storage map), distinct from the developer families. */
+  --cat-personal: #0e7490;
   --focus: #257de0;
 }
 [data-theme='dark'] {
@@ -57,6 +59,7 @@
   --cat-6: #0aac23;
   --cat-7: #9887ef;
   --cat-other: #6f6f6f;
+  --cat-personal: #22b8cf;
   --focus: #84b9f3;
 }
 
@@ -249,4 +252,44 @@ tr.row-rec > td:first-child {
 }
 [dir='rtl'] tr.row-rec > td:first-child {
   box-shadow: inset -3px 0 0 var(--accent);
+}
+
+/* Used space the scan did not analyse: striped, never coloured like discovered storage. */
+.bar-unanalysed {
+  background: repeating-linear-gradient(135deg, var(--axis) 0 3px, var(--surface-2) 3px 6px);
+}
+
+/* Active navigation entry: a clear accent marker on the inline-start edge (RTL aware). */
+.nav-active {
+  background: var(--surface-2);
+  color: var(--ink);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+[dir='rtl'] .nav-active {
+  box-shadow: inset -3px 0 0 var(--accent);
+}
+
+/* Media grid cards */
+.media-card {
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.media-card[data-selected='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.media-thumb {
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-2);
+}
+
+/* File names keep their own direction (an English name truncates at its end), but sit on
+   the start side of a right-to-left page. */
+[dir='rtl'] .fname {
+  text-align: right;
 }

@@ -140,6 +140,15 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
         },
       )
       .option('--scanner <id>', 'limit to a scanner id (repeatable)', collect)
+      .option(
+        '--mode <mode>',
+        'developer (projects, caches, tools), media (opt-in: personal media and large files in your media locations) or full (both)',
+        (v: string) => {
+          if (!['developer', 'media', 'full'].includes(v))
+            throw new InvalidArgumentError('Choose developer, media or full');
+          return v;
+        },
+      )
       .option('--redact', 'replace your home directory with ~ in output')
       .option('--no-progress', 'do not show progress on stderr');
 
@@ -501,6 +510,7 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
     path?: string[];
     category?: Category[];
     scanner?: string[];
+    mode?: 'developer' | 'media' | 'full';
     progress?: boolean;
     json?: boolean;
   }): Promise<ScanResult> {
@@ -526,7 +536,12 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
     };
     try {
       const { done } = await a.startScan(
-        { roots: opts.path, categories: opts.category, scanners: opts.scanner },
+        {
+          roots: opts.path,
+          categories: opts.category,
+          scanners: opts.scanner,
+          mode: opts.mode,
+        },
         { signal: ac.signal, onEvent },
       );
       const result = await done;

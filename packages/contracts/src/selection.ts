@@ -27,8 +27,19 @@ export function isStrictlyInside(child: string, parent: string): boolean {
  * (the cleanup planner rejects the inner item for the same reason).
  */
 export function outermostOnly<T extends PathItem>(items: readonly T[]): T[] {
-  const paths = items.filter((i) => i.path).map((i) => i.path!);
-  return items.filter((i) => !i.path || !paths.some((p) => isStrictlyInside(i.path!, p)));
+  // O(items × depth): look each item's ancestors up in a set instead of comparing every
+  // pair, so large media selections (thousands of files) stay cheap to re-estimate.
+  const paths = new Set(items.filter((i) => i.path).map((i) => norm(i.path!)));
+  return items.filter((i) => {
+    if (!i.path) return true;
+    let p = norm(i.path);
+    for (;;) {
+      const cut = p.lastIndexOf('/');
+      if (cut <= 0) return !(cut === 0 && p.length > 1 && paths.has('/'));
+      p = p.slice(0, cut);
+      if (paths.has(p)) return false;
+    }
+  });
 }
 
 interface SizedItem extends PathItem {

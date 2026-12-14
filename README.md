@@ -8,7 +8,7 @@ Developer Storage Analyzer scans for `node_modules`, build outputs, package-mana
 
 > **Compatibility:** verified on one Apple Silicon Mac (Apple M2, macOS 26.6.2). Intel Macs and other macOS versions are not verified yet. Linux support is experimental, and Windows support is experimental and read-only. See [compatibility](docs/compatibility.md) and the [known limitations](#known-limitations).
 
-![Developer Storage Analyzer dashboard in dark mode: the Overview page after a scan, with five figures from storage discovered (12.9 MB) to space actually recovered, and a Recommended cleanup list of low-risk items such as rusty/target, next-site/.next and Xcode DerivedData, each with its estimated size, the reason it is recommended and a Reveal button.](docs/images/readme/overview-en.webp)
+![Developer Storage Analyzer dashboard in dark mode: the Overview after a full scan. A disk bar shows 433.0 GB of 494.0 GB used, split into developer storage found, personal files found, used space that was not analysed and free space; seven figures list disk capacity, used, available, storage discovered (1.8 GB), estimated reclaimable (537.8 MB), selected (274.4 MB) and space recovered. Below, the storage map sunburst and its list of families, and at the bottom a selection bar with 9 items selected and a Review and clean up button.](docs/images/readme/overview-en.webp)
 
 <sub>All screenshots show the dashboard on a synthetic demo home folder with Privacy Mode on. The sizes, apps and dates are demo data, not real savings. The dashboard is also available in Arabic: see [the Arabic screenshots](#arabic-interface).</sub>
 
@@ -34,6 +34,8 @@ npm install -g developer-storage-analyzer
 dsa --version
 dsa                                     # opens the dashboard
 ```
+
+To try the 0.4.0 beta (storage map, review dialog, Media & files page), add `@beta`: `npx developer-storage-analyzer@beta`.
 
 To build and run an unreleased version from source, see [Run locally from source](docs/local-run.md).
 
@@ -66,7 +68,7 @@ Exit codes: `0` ok, `1` error, `2` usage error, `3` unsupported platform, `4` pa
 | AI                  | AI tools & models                                                   | Ollama, Hugging Face models and datasets, LM Studio, PyTorch, Whisper, Keras (assistant data is report-only)                                                     |
 | Runtimes            | SDKs & runtimes                                                     | nvm, fnm, pyenv, SDKMAN, rustup versions, with usage evidence                                                                                                    |
 | Leftovers           | App leftovers                                                       | `~/Library` folders of apps that seem to be uninstalled, with evidence scores                                                                                    |
-| Personal (opt-in)   | Device backups, Large files & archives                              | iPhone backups (report-only), old installers and archives                                                                                                        |
+| Personal (opt-in)   | Device backups, Media & large files                                 | iPhone backups (report-only); videos, photos, screenshots, recordings, audio, documents, archives and installers in the media locations you choose               |
 | Browsers (opt-in)   | Browser caches                                                      | Chrome (Beta, Dev, Canary), Chromium, Edge, Brave, Arc, Firefox: HTTP, code and GPU caches only; never profiles, cookies, history or logins                      |
 
 Every scanner's detection method, permissions and risk policy: [scanner support matrix](docs/scanners/README.md).
@@ -97,7 +99,7 @@ Risk is a judgement about regeneration cost, not a promise. Nothing here is "alw
 - Right before each action the target is checked again. If it is now a symlink, has a symlinked parent, or has a different inode or modification time, it is **skipped**.
 - The default is **move to Trash**. Permanent deletion needs its own confirmation. Personal files are Trash-only.
 - **Moved to Trash is not freed space.** Reports show what went to the Trash (still using disk until you empty it) separately from space actually freed and from the measured change in free space.
-- **Personal files are strictly opt-in.** Large files and device backups are only scanned when you turn those scanners on. They are listed on their own Personal files page, excluded from developer totals, never preselected and never selectable in bulk.
+- **Personal files are strictly opt-in.** Media and large files are only scanned in a Media & Personal or Full scan of the folders you choose, and device backups only when you turn that scanner on. They are listed on their own Media & files page, excluded from developer totals, never preselected and never selectable in bulk.
 - Personal files, device backups, app data, credentials and AI model weights are **never selected automatically**.
 - Tool-managed storage (npm, pnpm, Yarn, Homebrew, Go, uv, Xcode simulators, Docker, Ollama) is cleaned only through that tool's own command, from a fixed allowlist, without a shell.
 - Never needs or uses sudo, never follows symbolic links, never reads your source code or `.env` files.
@@ -110,7 +112,7 @@ Risk is a judgement about regeneration cost, not a promise. Nothing here is "alw
 
 ## Dashboard
 
-`dsa dashboard` starts a server bound to `127.0.0.1` and prints a one-time link. The dashboard has Overview, Scan, Explorer (with treemap), Projects, Personal files, Applications, Duplicates, Cleanup, History and Settings pages, light and dark themes, English and Arabic (right-to-left) interfaces, and keyboard navigation. Requests from other websites, other hosts or without the session's CSRF token are rejected. See the [dashboard guide](docs/guides/dashboard.md) and [security audit](docs/security/dashboard-audit.md).
+`dsa dashboard` starts a server bound to `127.0.0.1` and prints a one-time link. The dashboard has Overview (storage figures and an interactive storage map), Scan (Developer, Media & Personal and Full modes), Explorer (with treemap), Projects, Media & files, Applications, Duplicates, Cleanup, History and Settings pages, light and dark themes, English and Arabic (right-to-left) interfaces, and keyboard navigation. Requests from other websites, other hosts or without the session's CSRF token are rejected. See the [dashboard guide](docs/guides/dashboard.md) and [security audit](docs/security/dashboard-audit.md).
 
 ## Known limitations
 
@@ -144,9 +146,9 @@ Details show where an item is, its size on disk, the evidence the scanner found,
 
 ### 4. Explore the storage map
 
-The treemap sizes every rectangle by space on disk and colors it by category, so the largest items stand out. Click a group to zoom in; hatched areas are report-only.
+The Overview's sunburst puts families, categories and items on rings sized by space on disk, with the same items in a list beside it. Click a ring to zoom in and the centre or the breadcrumbs to go back. Group checkboxes select only low- and medium-risk developer items; personal files and high-risk items are always ticked one by one. Hatched slices are report-only. The Explorer keeps a treemap for flat browsing.
 
-![Storage map treemap with a legend for JavaScript, package caches, build output, Apple and Android, AI and containers, language toolchains, and editors and tools, showing labelled rectangles such as web-app/node_modules, Hugging Face model, rusty/target and Xcode DerivedData.](docs/images/readme/04-storage-map.webp)
+![Storage map: a sunburst of everything found (1.8 GB) next to a list of families with size bars and percentages: Personal files 1.2 GB, AI & containers 150.5 MB, Apple & Android 120.4 MB (ticked), Language toolchains, JavaScript, Package caches and Build output (partly ticked), Editors & tools and Other (report-only). A legend explains removable, report-only, protected and selected slices.](docs/images/readme/04-storage-map.webp)
 
 ### 5. Browse files and folders
 
@@ -160,11 +162,25 @@ Projects groups generated folders by project with the command that regenerates t
 
 ![Projects page with cards for next-site, rusty, web-app and py-tool, each showing estimated reclaimable space, technologies, dependency, build output and cache sizes, risk badges for folders like .next and node_modules, and a “Regenerate with” command.](docs/images/readme/06-projects.webp)
 
-### 7. Preview the cleanup plan
+### 7. Review before anything is cleaned
 
-The cleanup page lists exactly what will be removed, its risk and method. **Move to Trash** is the default and recoverable; permanent deletion needs its own typed confirmation. You can dry-run the plan before anything changes.
+What you tick stays selected across pages, filters and reloads, and a bar at the bottom of every page shows the count, the estimate and the categories. **Review and clean up** opens one dialog with the plan: items, estimated space, categories, method, a risk summary and the full list. **Move to Trash** is the default and recoverable, and the dialog says the space is freed only when you empty the Trash. You can dry-run the plan first. Every item is checked again right before it is touched.
 
-![Cleanup page step 1, Review selection: nine recommended low-risk items totalling an estimated 1.3 MB, each with its path, regenerate command, Move to Trash method and a Deselect button; step 2 offers Move to Trash (recommended) or Delete permanently.](docs/images/readme/07-cleanup-preview.webp)
+![Review cleanup dialog: 12 items, about 333.4 MB, 7 categories, method Move to Trash. Move to Trash is marked Recommended and explains that the space is freed only when you empty the Trash; Delete permanently explains it cannot be undone and that personal files are never deleted permanently. A risk summary shows 9 low-risk and 3 high-risk items, a high-risk acknowledgement is ticked, and the buttons are Cancel, Dry run and Move 12 items to Trash.](docs/images/readme/07-cleanup-preview.webp)
+
+Permanent deletion is for developer items only and needs **DELETE** typed inside the dialog; the button stays disabled until then.
+
+### Media & files (opt-in)
+
+Choose **Media & Personal** (or **Full**) on the Scan page and pick the folders to look in, such as Downloads, Movies or Pictures, or an external drive. The home folder itself, Library, the Trash and hidden folders are never used, and the scan only reads names and sizes.
+
+The **Media & files** page lists videos, screen recordings, photos, screenshots, audio, documents, archives, installers and other large files in a grid or a list, with filters for size, format, modified date, folder, duplicates and selection. Nothing is preselected, and personal files can only go to the Trash.
+
+![Media & files page: a rail of file kinds with counts and sizes (23 files, 1.2 GB), filters, and a grid of cards for test-vm-disk.vmdk, Docker.dmg, ubuntu-24.04-desktop.iso, design-assets-2025.zip and others with size, kind, modified date and folder, plus a video thumbnail.](docs/images/readme/media-en.webp)
+
+Images, video and audio are previewed on your computer only: the browser streams the file from the local server by an id from the scan, never by path. Reveal it in Finder, open it with its default app (never installers or archives) or copy its path. "Last opened" stays unknown rather than guessed from the modified date.
+
+![Details of Holiday drone flight 4K.mp4: a playing video preview with controls, and its kind, size on disk, modified date, last opened unknown, high risk, duplicates, location ~/Movies and Trash only, with Reveal in Finder, Open with default app, Copy path, Previous, Next and Select for Trash buttons.](docs/images/readme/media-preview-en.webp)
 
 ### 8. Keep a history of scans and cleanups
 
@@ -206,7 +222,7 @@ Turn on **Browser caches** in Settings and scan again. Only cache folders inside
 
 Choose **العربية** in the language menu at the bottom of the sidebar. The whole dashboard switches to Arabic and a right-to-left layout; command output, file paths and the typed confirmation words stay as they are.
 
-![Arabic Overview page in right-to-left layout with the sidebar on the right: the five storage figures and the Recommended cleanup list with Reveal buttons.](docs/images/readme/overview-ar.webp)
+![Arabic Overview page in right-to-left layout with the sidebar on the right: the disk bar, the seven storage figures and the storage map with its list.](docs/images/readme/overview-ar.webp)
 
 ![Arabic Applications page: the same 7 demo apps with last used, times opened, source and status columns in Arabic, sorted by last used.](docs/images/readme/applications-ar.webp)
 

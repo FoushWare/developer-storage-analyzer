@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { DuplicateReport } from '@dsa/contracts';
 import { api } from '../api';
 import { useStore } from '../store';
@@ -23,6 +23,14 @@ export function Duplicates() {
   const [report, setReport] = useState<DuplicateReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+
+  // Show the last search (from this page or Media & files) until a new one is run.
+  useEffect(() => {
+    api
+      .latestDuplicates()
+      .then((r) => setReport((cur) => cur ?? r))
+      .catch(() => undefined);
+  }, []);
 
   const start = async () => {
     setRunning(true);

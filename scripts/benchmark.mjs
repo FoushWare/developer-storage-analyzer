@@ -3,6 +3,11 @@
  * Scan benchmark on a synthetic fixture (never your real home directory).
  *
  *   pnpm build && node scripts/benchmark.mjs [--projects 200] [--files 50] [--runs 3]
+ *   pnpm build && node scripts/benchmark.mjs --media 20000 [--runs 3]
+ *
+ * With --media N it instead creates N sparse media files (2–40 MB logical, almost no
+ * disk) across Downloads, Desktop, Documents and Movies of the synthetic home, and runs
+ * a Media & Personal scan (`scan --mode media`) of those default media locations.
  *
  * Generates N fake projects (each with node_modules of F files plus a build output),
  * runs `scan --json` with the built CLI against them, and prints wall time, scanner
@@ -21,6 +26,7 @@ const arg = (name, def) => {
 const PROJECTS = arg('projects', 200);
 const FILES = arg('files', 50);
 const RUNS = arg('runs', 3);
+const MEDIA = arg('media', 0);
 const cli = path.resolve('dist/package/dist/cli.js');
 await fs.access(cli).catch(() => {
   console.error('Build first: pnpm build');
@@ -30,8 +36,17 @@ await fs.access(cli).catch(() => {
 const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'dsa-bench-')));
 const home = path.join(root, 'home');
 const projects = path.join(home, 'Projects');
+const EXT = ['mp4', 'mov', 'jpg', 'png', 'heic', 'mp3', 'pdf', 'zip', 'dmg'];
 try {
-  for (let p = 0; p < PROJECTS; p++) {
+  for (let i = 0; i < MEDIA; i++) {
+    const folder = ['Downloads', 'Desktop', 'Documents', 'Movies'][i % 4];
+    const dir = path.join(home, folder, `set-${Math.floor(i / 400)}`);
+    if (i % 400 < 4) await fs.mkdir(dir, { recursive: true });
+    const file = path.join(dir, `file-${i}.${EXT[i % EXT.length]}`);
+    await fs.writeFile(file, '');
+    await fs.truncate(file, (2 + (i % 39)) * 1_000_000);
+  }
+  for (let p = 0; MEDIA === 0 && p < PROJECTS; p++) {
     const dir = path.join(projects, `app-${p}`);
     await fs.mkdir(path.join(dir, 'src'), { recursive: true });
     await fs.writeFile(path.join(dir, 'package.json'), '{}');
@@ -53,7 +68,9 @@ try {
       const t0 = performance.now();
       const child = spawn(
         process.execPath,
-        [cli, 'scan', '--json', '--no-progress', '--path', projects],
+        MEDIA
+          ? [cli, 'scan', '--json', '--no-progress', '--mode', 'media']
+          : [cli, 'scan', '--json', '--no-progress', '--path', projects],
         {
           env: {
             ...process.env,
@@ -110,7 +127,9 @@ try {
           arch: os.arch(),
           cpus: os.cpus().length,
         },
-        fixture: { projects: PROJECTS, filesPerProject: FILES },
+        fixture: MEDIA
+          ? { mediaFiles: MEDIA, mode: 'media' }
+          : { projects: PROJECTS, filesPerProject: FILES },
         runs,
         median: {
           wallMs: median('wallMs'),

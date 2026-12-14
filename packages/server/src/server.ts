@@ -10,6 +10,9 @@ import {
   AppRemovalRequest,
   DuplicateRequest,
   BrowseRequest,
+  canOpenWithDefaultApp,
+  type MediaKind,
+  PREVIEW_MIME,
   PlanRequest,
   redactPath,
   ScanRequest,
@@ -26,7 +29,40 @@ import {
   SESSION_COOKIE,
   token,
 } from './security.ts';
-import { revealPath, revealSupport } from './reveal.ts';
+import { openWithDefaultApp, revealPath, revealSupport } from './reveal.ts';
+
+/** Headers for inline media: passive content only, nothing can run in its context. */
+const MEDIA_HEADERS: Record<string, string> = {
+  ...SECURITY_HEADERS,
+  'Content-Security-Policy': "default-src 'none'; sandbox",
+  'Content-Disposition': 'inline',
+  'Cache-Control': 'private, max-age=300',
+  'Accept-Ranges': 'bytes',
+};
+
+/** Parse a single `bytes=start-end` range; null for none, 'invalid' when unsatisfiable. */
+export function parseRange(
+  header: string | undefined,
+  size: number,
+): { start: number; end: number } | null | 'invalid' {
+  if (!header) return null;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!m || (m[1] === '' && m[2] === '')) return 'invalid';
+  let start: number;
+  let end: number;
+  if (m[1] === '') {
+    const n = Number(m[2]);
+    if (n === 0) return 'invalid';
+    start = Math.max(0, size - n);
+    end = size - 1;
+  } else {
+    start = Number(m[1]);
+    end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
+  }
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end || start >= size)
+    return 'invalid';
+  return { start, end };
+}
 
 const MAX_BODY = 256 * 1024;
 const MIME: Record<string, string> = {
@@ -208,8 +244,10 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     }
 
     // All other API routes need the CSRF header (custom header => no simple cross-site requests).
+    // EventSource, <img> and <video> cannot send headers: those GETs carry the token in
+    // the query instead (same-origin only; the session cookie is SameSite=Strict).
     const csrf =
-      url.pathname === '/api/events'
+      url.pathname === '/api/events' || url.pathname === '/api/media/content'
         ? url.searchParams.get('csrf')
         : (req.headers[CSRF_HEADER] as string | undefined);
     if (!safeEqual(csrf, session.csrf))
@@ -330,6 +368,10 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
           200,
           await app.findDuplicates(parse(DuplicateRequest, await readJson(req))),
         );
+      case 'GET /api/duplicates/latest': {
+        const latest = app.latestDuplicates();
+        return latest ? send(res, 200, latest) : fail(res, 404, 'none', 'No duplicate search yet');
+      }
       case 'POST /api/duplicates/cancel':
         return send(res, 200, { cancelled: app.cancelDuplicates() });
       case 'GET /api/history':
@@ -364,6 +406,77 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         return send(res, 200, body, {
           'Content-Disposition': `attachment; filename="dsa-report-${new Date().toISOString().slice(0, 10)}.json"`,
         });
+      }
+      case 'GET /api/media/locations':
+        return send(res, 200, {
+          saved: (await app.getSettings()).mediaRoots,
+          suggestions: await app.mediaFolderSuggestions(),
+          effective: await app.mediaRoots(),
+        });
+      case 'POST /api/media/check-locations': {
+        const { roots } = parse(
+          z.object({ roots: z.array(z.string().max(4096)).max(32) }),
+          await readJson(req),
+        );
+        return send(res, 200, await app.checkMediaRoots(roots));
+      }
+      case 'GET /api/media/content': {
+        // Read-only stream of one personal media file of the latest scan, by candidate id.
+        const { id } = parse(z.object({ id: z.string().regex(/^[a-f0-9]{16}$/) }), {
+          id: url.searchParams.get('id'),
+        });
+        const target = await app.mediaTarget(id);
+        const mime = PREVIEW_MIME[target.extension];
+        if (!mime) return fail(res, 415, 'not-previewable', 'This file type is not previewed here');
+        const range = parseRange(req.headers.range, target.size);
+        if (range === 'invalid') {
+          res.writeHead(416, { ...MEDIA_HEADERS, 'Content-Range': `bytes */${target.size}` });
+          return res.end();
+        }
+        // Opened without following a link, streamed in small chunks: a large video is
+        // never held in memory.
+        let handle: fs.FileHandle;
+        try {
+          handle = await fs.open(
+            target.path,
+            fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0),
+          );
+        } catch {
+          return fail(res, 404, 'not-found', 'This file no longer exists');
+        }
+        const { start, end } = range ?? { start: 0, end: Math.max(0, target.size - 1) };
+        res.writeHead(range ? 206 : 200, {
+          ...MEDIA_HEADERS,
+          'Content-Type': mime,
+          'Content-Length': String(target.size === 0 ? 0 : end - start + 1),
+          ...(range ? { 'Content-Range': `bytes ${start}-${end}/${target.size}` } : {}),
+        });
+        if (target.size === 0) {
+          await handle.close();
+          return res.end();
+        }
+        const stream = handle.createReadStream({ start, end, highWaterMark: 256 * 1024 });
+        stream.on('error', () => res.destroy());
+        req.on('close', () => stream.destroy());
+        stream.pipe(res);
+        return;
+      }
+      case 'POST /api/media/open': {
+        const { id } = parse(
+          z.object({ id: z.string().regex(/^[a-f0-9]{16}$/) }),
+          await readJson(req),
+        );
+        const target = await app.mediaTarget(id);
+        if (!canOpenWithDefaultApp(target.kind as MediaKind, target.extension))
+          return fail(
+            res,
+            403,
+            'not-openable',
+            'Installers, archives and unknown files are not opened from the dashboard; use Reveal instead',
+          );
+        const r = await openWithDefaultApp(app.platform.platform, target.path, runner);
+        if (r.ok) return send(res, 200, { opened: true });
+        return fail(res, r.code === 'reveal-failed' ? 500 : 400, r.code, r.message);
       }
       case 'POST /api/reveal': {
         // Read-only: opens the containing folder with the item selected; never opens or changes it.

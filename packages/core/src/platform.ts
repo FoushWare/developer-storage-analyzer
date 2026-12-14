@@ -123,6 +123,14 @@ export function createPlatformAdapter(opts: AdapterOptions = {}): PlatformAdapte
           ? h('.local', 'share', 'Trash', 'files')
           : null,
     async diskUsage(p: string) {
+      // Demo/test-only hook for screenshots: honoured only with an isolated (fake) home,
+      // so a real run always reports the real volume.
+      const demo = isolatedHome ? process.env.DSA_DEMO_DISK : undefined;
+      if (demo) {
+        const [total, free] = demo.split(',').map(Number);
+        if (Number.isFinite(total) && Number.isFinite(free) && total! >= free! && free! >= 0)
+          return { totalBytes: total!, freeBytes: free!, usedBytes: total! - free!, mount: p };
+      }
       try {
         const s = await fs.statfs(p);
         const total = s.blocks * s.bsize;
