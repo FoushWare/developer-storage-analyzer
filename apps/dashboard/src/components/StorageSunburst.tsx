@@ -262,7 +262,7 @@ export function StorageSunburst({
   const center = hovered ?? focus;
   return (
     <div
-      className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,460px)_minmax(0,1fr)]"
+      className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]"
       data-testid="storage-map"
     >
       <div className="min-w-0">

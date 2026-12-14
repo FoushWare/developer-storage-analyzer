@@ -11,9 +11,11 @@ export default defineConfig({
   testMatch:
     process.env.SHOTS_PHASE === 'before'
       ? /before\.spec\.ts/
-      : process.env.SHOTS_PHASE === 'journey'
-        ? /journey\.spec\.ts/
-        : /after\.spec\.ts/,
+      : process.env.SHOTS_PHASE === 'pages'
+        ? /pages\.spec\.ts/
+        : process.env.SHOTS_PHASE === 'journey'
+          ? /journey\.spec\.ts/
+          : /after\.spec\.ts/,
   globalSetup: './setup.ts',
   globalTeardown: './teardown.ts',
   workers: 1,

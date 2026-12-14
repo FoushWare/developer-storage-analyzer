@@ -7,6 +7,7 @@ import { Modal, RiskBadge } from './ui';
 import { OriginBadge } from './Recommended';
 import { useT } from '../i18n';
 import { mediaKindLabel } from './mediaLabels';
+import { Icon } from './Icon';
 
 /**
  * Persistent cleanup selection bar (#102). Stays at the bottom of every page while
@@ -46,12 +47,7 @@ export function SelectionBar() {
         role="region"
         aria-label={t('bar.label')}
         data-testid="selection-bar"
-        className="sticky bottom-0 z-30 mt-6 -mx-4 border-t px-4 py-3 md:-mx-6 md:px-6"
-        style={{
-          borderColor: 'var(--hair)',
-          background: 'color-mix(in srgb, var(--surface) 92%, transparent)',
-          backdropFilter: 'blur(8px)',
-        }}
+        className="selection-bar px-4 py-2.5 md:px-6"
       >
         {staleDropped > 0 && (
           <p className="mb-2 flex items-center gap-2 text-xs" role="status">
@@ -65,7 +61,14 @@ export function SelectionBar() {
           </p>
         )}
         {selected.length > 0 && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-2">
+            <span
+              className="hidden h-9 w-9 shrink-0 place-items-center rounded-full sm:grid"
+              style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+              aria-hidden="true"
+            >
+              <Icon name="cleanup" size={18} />
+            </span>
             <div className="min-w-0">
               <div className="text-sm font-semibold" data-testid="bar-summary">
                 {t('bar.summary', { count: selected.length, size: bytes(est.bytes) })}
@@ -86,7 +89,7 @@ export function SelectionBar() {
               </div>
             </div>
             <div className="ms-auto flex flex-wrap gap-2">
-              <button className="btn" onClick={selectNone}>
+              <button className="btn btn-ghost" onClick={selectNone}>
                 {t('bar.clear')}
               </button>
               <button className="btn" onClick={() => setListOpen(true)}>
@@ -99,6 +102,7 @@ export function SelectionBar() {
                 title={live ? t('review.scanRunning') : undefined}
               >
                 {t('bar.cleanup')}
+                <Icon name="arrowRight" size={14} className="rtl:-scale-x-100" />
               </button>
             </div>
           </div>
