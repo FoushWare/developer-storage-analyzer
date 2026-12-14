@@ -573,7 +573,7 @@ export const ar = {
   'cleanup.deleteEllipsis': 'حذف نهائي…',
   'cleanup.runEllipsis': 'تشغيل التنظيف…',
   'cleanup.dryRunResult': 'نتيجة التشغيل التجريبي — لم يتغير شيء',
-  'cleanup.result': '4. النتيجة: {status}',
+  'cleanup.result': '3. النتيجة: {status}',
   'cleanup.dryRunSummary': 'تشغيل تجريبي: لم يتغير شيء. ستؤثر الخطة على {size} تقديريًا.',
   'cleanup.rescan': 'أعد الفحص لتحديث النتائج',
   'cleanup.confirmTitle': 'تأكيد التنظيف',

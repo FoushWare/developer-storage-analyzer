@@ -319,6 +319,97 @@ try {
   record('opt-in scan returns JSON', false, pers.stderr.slice(-300));
 }
 
+// ---------------------------------------------------------------- 5b. scan modes (0.4.0)
+console.log('\n== Scan modes: developer, media & personal, full (read-only)');
+const timed = async (argv) => {
+  const t = Date.now();
+  const r = timeBin
+    ? await run(timeBin, ['-l', process.execPath, cli, ...argv], { env })
+    : await dsa(argv);
+  const rssB = Number(/(\d+)\s+maximum resident set size/.exec(r.stderr)?.[1] ?? 0);
+  const user = Number(/([\d.]+)\s+user/.exec(r.stderr)?.[1] ?? NaN);
+  const sys = Number(/([\d.]+)\s+sys/.exec(r.stderr)?.[1] ?? NaN);
+  return { r, ms: Date.now() - t, rssB, cpuS: user + sys };
+};
+const modeRuns = {};
+for (const mode of ['developer', 'media', 'full']) {
+  const m = await timed(['scan', '--json', '--no-progress', '--mode', mode]);
+  try {
+    const res = JSON.parse(m.r.stdout);
+    modeRuns[mode] = res;
+    record(
+      `mode ${mode}: completes`,
+      ['completed', 'partial'].includes(res.status) || res.status === 'completed',
+      `${res.status} · ${(m.ms / 1000).toFixed(1)} s wall${Number.isFinite(m.cpuS) ? ` · CPU ${m.cpuS.toFixed(1)} s · peak ${fmt(m.rssB)}` : ''} · ${res.candidates.length} items · ${res.stats?.filesVisited ?? '?'} files looked at`,
+    );
+    if (m.rssB)
+      record(
+        `mode ${mode}: peak memory under 1 GB`,
+        m.rssB < 1024 ** 3 ? true : 'warn',
+        fmt(m.rssB),
+      );
+  } catch {
+    record(`mode ${mode}: returns JSON`, false, m.r.stderr.slice(-300));
+  }
+}
+if (modeRuns.developer)
+  record(
+    'developer mode lists no personal files',
+    modeRuns.developer.candidates.every((c) => !c.personalData),
+  );
+if (modeRuns.media) {
+  const items = modeRuns.media.candidates;
+  const roots = modeRuns.media.mediaRoots ?? [];
+  record('media mode: media locations', 'info', `${roots.length} location(s) (paths not shown)`);
+  record(
+    'media mode lists only personal files',
+    items.every((c) => c.personalData),
+  );
+  record(
+    'media mode stays inside the media locations',
+    items.every((c) => roots.some((r) => c.path === r || c.path.startsWith(r + path.sep))),
+  );
+  record(
+    'media mode: nothing preselected',
+    items.every((c) => !c.selectedByDefault),
+  );
+  record(
+    'media mode: Trash-only or report-only',
+    items.every((c) => ['trash', 'none'].includes(c.cleanup.method)),
+  );
+  const kinds = {};
+  for (const c of items) if (c.media) kinds[c.media.kind] = (kinds[c.media.kind] ?? 0) + 1;
+  record(
+    'media mode: kinds found (large files outside projects)',
+    'info',
+    Object.entries(kinds)
+      .map(([k, n]) => `${k} ${n}`)
+      .join(', ') || 'none',
+  );
+  record(
+    'media mode: hard links, links and permission problems are reported, not followed',
+    'info',
+    `${modeRuns.media.warnings?.length ?? 0} warning(s)`,
+  );
+}
+if (modeRuns.full) {
+  const paths = modeRuns.full.candidates.map((c) => c.path).filter(Boolean);
+  record('full mode: no path listed twice', new Set(paths).size === paths.length);
+  record(
+    'full mode: personal files not preselected',
+    modeRuns.full.candidates.filter((c) => c.personalData).every((c) => !c.selectedByDefault),
+  );
+}
+const stillThere = [];
+for (const res of Object.values(modeRuns))
+  for (const c of res.candidates.slice(0, 2000))
+    if (c.path && !(await exists(c.path))) stillThere.push(c.path);
+record(
+  'scan modes changed nothing (every listed path still exists)',
+  stillThere.length === 0,
+  `${stillThere.length} missing`,
+);
+
 // ---------------------------------------------------------------- 6. dry run
 console.log('\n== Cleanup dry run (changes nothing)');
 const dry = await dsa(['clean', '--dry-run', '--json', '--no-progress']);
@@ -377,7 +468,7 @@ try {
     u.hostname === '127.0.0.1',
     `port ${u.port}`,
   );
-  const req = (p, { headers = {}, method = 'GET' } = {}) =>
+  const req = (p, { headers = {}, method = 'GET', body } = {}) =>
     new Promise((resolve, reject) => {
       const r = http.request(
         { host: '127.0.0.1', port: u.port, path: p, method, headers },
@@ -388,7 +479,7 @@ try {
         },
       );
       r.on('error', reject);
-      r.end();
+      r.end(body);
     });
   const auth = await req(u.pathname);
   const cookie = (auth.headers['set-cookie'] ?? []).map((c) => c.split(';')[0]).join('; ');
@@ -418,6 +509,53 @@ try {
   );
   const latest = await req('/api/scans/latest', { headers: { cookie, 'x-dsa-csrf': csrf } });
   record('latest scan API returns the CLI scan', latest.status === 200);
+  // Media previews (0.4.0): by scan id only, sandboxed, never by path.
+  const h = { cookie, 'x-dsa-csrf': csrf };
+  const q = `csrf=${encodeURIComponent(csrf)}`;
+  const byPath = await req(`/api/media/content?${q}&path=${encodeURIComponent('/etc/hosts')}`, {
+    headers: h,
+  });
+  record(
+    'media preview refuses a path instead of an id',
+    byPath.status === 400,
+    String(byPath.status),
+  );
+  const unknown = await req(`/api/media/content?${q}&id=0123456789abcdef`, { headers: h });
+  record(
+    'media preview refuses an id not in the latest scan',
+    unknown.status === 404,
+    String(unknown.status),
+  );
+  // A read-only Media & Personal scan through the dashboard, so the latest scan has media.
+  await req('/api/scans', {
+    method: 'POST',
+    headers: { ...h, 'content-type': 'application/json' },
+    body: JSON.stringify({ mode: 'media' }),
+  });
+  for (let i = 0; i < 600; i++) {
+    const a = await req('/api/scans/active', { headers: h });
+    if (!JSON.parse(a.body).active) break;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  const lastScan = JSON.parse((await req('/api/scans/latest', { headers: h })).body);
+  const previewable = lastScan.candidates?.find(
+    (c) =>
+      c.media && ['jpg', 'jpeg', 'png', 'mp4', 'mov', 'mp3', 'm4a'].includes(c.media.extension),
+  );
+  if (previewable) {
+    const one = await req(`/api/media/content?${q}&id=${previewable.id}`, {
+      headers: { ...h, range: 'bytes=0-0' },
+    });
+    record(
+      'media preview of a real file: 206, sandbox CSP, nosniff (1 byte read)',
+      one.status === 206 &&
+        /sandbox/.test(String(one.headers['content-security-policy'])) &&
+        one.headers['x-content-type-options'] === 'nosniff',
+      `${one.status} ${one.headers['content-type']}`,
+    );
+    const noAuth = await req(`/api/media/content?${q}&id=${previewable.id}`);
+    record('media preview needs the session', noAuth.status === 401, String(noAuth.status));
+  } else record('media preview of a real file', 'info', 'no previewable media in the latest scan');
   const noCsrf = await req('/api/scanners', { headers: { cookie } });
   record('API rejects missing CSRF token', noCsrf.status === 403, String(noCsrf.status));
   const noCookie = await req('/api/session');

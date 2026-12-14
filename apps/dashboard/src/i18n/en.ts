@@ -552,7 +552,7 @@ export const en = {
   'cleanup.deleteEllipsis': 'Delete permanently…',
   'cleanup.runEllipsis': 'Run cleanup…',
   'cleanup.dryRunResult': 'Dry run result — nothing was changed',
-  'cleanup.result': '4. Result: {status}',
+  'cleanup.result': '3. Result: {status}',
   'cleanup.dryRunSummary': 'Dry run: nothing changed. The plan would affect an estimated {size}.',
   'cleanup.rescan': 'Rescan to refresh results',
   'cleanup.confirmTitle': 'Confirm cleanup',
