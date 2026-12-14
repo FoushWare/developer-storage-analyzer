@@ -106,6 +106,14 @@ export default async function setup() {
     if (!a.active) break;
     await new Promise((r) => setTimeout(r, 250));
   }
+  if (phase === 'after') {
+    // An exact-duplicate search of the media folders, so cards show their copies.
+    const dup = await ctx.post('/api/duplicates', {
+      data: { roots: media, minBytes: 1_000_000 },
+      headers,
+    });
+    if (!dup.ok()) throw new Error(`duplicates: ${dup.status()} ${await dup.text()}`);
+  }
   await new Promise((r) => setTimeout(r, 500));
   await ctx.dispose();
   process.env.DSA_SHOTS_URL = base;
