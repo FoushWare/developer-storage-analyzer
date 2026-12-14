@@ -514,13 +514,13 @@ export const Settings = z.object({
    */
   autoScanOnLaunch: z.boolean().default(true),
   /**
-   * What the launch scan covers. `full` (default since 0.4.0-beta.3): developer storage plus
+   * What the launch scan covers. `full` (default since 0.4.0): developer storage plus
    * large media and personal files in the media locations. `developer`: developer storage
    * only. Read-only either way; personal files are never selected for cleanup automatically.
    */
   launchScanMode: z.enum(['full', 'developer']).default('full'),
   /**
-   * @deprecated Replaced by `launchScanMode` in 0.4.0-beta.3 and ignored. Kept so settings
+   * @deprecated Replaced by `launchScanMode` in 0.4.0 and ignored. Kept so settings
    * files written by 0.4.0-beta.2 still load.
    */
   autoScanIncludeMedia: z.boolean().default(false),

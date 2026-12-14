@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { request } from '@playwright/test';
 import {
   createFixture,
@@ -9,6 +10,57 @@ import {
   write,
 } from '../../tests/helpers/fixtures.ts';
 import { populateMediaFixture } from './media-fixture.ts';
+import { icns } from '../../tests/helpers/icns.ts';
+
+/** Demo app icon colours (synthetic; no real app artwork is shipped or shown). */
+const ICON_COLORS: Record<string, [number, number, number, number, number, number]> = {
+  'Pixel Studio': [162, 89, 255, 255, 114, 98],
+  'API Client': [255, 108, 55, 255, 160, 60],
+  'Container Desk': [29, 99, 237, 64, 170, 255],
+  Sketchbook: [16, 185, 129, 110, 231, 183],
+  'Old Game': [236, 72, 153, 250, 160, 90],
+};
+
+/** A rounded-square app icon with a vertical gradient and a white ring (RGBA PNG). */
+function iconPng(size: number, c: [number, number, number, number, number, number]): Buffer {
+  const raw = Buffer.alloc((size * 4 + 1) * size);
+  const r = size * 0.22;
+  const mid = size / 2;
+  for (let y = 0; y < size; y++) {
+    raw[y * (size * 4 + 1)] = 0;
+    for (let x = 0; x < size; x++) {
+      const o = y * (size * 4 + 1) + 1 + x * 4;
+      const dx = Math.max(r - x, x - (size - 1 - r), 0);
+      const dy = Math.max(r - y, y - (size - 1 - r), 0);
+      const inside = dx * dx + dy * dy <= r * r;
+      const t = y / size;
+      const d = Math.hypot(x - mid, y - mid);
+      const ring = d > size * 0.2 && d < size * 0.3;
+      raw[o] = ring ? 255 : Math.round(c[0] + (c[3] - c[0]) * t);
+      raw[o + 1] = ring ? 255 : Math.round(c[1] + (c[4] - c[1]) * t);
+      raw[o + 2] = ring ? 255 : Math.round(c[2] + (c[5] - c[2]) * t);
+      raw[o + 3] = inside ? 255 : 0;
+    }
+  }
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(zlib.crc32(td) >>> 0);
+    return Buffer.concat([len, td, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(size, 0);
+  ihdr.writeUInt32BE(size, 4);
+  ihdr.set([8, 6, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', zlib.deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
 
 const STATE = path.resolve('scripts/ux-shots/.state');
 
@@ -41,18 +93,56 @@ export default async function setup() {
   await populateMediaFixture(fx.home);
   // Synthetic apps for the Applications page (empty bundles with an Info.plist).
   for (const [name, id, mb] of [
-    ['Figma', 'com.figma.Desktop', 42],
-    ['Postman', 'com.postmanlabs.mac', 31],
-    ['Docker', 'com.docker.docker', 58],
+    ['Pixel Studio', 'com.example.pixelstudio', 42],
+    ['API Client', 'com.example.apiclient', 31],
+    ['Container Desk', 'com.example.containerdesk', 58],
     ['Sketchbook', 'com.example.sketchbook', 12],
     ['Old Game', 'com.example.oldgame', 26],
     ['Notes Helper', 'com.example.noteshelper', 4],
   ] as const) {
     const c = path.join(fx.home, 'Applications', `${name}.app`, 'Contents');
     await write(path.join(c, 'MacOS', name), mb * 1_000_000);
+    // Most demo apps carry their own (generated) icon, as real bundles do; one has none and
+    // shows the letter tile.
+    const hue = ICON_COLORS[name];
+    if (hue) {
+      await fs.mkdir(path.join(c, 'Resources'), { recursive: true });
+      await fs.writeFile(
+        path.join(c, 'Resources', 'AppIcon.icns'),
+        icns([['ic07', iconPng(128, hue)]]),
+      );
+    }
     await fs.writeFile(
       path.join(c, 'Info.plist'),
-      `<?xml version="1.0"?><plist><dict><key>CFBundleIdentifier</key><string>${id}</string><key>CFBundleName</key><string>${name}</string></dict></plist>`,
+      `<?xml version="1.0"?><plist><dict><key>CFBundleIdentifier</key><string>${id}</string><key>CFBundleName</key><string>${name}</string>${hue ? '<key>CFBundleIconFile</key><string>AppIcon</string>' : ''}</dict></plist>`,
+    );
+  }
+
+  // README shots: a simulated Spotlight (fake mdls on PATH) for the demo apps only, so the
+  // Applications page shows last-used dates and launch counts instead of "Unknown".
+  const bin = path.join(fx.root, 'bin');
+  if (process.env.SHOTS_PHASE === 'readme') {
+    const usage: Record<string, [number | null, number | null]> = {
+      'Pixel Studio': [3, 140],
+      'API Client': [1, 512],
+      'Container Desk': [12, 64],
+      Sketchbook: [190, 2],
+      'Old Game': [420, 1],
+      'Notes Helper': [null, null],
+    };
+    const lines = Object.entries(usage).map(([name, [days, uses]]) => {
+      const date =
+        days === null
+          ? '(null)'
+          : new Date(Date.now() - days * 86_400_000).toISOString().replace('T', ' ').slice(0, 19) +
+            ' +0000';
+      return `*/"${name}.app") printf '%s\\0%s\\0' '${date}' '${uses ?? '(null)'}' ;;`;
+    });
+    await fs.mkdir(bin, { recursive: true });
+    await fs.writeFile(
+      path.join(bin, 'mdls'),
+      `#!/bin/sh\nfor a in "$@"; do case "$a" in\n${lines.join('\n')}\n/*) printf '(null)\\0(null)\\0' ;;\nesac; done\n`,
+      { mode: 0o755 },
     );
   }
 
@@ -70,6 +160,7 @@ export default async function setup() {
     {
       env: {
         ...process.env,
+        PATH: `${bin}:${process.env.PATH}`,
         DSA_HOME_DIR: fx.home,
         DSA_DATA_DIR: fx.data,
         DSA_PLATFORM_OVERRIDE: 'darwin',
@@ -121,6 +212,20 @@ export default async function setup() {
     const a = await (await ctx.get('/api/scans/active', { headers })).json();
     if (!a.active) break;
     await new Promise((r) => setTimeout(r, 250));
+  }
+  if (process.env.SHOTS_PHASE === 'readme') {
+    // Two more scans with some growth in between, so History has a trend to show.
+    for (const extra of [30_000_000, 45_000_000]) {
+      await write(p('rusty', 'target', 'debug', `incr-${extra}`), extra);
+      await write(path.join(fx.home, '.npm', '_cacache', 'content-v2', `more-${extra}`), extra / 2);
+      const again = await ctx.post('/api/scans', { data: { mode: 'full' }, headers });
+      if (!again.ok()) throw new Error(`scan: ${again.status()} ${await again.text()}`);
+      for (let i = 0; i < 480; i++) {
+        const a = await (await ctx.get('/api/scans/active', { headers })).json();
+        if (!a.active) break;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }
   }
   if (phase === 'after') {
     // An exact-duplicate search of the media folders, so cards show their copies.

@@ -4,9 +4,14 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
-## [0.4.0-beta.3] - unreleased
+## [0.4.0] - 2026-12-14
 
-Dashboard redesign, a full storage scan by default and a read-only app icon endpoint. No change to safety rules or cleanup.
+First stable 0.4.0, published under the npm `latest` dist-tag. It contains everything from 0.4.0-beta.1 and 0.4.0-beta.2 below, plus the dashboard redesign, a full storage scan by default and a read-only app icon endpoint. No change to safety rules, risk levels or cleanup. Upgrading from 0.3.0 keeps your settings, history and data folder; the automatic scan becomes a full storage scan unless you turn that off in Settings. Release notes: `docs/release/v0.4.0-notes.md`.
+
+### Upgrade notes
+
+- The dashboard's automatic scan now also lists large media and personal files in Downloads, Desktop, Documents, Movies, Pictures and Music (names and sizes only, never selected, Trash-only). On macOS the first scan may show one permission prompt per protected folder; declining is fine and the scan continues without it.
+- `autoScanIncludeMedia` from 0.4.0-beta.2 is ignored; turn off **Settings → Personal files → Full storage scan** for a developer-only automatic scan (stored as `launchScanMode`: `full` or `developer`).
 
 ### Changed
 
@@ -25,9 +30,9 @@ Dashboard redesign, a full storage scan by default and a read-only app icon endp
 - From the Mac review: Arabic theme buttons failed the accessibility check (the sidebar switch now offers System / Light / Dark like Settings); the Explorer table no longer overflows at 1280–1440 px; the Settings save bar only floats when there are unsaved changes; English plurals ("1 item", "1 action"); one amber banner for a partial scan; Duplicates explains what to do before the first search; fewer repeated Review buttons.
 - Text and primary buttons that failed WCAG AA contrast, and storage-map buttons whose spoken name did not include their visible label. An automated accessibility check (axe) now covers every page in English and Arabic, dark and light.
 
-## [0.4.0-beta.2] - unreleased
+## [0.4.0-beta.2] - 2026-12-14
 
-Fixes pages stuck on "Loading…" in 0.4.0-beta.1 and makes clear what a scan covered. Published with the npm `beta` dist-tag once approved; `latest` stays 0.3.0.
+Fixes pages stuck on "Loading…" in 0.4.0-beta.1 and makes clear what a scan covered. Published with the npm `beta` dist-tag.
 
 ### Fixed
 

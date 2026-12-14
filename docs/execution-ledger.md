@@ -164,6 +164,8 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 - **Gates:** merge, npm publish, tag and milestone close need the maintainer's explicit approval. `latest` stays 0.3.0. Mac (M2) acceptance only with approval.
 - **Mac UX review round (2026-12-14):** at the maintainer's request: Overview without the scan report (one status line in the page header, report moved to the Scan page), full storage scan by default (`launchScanMode`, scope printed by `dsa dashboard`; developer-only/media-only in the Rescan menu), media on the Overview (KPI, breakdown by type linking to filtered Media & files, largest personal files), and a global header (language, theme, privacy, Settings). New tests: `tests/unit/scan-status.test.ts`, launch-plan text, full-scan default, developer-only setting, beta.2 settings compatibility and no double counting in `tests/integration/auto-scan.test.ts`; E2E updated (57/57).
 
+- **Stable release 0.4.0 (2026-12-14):** the maintainer accepted the redesigned UX on the Mac and approved releasing it as stable **0.4.0** under `latest` (no further beta). Version `0.4.0`, `publishConfig.tag` `latest`, changelog and [release notes](release/v0.4.0-notes.md) finalized. README rebuilt around 18 new screenshots of the final build (EN/AR, dark/light, synthetic fixture, `SHOTS_PHASE=readme` in `scripts/ux-shots`, simulated Spotlight for the demo apps); all older README images removed. The release workflow now marks a stable GitHub release as Latest explicitly. After this release the project is in **maintenance mode**: bug fixes, security, performance, compatibility and user feedback only.
+
 ## Decisions log
 
 | Date       | Decision                                                                              | Reason                                                                    |
@@ -194,3 +196,4 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 | 2026-12-12 | Windows stage 1 is read-only: cleanup refused in policy, guard and executor (#66)     | Recycle Bin and NTFS identity checks are unverified on real Windows       |
 | 2026-12-12 | Browser caches opt-in and never preselected; running browser raises risk (#86)        | Deleting a live cache can break tabs; browsing data stays the user's pick |
 | 2026-12-14 | Dashboard launch scan is a full storage scan by default (media included)              | Maintainer's UX decision; read-only, never auto-selected, Trash-only      |
+| 2026-12-14 | Release the redesign as stable 0.4.0 (`latest`), then maintenance mode                | Maintainer accepted the UX on the Mac; no more features planned           |

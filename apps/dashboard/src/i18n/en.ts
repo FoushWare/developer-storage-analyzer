@@ -1082,7 +1082,7 @@ export const en = {
   'settings.autoScanMedia': 'Full storage scan: include media and personal files',
   'settings.autoScanMediaDesc':
     'On by default. The automatic scan also lists large videos, recordings, photos, audio, documents, archives and installers in your media locations. Turn off for a developer-only automatic scan. Personal files are never selected for you and can only go to the Trash.',
-  // ── Dashboard redesign (0.4.0-beta.3) ──
+  // ── Dashboard redesign (0.4.0) ──
   'navGroup.workspace': 'Workspace',
   'navGroup.storage': 'Storage',
   'navGroup.manage': 'Management',

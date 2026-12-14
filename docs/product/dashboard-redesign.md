@@ -1,4 +1,4 @@
-# Dashboard experience redesign (0.4.0-beta.3)
+# Dashboard experience redesign (0.4.0)
 
 Status: implemented on branch `claude/project-thread-lyc0sv` (draft PR). Not merged, not published.
 Starting point: 0.4.0-beta.2 (master `513904b`).

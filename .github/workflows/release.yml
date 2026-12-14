@@ -338,7 +338,8 @@ jobs:
             echo "- Commit: \`$COMMIT\`"
             echo "- Workflow run: $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
           } > "$RUNNER_TEMP/notes.md"
-          PRE=""; [[ "$VERSION" == *-* ]] && PRE="--prerelease"
+          # A prerelease is never marked Latest; a stable release always is.
+          PRE="--latest"; [[ "$VERSION" == *-* ]] && PRE="--prerelease --latest=false"
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "Release $TAG already exists; adding any missing assets."
             gh release upload "$TAG" "release/$FILE" release/release-evidence.json 2>/dev/null || true
