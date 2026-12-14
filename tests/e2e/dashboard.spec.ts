@@ -509,6 +509,13 @@ test('history compares two saved scans (#60)', async ({ page }) => {
   // One more scan after the cleanup, so the cleanup falls between two saved scans.
   await page.goto('/#/history');
   await waitScanIdle(page);
+  const savedScans = () =>
+    page.evaluate(async () => {
+      const { csrfToken } = await (await fetch('/api/session')).json();
+      const r = await fetch('/api/history', { headers: { 'X-DSA-CSRF': csrfToken } });
+      return ((await r.json()).scans as unknown[]).length;
+    });
+  const before = await savedScans();
   await page.evaluate(async () => {
     const { csrfToken } = await (await fetch('/api/session')).json();
     await fetch('/api/scans', {
@@ -518,6 +525,8 @@ test('history compares two saved scans (#60)', async ({ page }) => {
     });
   });
   await waitScanIdle(page);
+  // The scan stops being active before it is saved: wait until history holds it.
+  await expect.poll(savedScans, { timeout: 30_000 }).toBeGreaterThan(before);
   await page.reload();
   const section = page.getByRole('region', { name: 'Compare scans' });
   await expect(section).toBeVisible();
