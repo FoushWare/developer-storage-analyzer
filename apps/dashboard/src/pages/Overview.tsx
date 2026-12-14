@@ -2,7 +2,7 @@ import type { RiskLevel } from '@dsa/contracts';
 import { selectionEstimate } from '@dsa/contracts/selection';
 import { RecoveryBreakdown } from '../components/Recovery';
 import { LiveScanPanel } from '../components/LiveScan';
-import { OriginBadge, SelectionControls } from '../components/Recommended';
+import { SelectionControls } from '../components/Recommended';
 import { useStore } from '../store';
 import { useDisplayPath } from '../privacy';
 import { ago, bytes, duration, familyOf, RISKS, sizeLabel } from '../format';
@@ -126,6 +126,14 @@ export function Overview({ go }: { go: (page: string) => void }) {
           <ScanSummary
             key={scan.scanId}
             scan={scan}
+            // One amber strip for a partial scan: the reason sits inside it.
+            note={
+              scan.partial
+                ? scan.status === 'cancelled'
+                  ? t('overview.partialCancelled', { count: scan.warningCount })
+                  : t('overview.partial', { count: scan.warningCount })
+                : undefined
+            }
             go={go}
             extra={
               <div
@@ -153,13 +161,6 @@ export function Overview({ go }: { go: (page: string) => void }) {
         {(lateCancel === scan.scanId ||
           scan.warnings.some((w) => w.message.startsWith('Cancel arrived after'))) && (
           <Notice tone="info">{t('overview.lateCancel')}</Notice>
-        )}
-        {scan.partial && (
-          <Notice tone="warning">
-            {scan.status === 'cancelled'
-              ? t('overview.partialCancelled', { count: scan.warningCount })
-              : t('overview.partial', { count: scan.warningCount })}
-          </Notice>
         )}
         <StorageFigures scan={scan} />
         <StorageKpis scan={scan} />
@@ -233,7 +234,6 @@ export function Overview({ go }: { go: (page: string) => void }) {
                         >
                           {c.displayName}
                         </button>
-                        <OriginBadge id={c.id} />
                         <span className="tabular muted whitespace-nowrap text-xs">
                           {bytes(c.sizes.reclaimableBytes)}
                         </span>

@@ -92,6 +92,8 @@ interface Store {
   report: ExecutionReport | null;
   error: string | null;
   theme: 'light' | 'dark';
+  /** The user's choice, including "system" (follow macOS). */
+  themePref: 'system' | 'light' | 'dark';
   setTheme(t: 'system' | 'light' | 'dark'): void;
   setError(e: string | null): void;
   refresh(): Promise<Settings>;
@@ -440,6 +442,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       report,
       error,
       theme,
+      themePref,
       setTheme(t) {
         localStorage.setItem('dsa-theme', t);
         setThemePref(t);

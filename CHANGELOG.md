@@ -15,6 +15,7 @@ Proposed as 0.4.0-beta.3 (dashboard redesign plus a read-only app icon endpoint;
 
 ### Fixed
 
+- From the Mac review: Arabic theme buttons failed the accessibility check (the sidebar switch now offers System / Light / Dark like Settings); the Explorer table no longer overflows at 1280–1440 px; the Settings save bar only floats when there are unsaved changes; English plurals ("1 item", "1 action"); one amber banner for a partial scan; Duplicates explains what to do before the first search; fewer repeated Review buttons.
 - Text and primary buttons that failed WCAG AA contrast, and storage-map buttons whose spoken name did not include their visible label. An automated accessibility check (axe) now covers every page in English and Arabic, dark and light.
 
 ## [0.4.0-beta.2] - unreleased

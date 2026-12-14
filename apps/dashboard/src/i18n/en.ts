@@ -37,7 +37,7 @@ export const en = {
   'time.minAgo_other': '{count} min ago',
   'time.hoursAgo_one': '{count} h ago',
   'time.hoursAgo_other': '{count} h ago',
-  'time.daysAgo_one': '{count} days ago',
+  'time.daysAgo_one': '{count} day ago',
   'time.daysAgo_other': '{count} days ago',
   'time.ms': '{n} ms',
   'time.seconds': '{n} s',
@@ -122,8 +122,8 @@ export const en = {
     'Read-only: nothing is changed. Progress is shown as activity, not a percentage, because the amount of work is unknown until the scan ends. Figures grow as items are found.',
   'live.byCategory': 'Found so far by category',
   'live.recent': 'Recently found',
-  'live.warnings_one': '{count} warning(s) so far',
-  'live.warnings_other': '{count} warning(s) so far',
+  'live.warnings_one': '{count} warning so far',
+  'live.warnings_other': '{count} warnings so far',
   'live.cancelling': 'Cancelling…',
   'live.cancel': 'Cancel scan',
   'live.cancelNote': 'Cancelling keeps what was found so far as a partial result.',
@@ -143,7 +143,7 @@ export const en = {
   'treemap.onDisk': '{size} on disk',
   'treemap.estReclaimable': '{size} est. reclaimable',
   'treemap.clickDetails': 'Click for details',
-  'treemap.items_one': '{count} items',
+  'treemap.items_one': '{count} item',
   'treemap.items_other': '{count} items',
   'treemap.clickZoom': 'Click to zoom in',
   'riskWord.protected': 'protected',
@@ -209,26 +209,26 @@ export const en = {
   'overview.lateCancel':
     'Cancel arrived after the scan had finished, so it was not applied. These results are complete.',
   'overview.partialCancelled_one':
-    'This scan is incomplete (cancelled): {count} warning(s), e.g. folders that could not be read. Totals only include what was measured.',
+    'This scan is incomplete (cancelled): {count} warning, e.g. folders that could not be read. Totals only include what was measured.',
   'overview.partialCancelled_other':
-    'This scan is incomplete (cancelled): {count} warning(s), e.g. folders that could not be read. Totals only include what was measured.',
+    'This scan is incomplete (cancelled): {count} warnings, e.g. folders that could not be read. Totals only include what was measured.',
   'overview.partial_one':
-    'This scan is partial: {count} warning(s), e.g. folders that could not be read. Totals only include what was measured.',
+    'This scan is partial: {count} warning, e.g. folders that could not be read. Totals only include what was measured.',
   'overview.partial_other':
-    'This scan is partial: {count} warning(s), e.g. folders that could not be read. Totals only include what was measured.',
+    'This scan is partial: {count} warnings, e.g. folders that could not be read. Totals only include what was measured.',
   'overview.figures': 'Storage figures',
   'overview.discovered': '1 · Storage discovered',
-  'overview.discoveredHint_one': '{count} items found on disk. Not freed space.',
+  'overview.discoveredHint_one': '{count} item found on disk. Not freed space.',
   'overview.discoveredHint_other': '{count} items found on disk. Not freed space.',
   'overview.reclaimable': '2 · Estimated reclaimable',
   'overview.reclaimableHint': 'Eligible items, hard links excluded. An estimate.',
   'overview.selected': '3 · Selected for review',
-  'overview.selectedHint_one': '{count} item(s), estimate. Nothing runs until you approve.',
-  'overview.selectedHint_other': '{count} item(s), estimate. Nothing runs until you approve.',
+  'overview.selectedHint_one': '{count} item, estimate. Nothing runs until you approve.',
+  'overview.selectedHint_other': '{count} items, estimate. Nothing runs until you approve.',
   'overview.selectedHintNested_one':
-    '{count} item(s), estimate; nested items counted once. Nothing runs until you approve.',
+    '{count} item, estimate; nested items counted once. Nothing runs until you approve.',
   'overview.selectedHintNested_other':
-    '{count} item(s), estimate; nested items counted once. Nothing runs until you approve.',
+    '{count} items, estimate; nested items counted once. Nothing runs until you approve.',
   'overview.movedToTrash': '4 · Moved to Trash',
   'overview.movedToTrashHint': 'Last cleanup {ago}. Not freed until the Trash is emptied.',
   'overview.noCleanupYet': 'No cleanup yet.',
@@ -239,10 +239,10 @@ export const en = {
   'overview.recommendedDesc':
     'Only verified low-risk items that tools can regenerate and that go to the Trash. Medium, high, protected and personal items and tool clean commands are never recommended.',
   'overview.reviewSelected': 'Review {n} selected',
-  'overview.recommendedCount_one': '{count} recommended item(s), about {size} estimated',
-  'overview.recommendedCount_other': '{count} recommended item(s), about {size} estimated',
-  'overview.nestedOnce_one': '({count} nested item(s) counted once)',
-  'overview.nestedOnce_other': '({count} nested item(s) counted once)',
+  'overview.recommendedCount_one': '{count} recommended item, about {size} estimated',
+  'overview.recommendedCount_other': '{count} recommended items, about {size} estimated',
+  'overview.nestedOnce_one': '({count} nested item counted once)',
+  'overview.nestedOnce_other': '({count} nested items counted once)',
   'overview.neverOnItsOwn':
     '. Cleanup never starts on its own: you review the plan, can dry-run it, and confirm.',
   'overview.nothingRecommended':
@@ -261,9 +261,9 @@ export const en = {
   'overview.duration': 'Scan duration',
   'overview.foldersVisited': '{n} folders visited',
   'overview.personalFound_one':
-    '{count} personal item(s) ({size}) were found by opt-in scanners. They are not part of these totals and are reviewed separately on the',
+    '{count} personal item ({size}) was found by opt-in scanners. It is not part of these totals and is reviewed separately on the',
   'overview.personalFound_other':
-    '{count} personal item(s) ({size}) were found by opt-in scanners. They are not part of these totals and are reviewed separately on the',
+    '{count} personal items ({size}) were found by opt-in scanners. They are not part of these totals and are reviewed separately on the',
   'overview.personalPage': ' page.',
   'overview.byCategory': 'Storage by category',
   'overview.byCategoryDesc': 'Allocated size on disk per category',
@@ -279,7 +279,7 @@ export const en = {
   'overview.largest': 'Largest storage consumers',
   'overview.openExplorer': 'Open explorer',
   'overview.recentActivity': 'Recent cleanup activity',
-  'overview.actionsSucceeded_one': '{ok} of {count} actions succeeded',
+  'overview.actionsSucceeded_one': '{ok} of {count} action succeeded',
   'overview.actionsSucceeded_other': '{ok} of {count} actions succeeded',
   'overview.failedSuffix': ', {n} failed',
   'overview.skippedSuffix': ', {n} skipped',
@@ -324,17 +324,17 @@ export const en = {
   'scanPage.start': 'Start scan',
   'scanPage.none': 'No scan has been run yet.',
   'scanPage.outcome_one':
-    'Last scan {status} in {duration}: {count} items, {size} on disk, {reclaimable} estimated reclaimable.',
+    'Last scan {status} in {duration}: {count} item, {size} on disk, {reclaimable} estimated reclaimable.',
   'scanPage.outcome_other':
     'Last scan {status} in {duration}: {count} items, {size} on disk, {reclaimable} estimated reclaimable.',
   'scanPage.outcomePartial_one':
-    'Last scan {status} with partial results in {duration}: {count} items, {size} on disk, {reclaimable} estimated reclaimable.',
+    'Last scan {status} with partial results in {duration}: {count} item, {size} on disk, {reclaimable} estimated reclaimable.',
   'scanPage.outcomePartial_other':
     'Last scan {status} with partial results in {duration}: {count} items, {size} on disk, {reclaimable} estimated reclaimable.',
   'scanPage.permission_one':
-    '{count} location(s) could not be read (permission denied). On macOS, protected folders need Full Disk Access for your terminal; the scan never requests elevated privileges.',
+    '{count} location could not be read (permission denied). On macOS, protected folders need Full Disk Access for your terminal; the scan never requests elevated privileges.',
   'scanPage.permission_other':
-    '{count} location(s) could not be read (permission denied). On macOS, protected folders need Full Disk Access for your terminal; the scan never requests elevated privileges.',
+    '{count} locations could not be read (permission denied). On macOS, protected folders need Full Disk Access for your terminal; the scan never requests elevated privileges.',
   'scanPage.errors': 'Scanner errors:',
   'scanPage.scannerStatus': 'Scanner status',
   'col.scanner': 'Scanner',
@@ -520,10 +520,10 @@ export const en = {
   'cleanup.view': ' view.',
   'cleanup.regenerate': 'Regenerate:',
   'cleanup.deselectAria': 'Deselect {name}',
-  'cleanup.totals_one': '{count} items · estimated {size}',
+  'cleanup.totals_one': '{count} item · estimated {size}',
   'cleanup.totals_other': '{count} items · estimated {size}',
-  'cleanup.highSelected_one': '{count} high-risk item(s) selected',
-  'cleanup.highSelected_other': '{count} high-risk item(s) selected',
+  'cleanup.highSelected_one': '{count} high-risk item selected',
+  'cleanup.highSelected_other': '{count} high-risk items selected',
   'cleanup.step2': '2. Choose how to remove',
   'cleanup.mode': 'Cleanup mode',
   'cleanup.trashRecommended': '(recommended, recoverable).',
@@ -533,9 +533,9 @@ export const en = {
   'cleanup.toolNote':
     'Tool-managed storage (npm, Docker, Homebrew, …) always uses the tool’s own cleanup command, which cannot be undone.',
   'cleanup.personalTrashOnly_one':
-    '{count} personal item(s) in your selection can only be moved to the Trash. They will be left out of a permanent-deletion plan.',
+    '{count} personal item in your selection can only be moved to the Trash. It will be left out of a permanent-deletion plan.',
   'cleanup.personalTrashOnly_other':
-    '{count} personal item(s) in your selection can only be moved to the Trash. They will be left out of a permanent-deletion plan.',
+    '{count} personal items in your selection can only be moved to the Trash. They will be left out of a permanent-deletion plan.',
   'cleanup.creatingPlan': 'Creating plan…',
   'cleanup.generatePlan': 'Generate cleanup plan',
   'cleanup.step3': '3. Review plan',
@@ -557,19 +557,19 @@ export const en = {
   'cleanup.rescan': 'Rescan to refresh results',
   'cleanup.confirmTitle': 'Confirm cleanup',
   'cleanup.working': 'Working…',
-  'cleanup.confirmCount_one': '{count} action(s), estimated {size}.',
-  'cleanup.confirmCount_other': '{count} action(s), estimated {size}.',
+  'cleanup.confirmCount_one': '{count} action, estimated {size}.',
+  'cleanup.confirmCount_other': '{count} actions, estimated {size}.',
   'cleanup.cannotRestore': 'Deleted items cannot be restored.',
   'cleanup.trashThenEmpty': 'Items go to the Trash; empty it yourself to free the space.',
   'cleanup.stopAfter': 'Stop after current action',
   'cleanup.syncCleaned_one':
-    '{count} cleaned item(s) were removed from your selection and from the scan totals.',
+    '{count} cleaned item was removed from your selection and from the scan totals.',
   'cleanup.syncCleaned_other':
-    '{count} cleaned item(s) were removed from your selection and from the scan totals.',
+    '{count} cleaned items were removed from your selection and from the scan totals.',
   'cleanup.syncRemaining_one':
-    '{count} item(s) that failed, were skipped or were cancelled stay selected so you can review them.',
+    '{count} item that failed, was skipped or was cancelled stays selected so you can review it.',
   'cleanup.syncRemaining_other':
-    '{count} item(s) that failed, were skipped or were cancelled stay selected so you can review them.',
+    '{count} items that failed, were skipped or were cancelled stay selected so you can review them.',
   'history.loading': 'Loading history…',
   'history.exportedRedacted':
     'Redacted report exported: home folder, user names and e-mail addresses are masked.',
@@ -716,7 +716,7 @@ export const en = {
     'Line chart of on-disk and reclaimable size over {n} scans. Latest: {size} on disk. Use "Show table" for all values.',
   'trends.summary': 'Over {period}: on disk {disk}, est. reclaimable {reclaimable}',
   'trends.lessThanDay': 'less than a day',
-  'trends.nDays_one': '{count} days',
+  'trends.nDays_one': '{count} day',
   'trends.nDays_other': '{count} days',
   'trends.perDay': '(about {size} a day)',
   'trends.growingMost': 'Growing most:',
@@ -791,7 +791,7 @@ export const en = {
   'apps.notMoved': 'not moved',
   'apps.freedNote':
     'Space is freed only when you empty the Trash. App data in ~/Library was left in place.',
-  'apps.title_one': '{count} apps · {size}',
+  'apps.title_one': '{count} app · {size}',
   'apps.title_other': '{count} apps · {size}',
   'apps.desc':
     '{removable} can be removed · {review} to review yourself · {protected} protected. Listed {ago}.',
@@ -1210,4 +1210,7 @@ export const en = {
     'Your changes to Settings are not saved yet. Leave this page and discard them?',
   'settings.keepEditing': 'Keep editing',
   'settings.discardLeave': 'Discard and leave',
+  'dup.emptyTitle': 'No duplicate search yet',
+  'dup.emptyBody':
+    'Choose folders above, or use your media locations, pick the smallest file size and press Find duplicates. Files are compared by content; nothing is selected or changed.',
 } as const;

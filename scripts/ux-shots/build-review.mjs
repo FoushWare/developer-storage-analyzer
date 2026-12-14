@@ -117,6 +117,7 @@ const notesHtml = notes
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
+<meta name="claude:search" content="Before and after screenshots of every page of the Developer Storage Analyzer dashboard redesign, in English and Arabic, dark and light themes, side by side, with recordings of the full user journey on synthetic demo data. A visual review board for a UI redesign.">
 <style>
 :root{color-scheme:dark;--bg:#0a0f1a;--card:#121a29;--ink:#e8edf5;--muted:#9aa6b8;--line:#223048;--acc:#3b8cf0}
 *{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}

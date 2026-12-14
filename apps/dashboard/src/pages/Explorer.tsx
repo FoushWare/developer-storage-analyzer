@@ -13,14 +13,7 @@ import {
   RISKS,
   sizeLabel,
 } from '../format';
-import {
-  Empty,
-  PageActions,
-  RiskBadge,
-  SearchField,
-  ToolbarSelect,
-  ViewToggle,
-} from '../components/ui';
+import { Empty, RiskBadge, SearchField, ToolbarSelect, ViewToggle } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { FileBrowser } from '../components/FileBrowser';
 import { OriginBadge, SelectionControls } from '../components/Recommended';
@@ -174,16 +167,6 @@ function CandidatesView({
   const activeFilters = [risk, minSize, eligibleOnly].filter(Boolean).length;
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[230px_minmax(0,1fr)]">
-      <PageActions>
-        <button
-          className="btn btn-primary"
-          disabled={selection.size === 0}
-          onClick={() => go('cleanup')}
-        >
-          {t('explorer.reviewCleanup', { n: selection.size })}
-          <Icon name="arrowRight" size={14} className="rtl:-scale-x-100" />
-        </button>
-      </PageActions>
       <nav
         aria-label={t('explorer.categories')}
         className="card p-2 lg:sticky lg:top-0"
@@ -381,22 +364,26 @@ function CandidatesView({
                   </span>
                 </h3>
               )}
-              <table className="data tabular">
+              <table className="data tabular w-full table-fixed">
                 <thead>
                   <tr>
                     <th scope="col" className="w-8">
                       <span className="sr-only">{t('common.select')}</span>
                     </th>
                     <th scope="col">{t('col.item')}</th>
-                    <th scope="col" className="text-end">
+                    <th scope="col" className="w-24 text-end">
                       {t('col.onDisk')}
                     </th>
-                    <th scope="col" className="text-end">
+                    <th scope="col" className="hidden w-28 text-end xl:table-cell">
                       {t('projects.sortReclaimable')}
                     </th>
-                    <th scope="col">{t('col.risk')}</th>
-                    <th scope="col">{t('col.modified')}</th>
-                    <th scope="col">
+                    <th scope="col" className="w-28">
+                      {t('col.risk')}
+                    </th>
+                    <th scope="col" className="hidden w-28 2xl:table-cell">
+                      {t('col.modified')}
+                    </th>
+                    <th scope="col" className="w-[9.5rem]">
                       <span className="sr-only">{t('common.details')}</span>
                     </th>
                   </tr>
@@ -417,18 +404,20 @@ function CandidatesView({
                           title={c.eligible ? undefined : t('explorer.reportOrProtected')}
                         />
                       </td>
-                      <td className="max-w-[420px]">
+                      <td className="min-w-0">
                         <div className="flex items-center gap-2 font-medium">
                           <span
                             aria-hidden="true"
                             className="h-2 w-2 shrink-0 rounded-full"
                             style={{ background: familyOf(c.category).color }}
                           />
-                          <span className="truncate">{c.displayName}</span>
+                          <span className="min-w-0 truncate">{c.displayName}</span>
                           {c.personalData && (
-                            <span className="chip font-normal">{t('explorer.personal')}</span>
+                            <span className="chip shrink-0 font-normal">
+                              {t('explorer.personal')}
+                            </span>
                           )}
-                          <span className="font-normal">
+                          <span className="shrink-0 font-normal">
                             <OriginBadge id={c.id} />
                           </span>
                         </div>
@@ -440,7 +429,7 @@ function CandidatesView({
                         </div>
                       </td>
                       <td className="whitespace-nowrap text-end">{sizeLabel(c)}</td>
-                      <td className="whitespace-nowrap text-end">
+                      <td className="hidden whitespace-nowrap text-end xl:table-cell">
                         {c.eligible ? (
                           bytes(c.sizes.reclaimableBytes)
                         ) : (
@@ -452,7 +441,7 @@ function CandidatesView({
                       <td>
                         <RiskBadge risk={c.risk} />
                       </td>
-                      <td className="muted whitespace-nowrap text-xs">
+                      <td className="muted hidden whitespace-nowrap text-xs 2xl:table-cell">
                         {c.modifiedAt
                           ? new Date(c.modifiedAt).toLocaleDateString(intlLocale(currentLocale()))
                           : '—'}

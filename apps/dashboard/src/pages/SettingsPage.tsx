@@ -508,8 +508,9 @@ export function SettingsPage() {
           </label>
         </SetSection>
         <div
-          className="card sticky bottom-3 z-20 flex flex-wrap items-center gap-3 self-end px-4 py-2.5"
-          style={{ boxShadow: 'var(--shadow-2)' }}
+          // Floats over the form only while there is something to save.
+          className={`card z-20 flex flex-wrap items-center gap-3 self-end px-4 py-2.5 ${dirty ? 'sticky bottom-3' : ''}`}
+          style={{ boxShadow: dirty ? 'var(--shadow-2)' : undefined }}
           data-testid="settings-savebar"
           role="region"
           aria-label={t('settings.save')}

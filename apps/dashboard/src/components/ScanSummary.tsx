@@ -18,11 +18,14 @@ export function ScanSummary({
   scan,
   go,
   extra,
+  note,
 }: {
   scan: ScanResult;
   go: (p: string) => void;
   /** More details shown when expanded (scan scope, statistics). */
   extra?: ReactNode;
+  /** A short note shown under the title line even when folded (e.g. why it is partial). */
+  note?: ReactNode;
 }) {
   const t = useT();
   const { settings, saveSettings, rescan, live } = useStore();
@@ -92,6 +95,11 @@ export function ScanSummary({
           {open ? t('summary.hideDetails') : t('summary.showDetails')}
           <Icon name="chevronDown" size={14} className={open ? 'rotate-180' : ''} />
         </button>
+        {note && (
+          <p className="w-full ps-7 text-xs" style={{ color: 'var(--warning-ink)' }} role="status">
+            {note}
+          </p>
+        )}
       </div>
       {open && (
         <div

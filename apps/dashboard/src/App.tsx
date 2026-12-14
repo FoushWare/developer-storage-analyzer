@@ -153,24 +153,28 @@ function SidebarStatus() {
 }
 
 function ThemeSwitch() {
-  const { theme, setTheme } = useStore();
+  const { themePref, setTheme } = useStore();
   const t = useT();
+  const opts = [
+    ['system', 'monitor', t('settings.system')],
+    ['light', 'sun', t('theme.light')],
+    ['dark', 'moon', t('theme.dark')],
+  ] as const;
+  // Same three choices as Settings › Theme, so the two never disagree. The visible label is
+  // the accessible name (it stays readable to screen readers when the sidebar is collapsed).
   return (
     <div className="seg w-full" role="group" aria-label={t('settings.theme')}>
-      {(['light', 'dark'] as const).map((m) => (
+      {opts.map(([m, icon, label]) => (
         <button
           key={m}
           type="button"
-          className="flex-1 justify-center"
-          aria-pressed={theme === m}
+          className="flex-1 justify-center px-1"
+          aria-pressed={themePref === m}
           onClick={() => setTheme(m)}
-          aria-label={m === 'light' ? t('theme.switchToLight') : t('theme.switchToDark')}
-          title={m === 'light' ? t('theme.light') : t('theme.dark')}
+          title={label}
         >
-          <Icon name={m === 'light' ? 'sun' : 'moon'} size={14} />
-          <span className="collapse-hide">
-            {m === 'light' ? t('theme.light') : t('theme.dark')}
-          </span>
+          <Icon name={icon} size={14} />
+          <span className="collapse-hide text-xs">{label}</span>
         </button>
       ))}
     </div>

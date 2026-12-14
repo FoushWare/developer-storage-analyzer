@@ -4,7 +4,7 @@ import { api } from '../api';
 import { useStore } from '../store';
 import { bytes, duration, when } from '../format';
 import { useDisplayPath } from '../privacy';
-import { Kpi, Notice, PageActions, ProgressBar } from '../components/ui';
+import { Empty, Kpi, Notice, PageActions, ProgressBar } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { MediaThumb } from '../components/MediaThumb';
 import { useT } from '../i18n';
@@ -177,6 +177,11 @@ export function Duplicates() {
 
       {error && <Notice tone="error">{error}</Notice>}
       {msg && <Notice tone="info">{msg}</Notice>}
+      {!report && !running && !error && (
+        <Empty icon="duplicates" title={t('dup.emptyTitle')}>
+          {t('dup.emptyBody')}
+        </Empty>
+      )}
       {report && (
         <section className="flex flex-col gap-3" aria-labelledby="dup-result">
           <div className="flex flex-wrap items-baseline justify-between gap-2">

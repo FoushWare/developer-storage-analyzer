@@ -203,7 +203,7 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
   await waitScanIdle(page);
   await page.goto('/#/overview');
-  await expect(page.getByText(/personal item\(s\).*not part of these totals/)).toBeVisible();
+  await expect(page.getByText(/personal items? .*(is|are) not part of these totals/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Media & files', exact: true }).last()).toBeVisible();
   await page.goto('/#/explorer');
   await page.getByLabel('Search', { exact: true }).fill('Installer.dmg');
@@ -233,7 +233,7 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   await expect(review.getByRole('radio', { name: /Move to Trash/ })).toBeChecked();
   await review.getByRole('radio', { name: /Delete permanently/ }).check();
   await expect(
-    review.getByText(/1 personal item\(s\) in your selection can only be moved to the Trash/),
+    review.getByText(/1 personal item in your selection can only be moved to the Trash/),
   ).toBeVisible();
   await review.getByRole('radio', { name: /Move to Trash/ }).check();
   await expect(review.getByTestId('review-confirm')).toHaveText(/Move \d+ items? to Trash/);
@@ -461,7 +461,11 @@ test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page
   await expect(page.getByTestId('selection-summary').first()).toHaveText(/^0 selected/);
   await page.getByLabel('Search', { exact: true }).fill('web-app/node_modules');
   await page.getByRole('checkbox', { name: 'Select web-app/node_modules' }).check();
-  await page.getByRole('button', { name: /Review cleanup/ }).click();
+  // The Cleanup page is one click away in the sidebar (badge shows the count).
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: /^Cleanup/ })
+    .click();
   await expect(page.getByRole('heading', { name: '1. Review selection' })).toBeVisible();
   // The last look before removal: Reveal sits next to Deselect.
   await expect(
@@ -716,10 +720,11 @@ test('privacy: the dashboard only talks to the local server', async ({ page }) =
 
 test('dark theme', async ({ page }) => {
   await page.goto('/#/overview');
-  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+  const themes = page.getByRole('group', { name: 'Theme' });
+  await themes.getByRole('button', { name: 'Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await shot(page, 'overview-dark');
-  await page.getByRole('button', { name: 'Switch to light theme' }).click();
+  await themes.getByRole('button', { name: 'Light', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
