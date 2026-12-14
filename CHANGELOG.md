@@ -10,7 +10,7 @@ Fixes pages stuck on "Loading…" in 0.4.0-beta.1 and makes clear what a scan co
 
 ### Fixed
 
-- **Pages stuck on "Loading…" with several dashboard tabs open** (#109). Every tab kept its own live-update connection, and browsers allow 6 connections to one host, so with 6 tabs the pages loaded on demand since 0.4.0 waited forever. All tabs of a browser now share one connection (one tab holds it, a hidden tab gives it up), pages are fetched in the background after the first screen, and a page that fails or takes over 10 seconds shows Retry and Reload instead of an endless "Loading…" or a blank screen.
+- **Pages stuck on "Loading…" with several dashboard tabs open** (#109). Every tab kept its own live-update connection, and browsers allow 6 connections to one host, so with 6 tabs the pages loaded on demand since 0.4.0 waited forever. All tabs of a browser now share one connection (one tab holds it, a hidden tab gives it up), pages are fetched in the background after the first screen, and a page that fails or takes over 10 seconds shows Retry and Reload instead of an endless "Loading…" or a blank screen. Retry downloads the page again even though browsers keep refusing a page address that failed once.
 - **Old scan details coming back** (#112): every scan gets a fresh progress panel; events from another or a finished scan are ignored. The previous results stay visible, read-only and dimmed, until the new ones replace them.
 - **Media & files said "No large media files found" when media was never scanned** (#111): it now says it has not been scanned yet, lists the folders, and offers the scan.
 
