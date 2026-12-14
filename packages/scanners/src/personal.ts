@@ -176,6 +176,7 @@ export async function findLargeFiles(
         subdirs.push(p);
       } else if (e.isFile()) files.push(p);
     }
+    ctx.onFiles?.(files.length);
     await Promise.all(
       files.map((p) =>
         stats.run(async () => {

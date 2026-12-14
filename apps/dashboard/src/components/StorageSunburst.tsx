@@ -170,7 +170,8 @@ function statusOf(n: MapNode): 'removable' | 'report' | 'protected' | 'mixed' {
 const SIZE = 440;
 const C = SIZE / 2;
 const R0 = 74;
-const RING = 52;
+/** Rings share the space between the centre and the edge, so every depth fits the box. */
+const ringFor = (depths: number) => (C - R0 - 6) / Math.max(1, depths);
 const GAP = 0.004;
 
 function arc(r1: number, r2: number, a0: number, a1: number): string {
@@ -231,6 +232,7 @@ export function StorageSunburst({
   const path = findPath(tree, focusId) ?? [tree];
   const focus = path.at(-1)!;
   const segs = useMemo(() => layout(focus), [focus]);
+  const RING = ringFor(Math.max(0, ...segs.map((s) => s.depth)));
   const hovered = hover ? (findPath(tree, hover.id)?.at(-1) ?? null) : null;
   const highlight = hovered ? (findPath(focus, hovered.id) ?? []).map((n) => n.id) : [];
 

@@ -233,7 +233,7 @@ export function Media({ go }: { go: (p: string) => void }) {
       <Notice tone="info">{t('mediaPage.notice')}</Notice>
 
       <div className="flex flex-col gap-4 lg:flex-row">
-        <nav aria-label={t('mediaPage.kinds')} className="lg:w-52 lg:shrink-0">
+        <nav aria-label={t('mediaPage.kinds')} className="lg:w-60 lg:shrink-0">
           <ul className="flex flex-row flex-wrap gap-1 lg:flex-col" data-testid="media-kinds">
             {(['all', ...MEDIA_KINDS] as const).map((k) => {
               const e =
@@ -522,14 +522,14 @@ function DupBadge({ copies }: { copies: number }) {
   const t = useT();
   if (!copies) return null;
   return (
-    <span className="rounded px-1.5 text-xs" style={{ background: 'var(--surface-2)' }}>
+    <span className="shrink-0 rounded px-1.5 text-xs" style={{ background: 'var(--surface-2)' }}>
       {t('mediaPage.copies', { n: ltr(String(copies)) })}
     </span>
   );
 }
 
 const CARD_W = 208;
-const CARD_H = 252;
+const CARD_H = 244;
 
 function MediaGrid({
   items,
@@ -586,18 +586,22 @@ function MediaGrid({
                 <MediaThumb c={c} className="h-32 w-full" />
               </button>
               <div className="flex flex-col gap-0.5 p-2 text-xs">
-                <div className="flex items-start gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   {checkbox(c)}
-                  <span className="line-clamp-2 flex-1 text-sm font-medium" title={c.displayName}>
+                  <span
+                    className="fname min-w-0 flex-1 truncate text-sm font-medium"
+                    title={c.displayName}
+                    dir="auto"
+                  >
                     {c.displayName}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-1">
+                <div className="flex min-w-0 items-center gap-1 whitespace-nowrap">
                   <strong className="tabular">{bytes(c.sizes.allocatedBytes)}</strong>
-                  <span className="muted">· {mediaKindLabel(c.media!.kind)}</span>
+                  <span className="muted truncate">· {mediaKindLabel(c.media!.kind)}</span>
                   <DupBadge copies={dupCopies.get(c.path ?? '') ?? 0} />
                 </div>
-                <div className="muted">{when(c.modifiedAt)}</div>
+                <div className="muted truncate">{when(c.modifiedAt)}</div>
                 <div className="muted truncate" title={dp(parentOf(c.path))}>
                   {dp(parentOf(c.path))}
                 </div>
@@ -646,7 +650,7 @@ function MediaList({
             {checkbox(c)}
             <MediaThumb c={c} className="h-10 w-14 shrink-0 rounded" />
             <div className="min-w-0 flex-1">
-              <div className="truncate font-medium" title={c.displayName}>
+              <div className="fname truncate font-medium" title={c.displayName} dir="auto">
                 {c.displayName}
               </div>
               <div className="muted truncate text-xs">{dp(parentOf(c.path))}</div>

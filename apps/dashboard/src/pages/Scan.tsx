@@ -298,7 +298,7 @@ function MediaLocations({
             id="new-media-root"
             className="input flex-1"
             dir="ltr"
-            placeholder="~/Videos/Archive or /Volumes/Photos"
+            placeholder="~/Videos/Archive · /Volumes/Photos"
             value={extra}
             onChange={(e) => setExtra(e.target.value)}
           />

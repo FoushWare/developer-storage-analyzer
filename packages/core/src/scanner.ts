@@ -63,6 +63,8 @@ export interface ScanContext {
   isExcluded?(p: string): boolean;
   /** Report a folder a scanner listed, for real progress (counts and current path). */
   onDirectory?(p: string): void;
+  /** Report how many file entries a scanner looked at (metadata only), for the scan stats. */
+  onFiles?(count: number): void;
 }
 
 /** Context handed to project-artifact rules for each directory child of a project. */

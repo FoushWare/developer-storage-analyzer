@@ -176,6 +176,9 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
       currentPath = d;
       progress();
     },
+    onFiles: (n) => {
+      filesVisited += n;
+    },
     exists: async (p) => {
       try {
         const st = await fs.lstat(p);

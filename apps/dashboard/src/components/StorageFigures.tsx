@@ -157,7 +157,9 @@ function Fig({
 }) {
   return (
     <div className="min-w-0 rounded-lg p-3" style={{ background: 'var(--surface-2)' }}>
-      <dt className="muted truncate text-xs font-medium uppercase tracking-wide">{label}</dt>
+      <dt className="muted line-clamp-2 min-h-8 text-xs font-medium uppercase tracking-wide">
+        {label}
+      </dt>
       <dd
         className="tabular mt-0.5 text-xl font-semibold"
         style={
