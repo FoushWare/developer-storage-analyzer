@@ -202,6 +202,7 @@ function CandidatesView({
               <button
                 className="rail-item"
                 aria-pressed={cat === x.c}
+                data-category={x.c}
                 onClick={() => setCat(cat === x.c ? '' : x.c)}
               >
                 <span

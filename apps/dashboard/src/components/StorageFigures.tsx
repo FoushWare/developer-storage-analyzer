@@ -147,6 +147,7 @@ export function StorageKpis({ scan }: { scan: ScanResult }) {
         label={t('kpi.reclaimable')}
         value={bytes(scan.totals.reclaimableBytes)}
         hint={t('kpi.estimate')}
+        testId="kpi-reclaimable"
       />
       <Kpi
         icon="check"

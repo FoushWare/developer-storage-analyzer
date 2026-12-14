@@ -164,6 +164,19 @@ export function Overview({ go }: { go: (page: string) => void }) {
         <StorageFigures scan={scan} />
         <StorageKpis scan={scan} />
 
+        {scan.totals.personal.count > 0 && (
+          <Notice tone="info">
+            {t('overview.personalFound', {
+              count: scan.totals.personal.count,
+              size: bytes(scan.totals.personal.allocatedBytes),
+            })}{' '}
+            <a href="#/media" className="underline">
+              {t('nav.media')}
+            </a>
+            {t('overview.personalPage')}
+          </Notice>
+        )}
+
         <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <Section title={t('map.title')} description={t('map.desc')}>
             <StorageSunburst candidates={scan.candidates} onDetails={setDetail} />
@@ -294,7 +307,11 @@ export function Overview({ go }: { go: (page: string) => void }) {
           </div>
         </div>
 
-        <section className="card p-4 md:p-5" aria-labelledby="largest-h">
+        <section
+          className="card p-4 md:p-5"
+          aria-labelledby="largest-h"
+          data-testid="largest-consumers"
+        >
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 id="largest-h" className="t-section">
               {t('overview.largest')}

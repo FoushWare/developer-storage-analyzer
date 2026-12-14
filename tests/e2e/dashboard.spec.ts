@@ -61,12 +61,16 @@ test('runs a scan with live progress and shows real fixture results', async ({ p
   await page.getByRole('button', { name: 'Start scan' }).click();
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
   await waitScanIdle(page);
+  // Per-scanner status is progressive disclosure on the redesigned Scan page.
+  await page.getByTestId('scanner-status').locator('summary').click();
   await expect(page.getByRole('cell', { name: 'Node.js project artifacts' })).toBeVisible();
   await shot(page, 'scan');
   await page.goto('/#/overview');
-  await expect(page.getByText('2 · Estimated reclaimable', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('kpi-reclaimable')).toContainText('Est. reclaimable');
   await expect(page.getByTestId('recommended-summary')).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'Hugging Face model org/tiny-model' })).toBeVisible();
+  await expect(
+    page.getByTestId('largest-consumers').getByText('Hugging Face model org/tiny-model'),
+  ).toBeVisible();
   await shot(page, 'overview-light');
 });
 
@@ -134,13 +138,13 @@ test('explorer filters, sorts, groups and shows details accessibly', async ({ pa
 
 test('advanced discovery shows evidence scores and protects personal data', async ({ page }) => {
   await page.goto('/#/explorer');
-  await page.getByLabel('Category', { exact: true }).selectOption('app-leftovers');
+  await page.getByTestId('category-rail').locator('[data-category="app-leftovers"]').click();
   await page.getByRole('button', { name: 'Details for com.gone.OldApp (Caches)' }).click();
   const leftover = page.getByRole('dialog', { name: 'com.gone.OldApp (Caches)' });
   await expect(leftover.getByText(/high \(\d+\/100\)/)).toBeVisible();
   await expect(leftover.getByText(/never a certainty/)).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByLabel('Category', { exact: true }).selectOption('runtimes');
+  await page.getByTestId('category-rail').locator('[data-category="runtimes"]').click();
   await expect(
     page.getByRole('checkbox', { name: 'Select Node.js v22.12.0 (nvm)' }),
   ).toBeDisabled();
@@ -148,11 +152,11 @@ test('advanced discovery shows evidence scores and protects personal data', asyn
     page.getByRole('checkbox', { name: 'Select Node.js v18.19.0 (nvm)' }),
   ).not.toBeChecked();
   // Personal categories are not part of the developer Explorer at all.
+  await expect(page.getByTestId('category-rail').locator('[data-category="backups"]')).toHaveCount(
+    0,
+  );
   await expect(
-    page.getByLabel('Category', { exact: true }).locator('option[value="backups"]'),
-  ).toHaveCount(0);
-  await expect(
-    page.getByLabel('Category', { exact: true }).locator('option[value="large-files"]'),
+    page.getByTestId('category-rail').locator('[data-category="large-files"]'),
   ).toHaveCount(0);
   await page.goto('/#/settings');
   await expect(page.getByText('(opt-in, off by default)')).toHaveCount(3);
@@ -241,6 +245,12 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   await waitScanIdle(page);
 });
 
+/** The redesigned Media toolbar keeps the detailed filters behind a "Filters" toggle. */
+async function openMediaFilters(page: import('@playwright/test').Page) {
+  const toggle = page.getByRole('button', { name: /^Filters/ });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+}
+
 test('media page: kinds, filters, preview, duplicates and selection that persists (#104, #105)', async ({
   page,
 }) => {
@@ -266,6 +276,7 @@ test('media page: kinds, filters, preview, duplicates and selection that persist
   await kinds.getByRole('button', { name: /Screen recordings/ }).click();
   await expect(grid.getByTestId('media-card')).toHaveCount(1);
   await kinds.getByRole('button', { name: /All files/ }).click();
+  await openMediaFilters(page);
   await page.getByRole('combobox', { name: /^Modified/ }).selectOption('older1y');
   await expect(grid.getByTestId('media-card')).toHaveCount(1);
   await expect(grid).toContainText('report-2019.pdf');
@@ -274,6 +285,7 @@ test('media page: kinds, filters, preview, duplicates and selection that persist
   // Exact duplicates (content hash), report-only.
   await page.getByRole('button', { name: 'Find exact duplicates' }).click();
   await expect(page.getByText(/1 groups of identical files/)).toBeVisible({ timeout: 30_000 });
+  await openMediaFilters(page);
   await page.getByRole('combobox', { name: /^Duplicates/ }).selectOption('dup');
   await expect(grid.getByTestId('media-card')).toHaveCount(2);
   await expect(grid.getByTestId('media-card').first()).toContainText('2 copies');
@@ -318,6 +330,7 @@ test('media page: kinds, filters, preview, duplicates and selection that persist
   await expect(bar).toContainText('1 item selected');
   await page.reload();
   await page.goto('/#/media');
+  await openMediaFilters(page);
   await page.getByRole('combobox', { name: /^Selection/ }).selectOption('selected');
   await expect(page.getByTestId('media-list').getByRole('listitem')).toHaveCount(1);
   await expect(
@@ -365,7 +378,7 @@ test('projects view lists detected projects', async ({ page }) => {
   await page.goto('/#/projects');
   await expect(page.getByRole('article', { name: 'Project web-app' })).toBeVisible();
   await expect(
-    page.getByRole('article', { name: 'Project web-app' }).getByText('pm: pnpm'),
+    page.getByRole('article', { name: 'Project web-app' }).getByText('pnpm', { exact: true }),
   ).toBeVisible();
   await shot(page, 'projects');
 });
@@ -611,15 +624,14 @@ test('duplicate finder reports copies read-only (#62)', async ({ page }) => {
   await fs.writeFile(path.join(dir, 'clip copy.mov'), Buffer.alloc(2_000_000, 7));
   await page.goto('/#/duplicates');
   await page.getByLabel('Folders (one per line)').fill(dir);
-  await page.getByLabel('Smallest file').selectOption({ label: '1 MB' });
-  await page.getByRole('button', { name: 'Find duplicates' }).click();
+  await page.getByRole('radiogroup', { name: 'Smallest file' }).getByText('1 MB').click();
+  await page.getByRole('button', { name: 'Find duplicates' }).first().click();
   await expect(
     page.getByRole('heading', { name: /1 duplicate group · 2\.0 MB in extra copies/ }),
   ).toBeVisible();
-  const table = page.getByRole('table', { name: 'Duplicate files' });
-  await expect(table.getByRole('checkbox')).toHaveCount(0);
-  await table.getByText(/clip/).first().click();
-  await expect(table).toContainText('clip copy.mov');
+  const groups = page.getByRole('list', { name: 'Duplicate files' });
+  await expect(groups.getByRole('checkbox')).toHaveCount(0);
+  await expect(groups).toContainText('clip copy.mov');
   expect(await exists(path.join(dir, 'clip copy.mov'))).toBe(true);
   await fs.rm(dir, { recursive: true });
 });

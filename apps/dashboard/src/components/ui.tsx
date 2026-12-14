@@ -423,7 +423,7 @@ export function ViewToggle<V extends string>({
           title={o.label}
         >
           <Icon name={o.icon} size={14} />
-          <span className="hidden sm:inline">{o.label}</span>
+          <span className="sr-only sm:not-sr-only">{o.label}</span>
         </button>
       ))}
     </div>
