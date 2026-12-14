@@ -57,8 +57,9 @@ export function ScanSummary({ scan, go }: { scan: ScanResult; go: (p: string) =>
               <span className="tabular">
                 {t('summary.stats', {
                   duration: duration(scan.durationMs),
-                  count: scan.totals.candidateCount,
-                  size: bytes(scan.totals.allocatedBytes),
+                  // Developer totals plus personal files: everything this scan listed.
+                  count: scan.totals.candidateCount + scan.totals.personal.count,
+                  size: bytes(scan.totals.allocatedBytes + scan.totals.personal.allocatedBytes),
                 })}
               </span>
             </h2>
@@ -145,7 +146,11 @@ export function ScanSummary({ scan, go }: { scan: ScanResult; go: (p: string) =>
           className="flex flex-col gap-2 md:border-s md:ps-4"
           style={{ borderColor: 'var(--hair)' }}
         >
-          <h3 className="muted text-xs uppercase">○ {t('summary.notScanned')}</h3>
+          <h3 className="muted text-xs uppercase">
+            {!cov.mediaScanned || notScanned.length
+              ? `○ ${t('summary.notScanned')}`
+              : t('summary.autoHeading')}
+          </h3>
           <ul className="flex flex-col gap-1 text-sm" data-testid="summary-not-scanned">
             {!cov.mediaScanned && (
               <li data-state="media">

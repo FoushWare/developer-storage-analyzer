@@ -59,9 +59,11 @@ export function Overview({ go }: { go: (page: string) => void }) {
   const progress = live && (
     <section className="card p-4" aria-label={t('live.steps')}>
       <LiveScanPanel />
-      <div className="mt-3">
-        <LaunchScope />
-      </div>
+      {!scan && (
+        <div className="mt-3">
+          <LaunchScope />
+        </div>
+      )}
     </section>
   );
 

@@ -1087,6 +1087,7 @@ export const ar = {
   'summary.reason.off': 'متوقف في الإعدادات',
   'summary.reason.unavailable': 'غير متاح على هذا الجهاز',
   'summary.reason.not-in-scan': 'ليس جزءًا من هذا الفحص',
+  'summary.autoHeading': 'الفحص التلقائي',
   'summary.media': 'الوسائط والملفات الشخصية',
   'summary.mediaWhat': 'فيديوهات، صور، تسجيلات شاشة، تنزيلات، مستندات وملفات تثبيت',
   'summary.mediaFound_other': '{count} ملف · {size}',

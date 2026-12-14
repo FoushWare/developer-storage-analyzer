@@ -96,7 +96,7 @@ test('a scan started in one tab reaches every other tab, and the panel is fresh'
 });
 
 test('closing the tab that holds the connection hands it to another tab', async () => {
-  const holder = [];
+  const holder: Page[] = [];
   for (const p of pages)
     if (await p.evaluate(() => (window as unknown as { __dsaStreams?: number }).__dsaStreams))
       holder.push(p);
@@ -107,7 +107,7 @@ test('closing the tab that holds the connection hands it to another tab', async 
 });
 
 test('a hidden tab gives the connection up and catches up when shown again', async () => {
-  const holderIdx = [];
+  const holderIdx: number[] = [];
   for (const [i, p] of pages.entries())
     if (await p.evaluate(() => (window as unknown as { __dsaStreams?: number }).__dsaStreams))
       holderIdx.push(i);

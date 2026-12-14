@@ -1051,6 +1051,7 @@ export const en = {
   'summary.reason.off': 'off in Settings',
   'summary.reason.unavailable': 'not available on this computer',
   'summary.reason.not-in-scan': 'not part of this scan',
+  'summary.autoHeading': 'Automatic scan',
   'summary.media': 'Media & personal files',
   'summary.mediaWhat': 'Videos, photos, screen recordings, downloads, documents and installers',
   'summary.mediaFound_one': '{count} file · {size}',

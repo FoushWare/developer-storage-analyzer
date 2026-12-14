@@ -107,9 +107,6 @@ export function LiveScanPanel({ compact = false }: { compact?: boolean }) {
               </span>
               <span>{PHASES[s.phase]}</span>
               <span className="sr-only">({stepLabel[s.state]})</span>
-              {s.state === 'current' && live.currentScanner && (
-                <span className="muted truncate text-xs font-normal">· {live.currentScanner}</span>
-              )}
             </li>
           ))}
         </ol>

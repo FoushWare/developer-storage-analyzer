@@ -1,5 +1,5 @@
 import type { Category, ScanResult } from '@dsa/contracts';
-import { FAMILIES, type FamilyId } from './format';
+import { FAMILIES, type FamilyId } from './format.ts';
 
 /**
  * What a scan covered (#110, #111): for each storage group, whether it was scanned and
