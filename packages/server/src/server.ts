@@ -302,8 +302,11 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       case 'POST /api/scans': {
         const body = parse(ScanRequest, await readJson(req));
         const { scanId, done } =
-          body.scope === 'launch'
-            ? await app.startScan({}, { launch: { roots: await app.launchRoots() } })
+          body.scope === 'launch' && body.mode !== 'media'
+            ? await app.startScan(
+                {},
+                { launch: { roots: await app.launchRoots(), media: body.mode === 'full' } },
+              )
             : await app.startScan(body);
         done.catch(() => undefined);
         return send(res, 202, { scanId });

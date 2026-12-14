@@ -164,14 +164,16 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
 }) => {
   const dmg = path.join(env().home, 'Downloads', 'Installer.dmg');
   await page.goto('/#/media');
-  await expect(page.getByText('No large media files found')).toBeVisible();
+  // A developer scan did not look at media: say "not scanned yet", not "none found" (#111).
+  await expect(page.getByText('Media hasn’t been scanned yet')).toBeVisible();
+  await expect(page.getByText('No large media files found')).toHaveCount(0);
   await page.goto('/#/settings');
   await page.getByRole('checkbox', { name: /Device backups/ }).check();
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByText('Settings saved.')).toBeVisible();
   // The Media page hands over to the Scan page with the Media & Personal mode chosen.
   await page.goto('/#/media');
-  await page.getByRole('button', { name: 'Set up a Media & Personal scan' }).click();
+  await page.getByRole('button', { name: 'Change folders' }).click();
   await expect(page.getByRole('radio', { name: /Media & Personal/ })).toBeChecked();
   const locations = page.getByTestId('media-locations');
   await expect(locations.getByRole('checkbox', { name: /Downloads/ })).toBeChecked();

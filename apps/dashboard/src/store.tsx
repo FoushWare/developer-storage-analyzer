@@ -11,39 +11,22 @@ import {
 import type {
   AutoScanStatus,
   Candidate,
-  Category,
   CleanupPlan,
   DiskUsage,
   ExecutionReport,
   History,
   ScanEvent,
   ScannerInfo,
-  ScanPhase,
   ScanResult,
-  ScanWarning,
   ScanMode,
   Settings,
 } from '@dsa/contracts';
 import { t } from './i18n';
 import { api, ApiError, type SessionInfo } from './api';
+import { connectLiveEvents } from './events';
+import { newLive, reduceLive, replayLive, type LiveKind, type LiveScan } from './liveScan';
 
-export interface LiveScan {
-  scanId: string;
-  startedAt: number;
-  phase: ScanPhase | null;
-  currentScanner: string | null;
-  currentPath: string | null;
-  directoriesVisited: number;
-  candidatesFound: number;
-  elapsedMs: number;
-  warnings: ScanWarning[];
-  scannersDone: string[];
-  recent: Array<{ name: string; size: number | null }>;
-  /** Running totals of items found so far (allocated bytes; unknown sizes not added). */
-  bytesFound: number;
-  byCategory: Partial<Record<Category, { count: number; bytes: number }>>;
-  status: 'running' | 'finishing';
-}
+export type { LiveScan } from './liveScan';
 
 /** Where a selected item came from: the recommendation, or the user's own choice. */
 export type SelectionOrigin = 'recommended' | 'user';
@@ -124,8 +107,8 @@ interface Store {
   /** Selected items a newer scan no longer found or no longer allows (dropped from the selection). */
   staleDropped: number;
   dismissStale(): void;
-  /** Start a new scan with the launch scope (Rescan). */
-  rescan(): Promise<void>;
+  /** Start a new scan: the launch scope (Rescan), or a media or full scan (#110). */
+  rescan(mode?: ScanMode): Promise<void>;
   cancelScan(): Promise<void>;
   /** Scan ids whose Cancel arrived after the scanning had finished (not applied). */
   lateCancel: string | null;
@@ -202,8 +185,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Scans whose "finished" event already arrived. A fast scan can finish before the request
   // that started it returns; its progress panel must not reappear afterwards.
   const finishedRef = useRef(new Set<string>());
-  const showLive = useCallback((scanId: string) => {
-    if (!finishedRef.current.has(scanId)) setLive((l) => l ?? newLive(scanId, Date.now()));
+  // A scan this page started: show a fresh progress panel for it (never the panel of an
+  // earlier scan), unless its "finished" event already arrived (#112).
+  const showLive = useCallback((scanId: string, kind?: LiveKind) => {
+    if (!finishedRef.current.has(scanId))
+      setLive((l) =>
+        l && l.scanId === scanId
+          ? kind && l.kind === 'unknown'
+            ? { ...l, kind }
+            : l
+          : newLive(scanId, Date.now(), kind),
+      );
   }, []);
   const applyScan = useCallback((r: ScanResult | null, recommend?: boolean) => {
     const prev = scanRef.current;
@@ -298,7 +290,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         try {
           const st = await api.autoScan();
           setLaunch(st);
-          if ((st.state === 'started' || st.state === 'running') && st.scanId) showLive(st.scanId);
+          if ((st.state === 'started' || st.state === 'running') && st.scanId)
+            showLive(st.scanId, st.personalScannersIncluded ? 'full' : 'developer');
         } catch (e) {
           setError(t('overview.autoScanFailed', { message: (e as Error).message }));
         }
@@ -310,46 +303,78 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       );
   }, [refresh, showLive]);
 
-  // live events
+  // live events: one stream shared by every tab of this browser (#109)
   useEffect(() => {
     if (!session) return;
-    const es = new EventSource(`/api/events?csrf=${encodeURIComponent(api.csrf())}`);
-    es.addEventListener('hello', (m) => {
-      const { activeScan } = JSON.parse((m as MessageEvent).data);
-      if (activeScan)
-        setLive((l) => l ?? newLive(activeScan.scanId, Date.parse(activeScan.startedAt)));
-      else {
-        // A scan that finished before this connection opened sent its "finished" event to
-        // nobody: drop the stale progress panel and show the stored result instead.
+    let stopped = false;
+    const finished = finishedRef.current;
+    // Ask the server what is running now: on start (a tab that joins while another tab
+    // holds the stream gets no "hello"), and when a hidden tab is shown again.
+    const resync = async () => {
+      try {
+        const { active } = await api.activeScan();
+        if (stopped) return;
+        if (active && !finished.has(active.scanId)) {
+          setLive((l) =>
+            l && l.scanId === active.scanId
+              ? l
+              : replayLive(active.scanId, active.startedAt, active.events),
+          );
+          return;
+        }
         setLive(null);
-        api.latestScan().then((r) => applyScan(r));
+        const [r, h, d] = await Promise.all([api.latestScan(), api.history(), api.disk()]);
+        if (stopped) return;
+        if (r?.scanId !== scanRef.current?.scanId) applyScan(r);
+        setHistory(h);
+        setDisk(d);
+      } catch {
+        /* the next event or recheck corrects it */
       }
-    });
-    es.addEventListener('scan', (m) => {
-      const e = JSON.parse((m as MessageEvent).data) as ScanEvent;
-      setLive((l) => reduceLive(l, e));
-      if (e.type === 'scan-finished') {
-        finishedRef.current.add(e.scanId);
-        api.latestScan().then((r) => applyScan(r));
-        api.history().then(setHistory);
-        api.disk().then(setDisk);
-        setTimeout(() => setLive(null), 50);
-      }
-    });
-    // The scan is over and its result and history entry are saved. This also reaches a
-    // page that connected after the "finished" event was sent (#52).
-    es.addEventListener('scan-settled', (m) => {
-      const { scanId } = JSON.parse((m as MessageEvent).data) as { scanId: string };
-      finishedRef.current.add(scanId);
+    };
+    const settled = (scanId: string) => {
+      finished.add(scanId);
       setLive((l) => (l && l.scanId === scanId ? null : l));
       api.latestScan().then((r) => applyScan(r));
       api.history().then(setHistory);
       api.disk().then(setDisk);
-    });
-    es.onerror = () => {
-      /* EventSource reconnects automatically */
     };
-    return () => es.close();
+    const close = connectLiveEvents({
+      url: `/api/events?csrf=${encodeURIComponent(api.csrf())}`,
+      onResync: () => void resync(),
+      onEvent: ({ type, data }) => {
+        if (type === 'hello') {
+          const { activeScan } = data as {
+            activeScan: { scanId: string; startedAt: string; events?: ScanEvent[] } | null;
+          };
+          if (activeScan && !finished.has(activeScan.scanId))
+            setLive((l) =>
+              l && l.scanId === activeScan.scanId
+                ? l
+                : replayLive(activeScan.scanId, activeScan.startedAt, activeScan.events),
+            );
+          else {
+            // A scan that finished before this connection opened sent its "finished" event
+            // to nobody: drop the stale progress panel and show the stored result instead.
+            setLive(null);
+            api.latestScan().then((r) => applyScan(r));
+          }
+        } else if (type === 'scan') {
+          const e = data as ScanEvent;
+          setLive((l) => reduceLive(l, e, finished));
+          if (e.type === 'scan-finished') settled(e.scanId);
+        } else if (type === 'scan-settled') {
+          // The scan is over and its result and history entry are saved. This also reaches
+          // a page that connected after the "finished" event was sent (#52).
+          settled((data as { scanId: string }).scanId);
+        }
+      },
+    });
+    void resync();
+    return () => {
+      stopped = true;
+      close();
+    };
   }, [session, applyScan]);
 
   // Fallback while the live panel is shown: if no event arrives (a dropped connection,
@@ -443,18 +468,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             mode: opts?.mode,
             mediaRoots: opts?.mediaRoots?.length ? opts.mediaRoots : undefined,
           });
-          showLive(scanId);
+          showLive(scanId, opts?.mode ?? 'developer');
           setReport(null);
         } catch (e) {
           setError((e as Error).message);
         }
       },
-      async rescan() {
+      async rescan(mode) {
         setError(null);
         try {
-          // Same scope as the launch scan: default developer locations, no personal scanners.
-          const { scanId } = await api.startScan({ scope: 'launch' });
-          showLive(scanId);
+          // Developer and full: the launch scope (default developer locations), plus the
+          // saved media locations for a full scan. Media: the saved media locations only.
+          const { scanId } = await api.startScan(
+            mode === 'media'
+              ? { mode: 'media' }
+              : mode === 'full'
+                ? { scope: 'launch', mode: 'full' }
+                : { scope: 'launch' },
+          );
+          showLive(scanId, mode ?? 'developer');
           setReport(null);
         } catch (e) {
           setError((e as Error).message);
@@ -547,71 +579,4 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
-}
-
-function newLive(scanId: string, startedAt: number): LiveScan {
-  return {
-    scanId,
-    startedAt,
-    phase: null,
-    currentScanner: null,
-    currentPath: null,
-    directoriesVisited: 0,
-    candidatesFound: 0,
-    elapsedMs: 0,
-    warnings: [],
-    scannersDone: [],
-    recent: [],
-    bytesFound: 0,
-    byCategory: {},
-    status: 'running',
-  };
-}
-
-function reduceLive(l: LiveScan | null, e: ScanEvent): LiveScan | null {
-  const cur = l ?? newLive(e.scanId, Date.now());
-  switch (e.type) {
-    case 'scan-started':
-      return newLive(e.scanId, Date.parse(e.startedAt));
-    case 'phase':
-      return { ...cur, phase: e.phase };
-    case 'scanner-started':
-      return { ...cur, currentScanner: e.name };
-    case 'scanner-finished':
-      return {
-        ...cur,
-        scannersDone: [...cur.scannersDone, `${e.status.name}: ${e.status.status}`],
-      };
-    case 'progress':
-      return {
-        ...cur,
-        elapsedMs: e.elapsedMs,
-        directoriesVisited: e.directoriesVisited,
-        candidatesFound: e.candidatesFound,
-        currentPath: e.currentPath,
-        currentScanner: e.currentScanner ?? cur.currentScanner,
-      };
-    case 'warning':
-      return cur.warnings.length >= 200 ? cur : { ...cur, warnings: [...cur.warnings, e.warning] };
-    case 'candidate': {
-      const b = e.candidate.sizes.allocatedBytes;
-      const prev = cur.byCategory[e.candidate.category] ?? { count: 0, bytes: 0 };
-      return {
-        ...cur,
-        bytesFound: cur.bytesFound + (b ?? 0),
-        byCategory: {
-          ...cur.byCategory,
-          [e.candidate.category]: { count: prev.count + 1, bytes: prev.bytes + (b ?? 0) },
-        },
-        recent: [
-          { name: e.candidate.displayName, size: e.candidate.sizes.allocatedBytes },
-          ...cur.recent,
-        ].slice(0, 8),
-      };
-    }
-    case 'scan-finished':
-      return { ...cur, status: 'finishing' };
-    default:
-      return cur;
-  }
 }

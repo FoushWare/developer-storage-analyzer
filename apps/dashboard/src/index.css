@@ -182,7 +182,35 @@ dialog::backdrop {
 .indeterminate {
   animation: indeterminate 1.4s ease-in-out infinite;
 }
+/* Loading placeholders (#113) */
+.skeleton {
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 0%,
+    color-mix(in srgb, var(--surface-2) 60%, var(--hair)) 50%,
+    var(--surface-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton 1.6s ease-in-out infinite;
+}
+@keyframes skeleton {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+/* Results of the previous scan while a new one runs: visible, but read-only (#112). */
+.stale-results {
+  opacity: 0.45;
+  filter: grayscale(0.5);
+}
 @media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
   .indeterminate {
     animation: none;
     opacity: 0.6;

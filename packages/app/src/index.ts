@@ -546,8 +546,11 @@ export class App {
     opts: {
       signal?: AbortSignal;
       onEvent?: (e: ScanEvent) => void;
-      /** Launch scan: exactly these roots (may be empty: caches only) and no opt-in scanners. */
-      launch?: { roots: string[] };
+      /**
+       * Launch scan: exactly these roots (may be empty: caches only) and no opt-in scanners,
+       * except the media scanner over the saved media locations when `media` is set.
+       */
+      launch?: { roots: string[]; media?: boolean };
     } = {},
   ): Promise<{ scanId: string; done: Promise<ScanResult> }> {
     if (this.active || this.starting)
@@ -581,23 +584,25 @@ export class App {
     if (this.launchScan) {
       return this.launchScan.then(async (first) => {
         if (first.state === 'disabled') return first;
-        const roots = first.roots;
+        const { roots, personalScannersIncluded } = first;
         // A scan that is only saving its result has finished: report it as already run.
         const a = this.liveScan;
         return a
-          ? { state: 'running', scanId: a.scanId, roots, personalScannersIncluded: false }
+          ? { state: 'running', scanId: a.scanId, roots, personalScannersIncluded }
           : {
               state: 'already-ran',
               scanId: this.launchScanId,
               roots,
-              personalScannersIncluded: false,
+              personalScannersIncluded,
             };
       });
     }
     const claim = (async (): Promise<AutoScanStatus> => {
       const settings = await this.getSettings();
       const roots = await this.launchRoots(settings);
-      const base = { roots, personalScannersIncluded: false as const };
+      // Media only when the user opted in (Settings or the Overview summary).
+      const media = settings.autoScanIncludeMedia;
+      const base = { roots, personalScannersIncluded: media };
       if (!settings.autoScanOnLaunch) {
         this.launchScan = null; // turning it on later in this session can still start one
         return { ...base, state: 'disabled', scanId: null };
@@ -606,7 +611,7 @@ export class App {
         this.launchScanId = this.active?.scanId ?? null;
         return { ...base, state: 'running', scanId: this.launchScanId };
       }
-      const { scanId, done } = await this.startScan({}, { launch: { roots } });
+      const { scanId, done } = await this.startScan({}, { launch: { roots, media } });
       done.catch(() => undefined);
       this.launchScanId = scanId;
       return { ...base, state: 'started', scanId };
@@ -623,11 +628,11 @@ export class App {
     opts: {
       signal?: AbortSignal;
       onEvent?: (e: ScanEvent) => void;
-      launch?: { roots: string[] };
+      launch?: { roots: string[]; media?: boolean };
     },
   ): Promise<{ scanId: string; done: Promise<ScanResult> }> {
     const settings = await this.getSettings();
-    const mode = opts.launch ? 'developer' : (req.mode ?? null);
+    const mode = opts.launch ? (opts.launch.media ? 'full' : 'developer') : (req.mode ?? null);
     // Media & Personal scans list only the media locations: no project discovery.
     const roots =
       mode === 'media'
@@ -649,7 +654,9 @@ export class App {
         }
       : undefined;
     const enabledScanners = opts.launch
-      ? []
+      ? opts.launch.media
+        ? ['large-files']
+        : []
       : mode === 'developer'
         ? settings.enabledScanners.filter((id) => !PERSONAL_SCANNERS.includes(id))
         : mode === 'full'

@@ -321,6 +321,19 @@ export function SettingsPage() {
               <span className="muted block text-xs">{t('settings.autoScanDesc')}</span>
             </span>
           </label>
+          <label className="flex items-start gap-2 ps-6">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={draft.autoScanIncludeMedia}
+              disabled={!draft.autoScanOnLaunch}
+              onChange={(e) => set('autoScanIncludeMedia', e.target.checked)}
+            />
+            <span>
+              <span className="font-medium">{t('settings.autoScanMedia')}</span>
+              <span className="muted block text-xs">{t('settings.autoScanMediaDesc')}</span>
+            </span>
+          </label>
           <label className="flex items-start gap-2">
             <input
               type="checkbox"

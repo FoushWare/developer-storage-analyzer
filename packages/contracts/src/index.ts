@@ -299,7 +299,10 @@ export const ScanRequest = z.object({
   roots: z.array(z.string().min(1)).max(64).optional(),
   categories: z.array(Category).optional(),
   scanners: z.array(z.string()).optional(),
-  /** `launch`: the launch-scan scope (default developer locations, no opt-in scanners). */
+  /**
+   * `launch`: the launch-scan scope (default developer locations, no opt-in scanners).
+   * With `mode: 'full'` it also lists the saved media locations (an explicit request).
+   */
   scope: z.enum(['launch']).optional(),
   /** Scan mode. Media and full scans are an explicit opt-in to list personal files. */
   mode: ScanMode.optional(),
@@ -318,8 +321,12 @@ export const AutoScanStatus = z.object({
   scanId: z.string().nullable(),
   /** Folders searched for projects. Known cache locations are always checked. */
   roots: z.array(z.string()),
-  /** Opt-in (personal) scanners are never part of the launch scan. */
-  personalScannersIncluded: z.literal(false),
+  /**
+   * True only when the user opted in to media in the automatic scan
+   * (`autoScanIncludeMedia`): then the media scanner lists the media locations too.
+   * Other opt-in scanners are never part of the launch scan.
+   */
+  personalScannersIncluded: z.boolean(),
 });
 export type AutoScanStatus = z.infer<typeof AutoScanStatus>;
 
@@ -504,6 +511,12 @@ export const Settings = z.object({
    * Opt-in personal scanners never run automatically. Cleanup never starts automatically.
    */
   autoScanOnLaunch: z.boolean().default(true),
+  /**
+   * Opt-in: the launch scan also lists large media and personal files in the media
+   * locations (the user turned this on). Off by default; personal files are never selected
+   * for cleanup automatically either way.
+   */
+  autoScanIncludeMedia: z.boolean().default(false),
   /** Preselect the "Recommended cleanup" items (verified low risk only) after a scan. */
   recommendSelection: z.boolean().default(true),
   /**

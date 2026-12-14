@@ -1,4 +1,12 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type LazyExoticComponent,
+} from 'react';
 import { useStore } from './store';
 import { Overview } from './pages/Overview';
 import { Scan } from './pages/Scan';
@@ -6,23 +14,36 @@ import { Cleanup } from './pages/Cleanup';
 import { Notice } from './components/ui';
 import { SelectionBar } from './components/SelectionBar';
 import { CleanupReview } from './components/CleanupReview';
+import { PageBoundary, PageLoading } from './components/PageState';
 import { LanguageSwitch, useT, type MessageKey } from './i18n';
 
 // Pages other than Overview, Scan and Cleanup load on first visit, so the first screen
-// downloads and parses less JavaScript (charts live only in Explorer and History).
-const Explorer = lazy(() => import('./pages/Explorer').then((m) => ({ default: m.Explorer })));
-const Projects = lazy(() => import('./pages/Projects').then((m) => ({ default: m.Projects })));
-const Media = lazy(() => import('./pages/Media').then((m) => ({ default: m.Media })));
-const HistoryPage = lazy(() => import('./pages/History').then((m) => ({ default: m.HistoryPage })));
-const Applications = lazy(() =>
-  import('./pages/Applications').then((m) => ({ default: m.Applications })),
-);
-const Duplicates = lazy(() =>
-  import('./pages/Duplicates').then((m) => ({ default: m.Duplicates })),
-);
-const SettingsPage = lazy(() =>
-  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
-);
+// downloads and parses less JavaScript (charts live only in Explorer and History). Once
+// the first screen is shown they are fetched in the background (warmPages), so opening a
+// tab later needs no request at all (#109).
+const LOADERS = {
+  explorer: () => import('./pages/Explorer').then((m) => ({ default: m.Explorer })),
+  projects: () => import('./pages/Projects').then((m) => ({ default: m.Projects })),
+  media: () => import('./pages/Media').then((m) => ({ default: m.Media })),
+  history: () => import('./pages/History').then((m) => ({ default: m.HistoryPage })),
+  applications: () => import('./pages/Applications').then((m) => ({ default: m.Applications })),
+  duplicates: () => import('./pages/Duplicates').then((m) => ({ default: m.Duplicates })),
+  settings: () => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+};
+type LazyPage = keyof typeof LOADERS;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const LAZY = {} as Record<LazyPage, LazyExoticComponent<ComponentType<any>>>;
+/** (Re)create a lazy page. React keeps a failed import for good, so Retry needs a new one. */
+const makeLazy = (p: LazyPage) =>
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (LAZY[p] = lazy(LOADERS[p] as () => Promise<{ default: ComponentType<any> }>));
+for (const p of Object.keys(LOADERS) as LazyPage[]) makeLazy(p);
+const isLazy = (p: string): p is LazyPage => p in LOADERS;
+
+/** Fetch every lazy page in the background, after the first screen, when the browser is idle. */
+function warmPages() {
+  for (const load of Object.values(LOADERS)) load().catch(() => undefined);
+}
 
 const PAGES = [
   ['overview', 'nav.overview'],
@@ -62,6 +83,22 @@ export function App() {
   const [page, go] = usePage();
   const t = useT();
   const pageTitle = t(PAGES.find(([k]) => k === page)?.[1] ?? 'nav.overview');
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => {
+    if (isLazy(page)) makeLazy(page);
+    setAttempt((a) => a + 1);
+  };
+
+  const signedIn = Boolean(session);
+  useEffect(() => {
+    if (!signedIn) return;
+    const idle = (fn: () => void) =>
+      'requestIdleCallback' in window
+        ? window.requestIdleCallback(fn, { timeout: 4000 })
+        : setTimeout(fn, 0);
+    const id = setTimeout(() => idle(warmPages), 1500);
+    return () => clearTimeout(id);
+  }, [signedIn]);
 
   const first = useRef(true);
   useEffect(() => {
@@ -167,18 +204,20 @@ export function App() {
           </div>
         )}
         <h1 className="mb-4 text-xl font-semibold">{pageTitle}</h1>
-        <Suspense fallback={<p className="muted text-sm">{t('common.loading')}</p>}>
-          {page === 'overview' && <Overview go={go} />}
-          {page === 'scan' && <Scan />}
-          {page === 'explorer' && <Explorer go={go} />}
-          {page === 'projects' && <Projects go={go} />}
-          {page === 'media' && <Media go={go} />}
-          {page === 'cleanup' && <Cleanup go={go} />}
-          {page === 'applications' && <Applications />}
-          {page === 'duplicates' && <Duplicates />}
-          {page === 'history' && <HistoryPage />}
-          {page === 'settings' && <SettingsPage />}
-        </Suspense>
+        <PageBoundary key={`${page}:${attempt}`} onRetry={retry}>
+          <Suspense fallback={<PageLoading label={pageTitle} onRetry={retry} />}>
+            {page === 'overview' && <Overview go={go} />}
+            {page === 'scan' && <Scan />}
+            {page === 'cleanup' && <Cleanup go={go} />}
+            {page === 'explorer' && <LAZY.explorer go={go} />}
+            {page === 'projects' && <LAZY.projects go={go} />}
+            {page === 'media' && <LAZY.media go={go} />}
+            {page === 'applications' && <LAZY.applications />}
+            {page === 'duplicates' && <LAZY.duplicates />}
+            {page === 'history' && <LAZY.history />}
+            {page === 'settings' && <LAZY.settings />}
+          </Suspense>
+        </PageBoundary>
         {page !== 'cleanup' && <SelectionBar />}
       </main>
       <CleanupReview />

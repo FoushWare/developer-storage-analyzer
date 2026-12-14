@@ -6,6 +6,8 @@ import { useStore } from '../store';
 import { useDisplayPath } from '../privacy';
 import { bytes, when } from '../format';
 import { Empty, Notice, ProgressBar, Section } from '../components/ui';
+import { LiveScanPanel } from '../components/LiveScan';
+import { scanCoverage } from '../scanCoverage';
 import { MediaThumb } from '../components/MediaThumb';
 import { MediaDetails } from '../components/MediaDetails';
 import { MEDIA_ICON, mediaKindLabel } from '../components/mediaLabels';
@@ -89,7 +91,7 @@ function matchesModified(c: Candidate, m: Modified, now: number): boolean {
 }
 
 export function Media({ go }: { go: (p: string) => void }) {
-  const { scan, selection, toggle, session } = useStore();
+  const { scan, selection, toggle, session, live, rescan } = useStore();
   const t = useT();
   const dp = useDisplayPath();
   const [f, setF] = useState<Filters>(loadFilters);
@@ -192,17 +194,86 @@ export function Media({ go }: { go: (p: string) => void }) {
     }
   };
 
+  const mediaScanned = useMemo(() => (scan ? scanCoverage(scan).mediaScanned : false), [scan]);
+  const [locations, setLocations] = useState<string[] | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
+  useEffect(() => {
+    if (mediaScanned) return;
+    api
+      .mediaLocations()
+      .then((r) => setLocations(r.effective))
+      .catch(() => setLocations([]));
+  }, [mediaScanned]);
+  const scanMedia = async () => {
+    setScanError(null);
+    try {
+      await rescan('media');
+    } catch (e) {
+      setScanError((e as Error).message);
+    }
+  };
+
   const runMediaScan = () => {
     sessionStorage.setItem('dsa-scan-mode', 'media');
     go('scan');
   };
 
-  if (!scan || (media.length === 0 && others.length === 0))
+  // Never scanned for media (#111): say so and offer the scan, instead of "none found".
+  if (!mediaScanned)
+    return (
+      <div className="flex flex-col gap-4">
+        <Notice tone="info">{t('mediaPage.notice')}</Notice>
+        {live ? (
+          <section className="card p-4" aria-label={t('mediaPage.scanning')}>
+            <LiveScanPanel compact />
+          </section>
+        ) : (
+          <div
+            className="card flex flex-col items-center gap-3 p-8 text-center"
+            data-testid="media-not-scanned"
+          >
+            <div className="text-lg font-semibold">{t('mediaPage.notScannedTitle')}</div>
+            <p className="muted max-w-xl text-sm">{t('mediaPage.notScannedDesc')}</p>
+            {locations === null ? (
+              <span className="skeleton block" style={{ width: 320, height: 22 }} />
+            ) : (
+              locations.length > 0 && (
+                <div className="flex flex-col items-center gap-2">
+                  <span className="muted text-xs uppercase">{t('mediaPage.locations')}</span>
+                  <ul className="flex flex-wrap justify-center gap-1.5" dir="ltr">
+                    {locations.map((l) => (
+                      <li
+                        key={l}
+                        className="rounded-full border px-2.5 py-0.5 text-xs"
+                        style={{ borderColor: 'var(--hair)', background: 'var(--surface-2)' }}
+                      >
+                        {dp(l)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            )}
+            {scanError && <Notice tone="error">{scanError}</Notice>}
+            <div className="flex flex-wrap justify-center gap-2">
+              <button className="btn btn-primary" onClick={() => void scanMedia()}>
+                {t('mediaPage.scanNow')}
+              </button>
+              <button className="btn" onClick={runMediaScan}>
+                {t('mediaPage.changeFolders')}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+
+  if (media.length === 0 && others.length === 0)
     return (
       <div className="flex flex-col gap-4">
         <Notice tone="info">{t('mediaPage.notice')}</Notice>
         <Empty
-          title={scan ? t('mediaPage.noneFound') : t('mediaPage.noScan')}
+          title={t('mediaPage.noneFound')}
           action={
             <div className="flex flex-col items-center gap-2">
               <p className="muted max-w-md text-center text-sm">{t('mediaPage.howTo')}</p>
