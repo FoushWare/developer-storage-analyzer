@@ -4,7 +4,9 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
-Proposed as 0.4.0-beta.3 (dashboard redesign plus a read-only app icon endpoint; no change to scanning, safety rules, cleanup or the CLI).
+## [0.4.0-beta.3] - unreleased
+
+Dashboard redesign plus a read-only app icon endpoint; no change to scanning, safety rules, cleanup or the CLI).
 
 ### Changed
 
