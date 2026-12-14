@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { icns, tinyPng } from './icns.ts';
 import {
   createPlatformAdapter,
   type CommandRunner,
@@ -17,7 +18,7 @@ export interface Fixture {
   cleanup(): Promise<void>;
 }
 
-export async function write(p: string, content: string | number = 'x'): Promise<void> {
+export async function write(p: string, content: string | number | Buffer = 'x'): Promise<void> {
   await fs.mkdir(path.dirname(p), { recursive: true });
   await fs.writeFile(p, typeof content === 'number' ? Buffer.alloc(content, 1) : content);
 }
@@ -171,7 +172,12 @@ export async function populateDiscoveryFixture(fx: Fixture): Promise<void> {
   await fs.utimes(h('.nvm', 'versions', 'node', 'v18.19.0'), old, old);
   await write(
     path.join(fx.root, 'Applications', 'Tower.app', 'Contents', 'Info.plist'),
-    '<?xml version="1.0"?><plist><dict><key>CFBundleIdentifier</key><string>com.fournova.Tower3</string></dict></plist>',
+    '<?xml version="1.0"?><plist><dict><key>CFBundleIdentifier</key><string>com.fournova.Tower3</string><key>CFBundleIconFile</key><string>AppIcon</string></dict></plist>',
+  );
+  // A real-format icon (icns with a PNG entry) so the Applications page shows it.
+  await write(
+    path.join(fx.root, 'Applications', 'Tower.app', 'Contents', 'Resources', 'AppIcon.icns'),
+    icns([['ic07', tinyPng()]]),
   );
   for (const d of ['Application Support', 'Caches']) {
     await write(h('Library', d, 'com.gone.OldApp', 'data'), 5000);

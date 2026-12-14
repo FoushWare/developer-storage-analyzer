@@ -281,17 +281,6 @@ function CandidatesView({
               />
               {t('explorer.cleanableOnly')}
             </label>
-            <div className="ms-auto">
-              <ViewToggle
-                label={t('explorer.viewLabel')}
-                value={view}
-                onChange={setView}
-                options={[
-                  { id: 'table', icon: 'list', label: t('explorer.table') },
-                  { id: 'treemap', icon: 'treemap', label: t('treemap.label') },
-                ]}
-              />
-            </div>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
             <nav aria-label={t('explorer.breadcrumb')} className="flex items-center gap-1">
@@ -326,6 +315,17 @@ function CandidatesView({
                 {t('explorer.resetFilters', { n: activeFilters })}
               </button>
             )}
+            <div className="ms-auto">
+              <ViewToggle
+                label={t('explorer.viewLabel')}
+                value={view}
+                onChange={setView}
+                options={[
+                  { id: 'table', icon: 'list', label: t('explorer.table') },
+                  { id: 'treemap', icon: 'treemap', label: t('treemap.label') },
+                ]}
+              />
+            </div>
           </div>
         </div>
 
@@ -336,7 +336,7 @@ function CandidatesView({
           </span>
           <span className="ms-auto flex flex-wrap gap-1">
             <button
-              className="btn btn-sm"
+              className="btn btn-sm btn-ghost"
               onClick={() =>
                 setSelection([
                   ...selection,
@@ -347,7 +347,7 @@ function CandidatesView({
               {t('explorer.selectLowRisk')}
             </button>
             <button
-              className="btn btn-sm"
+              className="btn btn-sm btn-ghost"
               onClick={() =>
                 setSelection([...selection].filter((id) => !rows.some((r) => r.id === id)))
               }

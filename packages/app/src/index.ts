@@ -60,7 +60,12 @@ import {
   type ScannerRegistry,
 } from '@dsa/core';
 import { createSafetyPolicy, fingerprint, verifyAppRemoval, type PolicyOptions } from '@dsa/safety';
-import { createDefaultRegistry, DEFAULT_CASKROOMS, inventoryApplications } from '@dsa/scanners';
+import {
+  appIconPng,
+  createDefaultRegistry,
+  DEFAULT_CASKROOMS,
+  inventoryApplications,
+} from '@dsa/scanners';
 
 export interface AppOptions {
   platform?: PlatformAdapter;
@@ -135,6 +140,8 @@ export class App {
   private readonly caskroomDirs: readonly string[];
   private inventory: ApplicationInventory | null = null;
   private inventoryRun: Promise<ApplicationInventory> | null = null;
+  /** App icons cut from their bundles' icns files (null = none); small, memory only. */
+  private icons = new Map<string, Buffer | null>();
   private readonly appPlans = new Map<
     string,
     { plan: AppRemovalPlan; prints: Map<string, FileFingerprint | null> }
@@ -1019,6 +1026,20 @@ export class App {
     });
     this.inventory = await this.inventoryRun;
     return this.inventory;
+  }
+
+  /**
+   * PNG icon of an app in the current inventory, by its id (never by a path from the
+   * browser). Null when the app has no PNG icon; the dashboard then draws its own tile.
+   */
+  async appIcon(id: string): Promise<Buffer | null> {
+    const app = this.inventory?.apps.find((a) => a.id === id);
+    if (!app) throw new AppError('unknown-item', 'Not an app of the current inventory', 404);
+    if (this.icons.has(id)) return this.icons.get(id)!;
+    const png = await appIconPng(app.path, this.runner);
+    if (this.icons.size >= 500) this.icons.clear();
+    this.icons.set(id, png);
+    return png;
   }
 
   /** Fresh, unmeasured assessment of specific bundles (used right before acting). */

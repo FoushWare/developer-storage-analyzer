@@ -408,7 +408,7 @@ export function Applications() {
                 style={picked.has(a.id) ? { boxShadow: '0 0 0 2px var(--accent)' } : undefined}
               >
                 <div className="flex items-center gap-3">
-                  <AppIcon name={a.name} seed={a.bundleId ?? a.name} size={40} />
+                  <AppIcon name={a.name} seed={a.bundleId ?? a.name} id={a.id} size={40} />
                   <div className="min-w-0 flex-1">
                     <button
                       className="block max-w-full truncate text-start font-semibold hover:underline"
@@ -570,7 +570,7 @@ function AppRow({
         </td>
         <td>
           <span className="flex items-center gap-2.5">
-            <AppIcon name={a.name} seed={a.bundleId ?? a.name} size={28} />
+            <AppIcon name={a.name} seed={a.bundleId ?? a.name} id={a.id} size={28} />
             <span className="min-w-0">
               <button
                 className="text-start font-semibold underline-offset-2 hover:underline"

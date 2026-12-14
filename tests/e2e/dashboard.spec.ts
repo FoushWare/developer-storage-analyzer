@@ -588,6 +588,13 @@ test('applications inventory lists apps read-only with Unknown usage (#67)', asy
   // Spotlight fails in the test setup: usage is Unknown, never guessed from file dates.
   await expect(row.getByRole('cell', { name: 'Unknown' }).first()).toBeVisible();
   await expect(page.getByText(/Spotlight usage data is not available/)).toBeVisible();
+  // The app's own icon (PNG cut from its icns file) replaces the generated tile.
+  const icon = row.locator('img[src^="/api/applications/icon?id="]');
+  await expect.poll(() => icon.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBe(1);
+  // Apps without a PNG icon keep the generated tile and no broken image.
+  await expect(
+    table.getByRole('row', { name: /Scratch/ }).locator('img[src^="/api/applications/icon"]'),
+  ).toHaveCount(0);
   // Only removable apps can be ticked, and nothing is ticked for you.
   const boxes = table.getByRole('checkbox');
   expect(await boxes.count()).toBeGreaterThan(0);

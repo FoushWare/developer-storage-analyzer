@@ -107,8 +107,9 @@ Each criterion is checked by the E2E suite (`tests/e2e`) unless marked "screensh
 
 ## Safety and privacy
 
-No change to `packages/safety`, `packages/cleanup`, scanners, the server API or the CLI. The
-redesign only changes the dashboard. Eligibility, protected paths, symlink protection, immutable
+No change to `packages/safety`, `packages/cleanup`, scanning or the CLI. The only server addition
+is a read-only `GET /api/applications/icon?id=` (CSRF-checked, by inventory id, sandboxed
+response headers) for application icons. Eligibility, protected paths, symlink protection, immutable
 plans, typed DELETE, Trash-only personal files, report-only duplicates and the loopback-only server
 are untouched; the E2E suite exercises them through the new UI. All testing used synthetic fixtures
 in temporary homes.
@@ -140,8 +141,12 @@ every other page stays lazily loaded.
 
 ## Known limitations
 
-- Application icons are generated monograms (no icon extraction from app bundles, which would need
-  reading app resources); technology marks are monograms too (no third-party logos shipped).
+- Application icons: the app's own icon is shown when its bundle names an icns file with PNG
+  entries (most apps). The server cuts the PNG out of the file as it is (no `sips`, no image
+  library, no new dependency), by inventory id only, reading only `Contents/Resources/<name>.icns`
+  (no links, at most 16 MB, PNG at most 1 MB, cached in memory). Apps that ship only an asset
+  catalog (`Assets.car`) or old non-PNG icons keep the generated letter tile. Technology marks on
+  Projects stay monograms (no third-party logos shipped).
 - Duplicate previews appear only for files that the last media scan also found; other copies show
   a file icon.
 - The treemap and sunburst are mouse/keyboard navigable through their lists; the SVG itself is a

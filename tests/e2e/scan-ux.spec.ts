@@ -101,6 +101,9 @@ test('the Rescan menu offers developer, media and full scans, by keyboard too', 
   await waitIdle(page);
   const summary = page.getByTestId('scan-summary');
   await expect(summary).toHaveAttribute('data-kind', 'full', { timeout: 15_000 });
+  // Nothing was left out, so the details are folded until asked for.
+  await expect(summary).toHaveAttribute('data-open', 'false');
+  await summary.getByRole('button', { name: 'Scan details' }).click();
   await expect(summary.getByTestId('summary-scanned')).toContainText('Media & personal files');
   await expect(summary.getByTestId('summary-scanned')).toContainText('JavaScript');
   await page.context().close();

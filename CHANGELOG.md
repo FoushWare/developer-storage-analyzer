@@ -4,14 +4,14 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
-Proposed as 0.4.0-beta.3 (dashboard only; no change to scanning, safety rules, cleanup or the CLI).
+Proposed as 0.4.0-beta.3 (dashboard redesign plus a read-only app icon endpoint; no change to scanning, safety rules, cleanup or the CLI).
 
 ### Changed
 
 - **New dashboard design** (#115–#121): one design system (dark-first with a matching light theme), a grouped sidebar with icons, disk status, privacy, theme and language controls that collapses to icons, page headers with their actions, and a cleanup bar that always sits at the bottom of the window without covering content.
 - **Overview** is a command center: disk card, Available / Discovered / Est. reclaimable / Selected / Recovered (measured) kept apart, storage map, recommended cleanup, largest consumers and recent activity; scan logs and measurement notes fold away.
 - **Scan** shows every category as a visible tick with Select all / Deselect all; a category whose scanners are all off in Settings is unticked and disabled instead of looking selected.
-- **Explorer** has a category rail, a compact toolbar, breadcrumbs and a details drawer; **Projects** has list and grid views with technology marks and expandable details; **Media & files** has a kind rail, a Filters toggle and a preview drawer; **Applications** has filter tiles and list/grid; **Duplicates** shows groups of copies side by side (still report-only); **Cleanup** shows Review → Confirm → Results with results first; **History** leads with figures and the growth chart; **Settings** is split into sections with a save bar and a warning before leaving unsaved changes.
+- **Explorer** has a category rail, a compact toolbar, breadcrumbs and a details drawer; **Projects** has list and grid views with technology marks and expandable details; **Media & files** has a kind rail, a Filters toggle and a preview drawer; **Applications** has filter tiles, list/grid and each app's own icon (read from its bundle; a letter tile when there is none); **Duplicates** shows groups of copies side by side (still report-only); **Cleanup** shows Review → Confirm → Results with results first; **History** leads with figures and the growth chart; **Settings** is split into sections with a save bar and a warning before leaving unsaved changes.
 
 ### Fixed
 

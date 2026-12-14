@@ -50,6 +50,7 @@ export function createDefaultRegistry(): ScannerRegistry {
 export * from './ai.ts';
 export * from './browsers.ts';
 export * from './applications.ts';
+export * from './app-icon.ts';
 export * from './design.ts';
 export * from './devops.ts';
 export * from './languages.ts';

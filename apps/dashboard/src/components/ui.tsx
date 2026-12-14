@@ -340,7 +340,7 @@ export function Kpi({
         <div className="t-figure truncate" style={{ color: ink }}>
           {value}
         </div>
-        {hint && <div className="subtle truncate text-xs">{hint}</div>}
+        {hint && <div className="subtle line-clamp-2 text-xs">{hint}</div>}
       </div>
     </div>
   );

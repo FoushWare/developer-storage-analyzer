@@ -92,8 +92,21 @@ export function StorageFigures({ scan }: { scan: ScanResult }) {
             })}
             data-testid="disk-bar"
           >
-            <span style={{ width: `${pct(devShown)}%`, background: 'var(--accent)' }} />
-            <span style={{ width: `${pct(personalShown)}%`, background: 'var(--cat-personal)' }} />
+            {/* Small but non-zero parts keep a visible sliver (6 px) so they never vanish. */}
+            <span
+              style={{
+                width: `${pct(devShown)}%`,
+                minWidth: dev > 0 ? 6 : 0,
+                background: 'var(--accent)',
+              }}
+            />
+            <span
+              style={{
+                width: `${pct(personalShown)}%`,
+                minWidth: personal > 0 ? 6 : 0,
+                background: 'var(--cat-personal)',
+              }}
+            />
             <span className="bar-unanalysed" style={{ width: `${pct(other)}%` }} />
           </div>
           <ul className="muted mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-xs">

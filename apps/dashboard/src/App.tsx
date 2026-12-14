@@ -254,7 +254,7 @@ export function App() {
             <Icon name="layers" size={18} />
           </span>
           <div className="collapse-hide min-w-0">
-            <div className="truncate text-[13px] font-semibold leading-tight">{t('app.name')}</div>
+            <div className="text-[13px] font-semibold leading-tight">{t('app.name')}</div>
             <div className="subtle text-[11px]">
               <span dir="ltr">v{session.version}</span> · {t('app.localOnly')}
             </div>

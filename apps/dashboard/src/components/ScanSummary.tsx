@@ -7,6 +7,7 @@ import { Icon } from './Icon';
 import { scanCoverage, techLabel } from '../scanCoverage';
 
 const DISMISS_KEY = 'dsa-summary-dismissed';
+const OPEN_KEY = 'dsa-summary-opened';
 
 /**
  * After a scan (#110): what it covered, group by group (found, scanned but empty, or not
@@ -26,28 +27,26 @@ export function ScanSummary({
   const t = useT();
   const { settings, saveSettings, rescan, live } = useStore();
   const cov = useMemo(() => scanCoverage(scan), [scan]);
-  const [dismissed, setDismissed] = useState(() => {
-    try {
-      return localStorage.getItem(DISMISS_KEY) === scan.scanId;
-    } catch {
-      return false;
-    }
-  });
   const [saved, setSaved] = useState(false);
   // Shown at once; the saved value takes over again when the save answers.
   const [pending, setPending] = useState<boolean | null>(null);
-  const open = !(dismissed || localStorageDismissed(scan.scanId));
+  const kind = scan.mode === 'media' ? 'media' : cov.mediaScanned ? 'full' : 'developer';
+  // Details open by default only when the scan left something out (so the offer to scan it
+  // is seen); after a full scan they stay folded. The user's choice is kept per scan.
+  const [choice, setChoice] = useState<{ id: string; v: 'open' | 'closed' } | null>(null);
+  const c = choice?.id === scan.scanId ? choice.v : storedChoice(scan.scanId);
+  const open = c === null ? kind !== 'full' : c === 'open';
   const toggleOpen = () => {
+    const next = open ? 'closed' : 'open';
     try {
-      if (open) localStorage.setItem(DISMISS_KEY, scan.scanId);
-      else localStorage.removeItem(DISMISS_KEY);
+      localStorage.setItem(next === 'closed' ? DISMISS_KEY : OPEN_KEY, scan.scanId);
+      localStorage.removeItem(next === 'closed' ? OPEN_KEY : DISMISS_KEY);
     } catch {
       /* ignore */
     }
-    setDismissed(open);
+    setChoice({ id: scan.scanId, v: next });
   };
 
-  const kind = scan.mode === 'media' ? 'media' : cov.mediaScanned ? 'full' : 'developer';
   const familyLabel = (id: string) => FAMILIES.find((f) => f.id === id)?.label ?? id;
   const scanned = cov.families.filter((f) => f.state !== 'not-scanned');
   const notScanned = cov.families.filter((f) => f.state === 'not-scanned');
@@ -248,12 +247,14 @@ export function ScanSummary({
   );
 }
 
-function localStorageDismissed(scanId: string) {
+function storedChoice(scanId: string): 'open' | 'closed' | null {
   try {
-    return localStorage.getItem(DISMISS_KEY) === scanId;
+    if (localStorage.getItem(DISMISS_KEY) === scanId) return 'closed';
+    if (localStorage.getItem(OPEN_KEY) === scanId) return 'open';
   } catch {
-    return false;
+    /* ignore */
   }
+  return null;
 }
 
 function Num(_: { n: number }) {
