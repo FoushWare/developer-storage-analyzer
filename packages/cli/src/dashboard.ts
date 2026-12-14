@@ -30,6 +30,13 @@ export const launchDashboard: DashboardLauncher = async (
     io.stderr.write(`Port ${port} was busy; using ${server.port} instead.\n`);
   if (!assetsDir) io.stderr.write('Dashboard assets were not found; only the API is available.\n');
   io.stderr.write('Press Ctrl-C to stop. The server only listens on 127.0.0.1.\n');
+  // Say what the automatic scan will read before the browser opens and starts it.
+  try {
+    const plan = await app.launchPlan();
+    io.stdout.write(launchPlanText(plan, app.platform.homeDir));
+  } catch {
+    /* the dashboard still says it on the Overview */
+  }
   if (open) {
     const runner = createCommandRunner(io.env);
     const win = app.platform.platform === 'win32';
@@ -54,3 +61,29 @@ export const launchDashboard: DashboardLauncher = async (
   await server.close();
   return 0;
 };
+
+/** The launch scan's scope, in plain words, for the terminal. */
+export function launchPlanText(
+  plan: { enabled: boolean; mode: 'full' | 'developer'; roots: string[]; mediaRoots: string[] },
+  home: string,
+): string {
+  if (!plan.enabled)
+    return 'Automatic scan on launch is off. Start a scan from the dashboard when you want one.\n';
+  const tilde = (p: string) =>
+    p === home || p.startsWith(home + path.sep) ? '~' + p.slice(home.length) : p;
+  const lines = [
+    plan.mode === 'full'
+      ? 'When the dashboard opens it runs a read-only full storage scan:'
+      : 'When the dashboard opens it runs a read-only developer storage scan:',
+    `  - developer storage: ${plan.roots.length ? plan.roots.map(tilde).join(', ') : 'no project folders found'}, plus the standard tool and cache locations`,
+  ];
+  if (plan.mode === 'full')
+    lines.push(
+      `  - large media and personal files (videos, recordings, photos, audio, documents, archives, installers) in ${plan.mediaRoots.length ? plan.mediaRoots.map(tilde).join(', ') : 'no media folders found'}`,
+      '  The scan reads file names and sizes only. macOS may ask once before folders such as Desktop, Documents or Downloads can be read; you can decline.',
+    );
+  lines.push(
+    '  Nothing is selected or deleted automatically. Change this in Settings > Automatic scan.',
+  );
+  return lines.join('\n') + '\n';
+}

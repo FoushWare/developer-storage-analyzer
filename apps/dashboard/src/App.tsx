@@ -11,14 +11,14 @@ import { useStore } from './store';
 import { Overview } from './pages/Overview';
 import { Scan } from './pages/Scan';
 import { Cleanup } from './pages/Cleanup';
-import { Notice, PAGE_ACTIONS_ID } from './components/ui';
+import { Notice, PAGE_ACTIONS_ID, PAGE_STATUS_ID } from './components/ui';
 import { Icon, type IconName } from './components/Icon';
 import { bytes } from './format';
 import { allowNavigation } from './navGuard';
 import { SelectionBar } from './components/SelectionBar';
 import { CleanupReview } from './components/CleanupReview';
 import { PageBoundary, PageLoading } from './components/PageState';
-import { LanguageSwitch, useT, type MessageKey } from './i18n';
+import { LOCALES, useI18n, useT, type MessageKey } from './i18n';
 
 // Pages other than Overview, Scan and Cleanup load on first visit, so the first screen
 // downloads and parses less JavaScript (charts live only in Explorer and History). Once
@@ -160,37 +160,100 @@ function ThemeSwitch() {
     ['light', 'sun', t('theme.light')],
     ['dark', 'moon', t('theme.dark')],
   ] as const;
-  // Same three choices as Settings › Theme, so the two never disagree. The visible label is
-  // the accessible name (it stays readable to screen readers when the sidebar is collapsed).
+  // Same three choices as Settings › Theme, so the two never disagree.
   return (
-    <div className="seg w-full" role="group" aria-label={t('settings.theme')}>
+    <div className="seg seg-compact" role="group" aria-label={t('settings.theme')}>
       {opts.map(([m, icon, label]) => (
         <button
           key={m}
           type="button"
-          className="flex-1 justify-center px-1"
           aria-pressed={themePref === m}
+          aria-label={label}
           onClick={() => setTheme(m)}
           title={label}
         >
-          <Icon name={icon} size={14} />
-          <span className="collapse-hide text-xs">{label}</span>
+          <Icon name={icon} size={15} />
         </button>
       ))}
     </div>
   );
 }
 
+/** English and العربية, each in its own language; switching keeps the page and its state. */
+function LanguageToggle() {
+  const { locale, setLocale, t } = useI18n();
+  return (
+    <div
+      className="seg seg-compact"
+      role="group"
+      aria-label={t('nav.language')}
+      data-testid="language-toggle"
+    >
+      {LOCALES.map((l) => (
+        <button
+          key={l.id}
+          type="button"
+          lang={l.id}
+          dir={l.dir}
+          aria-pressed={locale === l.id}
+          onClick={() => setLocale(l.id)}
+        >
+          {l.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The bar above every page: language, theme, privacy mode and Settings. */
+function AppHeader({ page }: { page: Page }) {
+  const { session, settings, setPrivacyMode } = useStore();
+  const t = useT();
+  const presentation = Boolean(session?.presentation);
+  const privacy = Boolean(settings?.privacyMode) || presentation;
+  return (
+    <header className="app-header" data-testid="app-header">
+      <span className="subtle hidden items-center gap-1.5 text-xs md:inline-flex">
+        <Icon name="lock" size={13} />
+        {t('header.local')}
+      </span>
+      <div className="ms-auto flex items-center gap-2">
+        <LanguageToggle />
+        <ThemeSwitch />
+        <button
+          type="button"
+          className="icon-btn header-btn"
+          onClick={() => setPrivacyMode(!privacy)}
+          aria-pressed={privacy}
+          disabled={presentation}
+          aria-label={privacy ? t('privacy.on') : t('privacy.label')}
+          title={presentation ? t('privacy.alwaysOnPresentation') : t('privacy.toggleHint')}
+          data-testid="privacy-toggle"
+        >
+          <Icon name={privacy ? 'eyeOff' : 'eye'} size={17} />
+        </button>
+        <a
+          href="#/settings"
+          className="icon-btn header-btn"
+          aria-label={t('nav.settings')}
+          aria-current={page === 'settings' ? 'page' : undefined}
+          title={t('nav.settings')}
+        >
+          <Icon name="settings" size={17} />
+        </a>
+      </div>
+    </header>
+  );
+}
+
 export function App() {
-  const { session, authError, live, selection, settings, setPrivacyMode } = useStore();
+  const { session, authError, live, selection } = useStore();
   const [collapsed, setCollapsedState] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
   const setCollapsed = (v: boolean) => {
     setCollapsedState(v);
     localStorage.setItem(COLLAPSE_KEY, v ? '1' : '0');
   };
   const scroller = useRef<HTMLDivElement>(null);
-  const presentation = Boolean(session?.presentation);
-  const privacy = Boolean(settings?.privacyMode) || presentation;
   const [page, go] = usePage();
   const t = useT();
   const pageTitle = t(PAGES.find(([k]) => k === page)?.[1] ?? 'nav.overview');
@@ -307,20 +370,6 @@ export function App() {
         <div className="sidebar-foot">
           <SidebarStatus />
           <button
-            className={`nav-item ${privacy ? 'nav-active' : ''}`}
-            onClick={() => setPrivacyMode(!privacy)}
-            aria-pressed={privacy}
-            disabled={presentation}
-            title={presentation ? t('privacy.alwaysOnPresentation') : t('privacy.toggleHint')}
-          >
-            <Icon name={privacy ? 'eyeOff' : 'eye'} size={17} />
-            <span className="nav-text">{privacy ? t('privacy.on') : t('privacy.label')}</span>
-          </button>
-          <div className="collapse-hide flex flex-col gap-2">
-            <ThemeSwitch />
-            <LanguageSwitch className="w-full" />
-          </div>
-          <button
             className="nav-item collapse-toggle"
             onClick={() => setCollapsed(!collapsed)}
             aria-expanded={!collapsed}
@@ -333,6 +382,7 @@ export function App() {
         </div>
       </aside>
       <div className="content">
+        <AppHeader page={page} />
         <div className="content-scroll" ref={scroller}>
           <main id="main" tabIndex={-1} className="page outline-none">
             {session.supportLevel !== 'supported' && (
@@ -349,14 +399,19 @@ export function App() {
             <header className="page-header">
               <div className="min-w-0">
                 <h1 className="t-page">{pageTitle}</h1>
-                <p className="muted mt-0.5 text-sm">{t(`sub.${page}` as MessageKey)}</p>
+                {/* The Overview shows its scan status here instead of a subtitle. */}
+                {page === 'overview' ? (
+                  <div id={PAGE_STATUS_ID} className="mt-1" />
+                ) : (
+                  <p className="muted mt-0.5 text-sm">{t(`sub.${page}` as MessageKey)}</p>
+                )}
               </div>
               <div id={PAGE_ACTIONS_ID} className="flex flex-wrap items-center gap-2" />
             </header>
             <PageBoundary key={`${page}:${attempt}`} onRetry={retry}>
               <Suspense fallback={<PageLoading label={pageTitle} onRetry={retry} />}>
                 {page === 'overview' && <Overview go={go} />}
-                {page === 'scan' && <Scan />}
+                {page === 'scan' && <Scan go={go} />}
                 {page === 'cleanup' && <Cleanup go={go} />}
                 {page === 'explorer' && <LAZY.explorer go={go} />}
                 {page === 'projects' && <LAZY.projects go={go} />}

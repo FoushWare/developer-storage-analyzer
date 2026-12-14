@@ -109,7 +109,7 @@ interface Store {
   /** Selected items a newer scan no longer found or no longer allows (dropped from the selection). */
   staleDropped: number;
   dismissStale(): void;
-  /** Start a new scan: the launch scope (Rescan), or a media or full scan (#110). */
+  /** Start a new scan: a full storage scan of the launch scope (default), developer only or media only. */
   rescan(mode?: ScanMode): Promise<void>;
   cancelScan(): Promise<void>;
   /** Scan ids whose Cancel arrived after the scanning had finished (not applied). */
@@ -477,8 +477,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           setError((e as Error).message);
         }
       },
-      async rescan(mode) {
+      async rescan(requested) {
         setError(null);
+        // Rescan repeats the full storage scan unless a developer or media scan is asked for.
+        const mode = requested ?? 'full';
         try {
           // Developer and full: the launch scope (default developer locations), plus the
           // saved media locations for a full scan. Media: the saved media locations only.
@@ -489,7 +491,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 ? { scope: 'launch', mode: 'full' }
                 : { scope: 'launch' },
           );
-          showLive(scanId, mode ?? 'developer');
+          showLive(scanId, mode);
           setReport(null);
         } catch (e) {
           setError((e as Error).message);

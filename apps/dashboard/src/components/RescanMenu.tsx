@@ -4,11 +4,11 @@ import { useStore } from '../store';
 import { useT, type MessageKey } from '../i18n';
 import { Icon } from './Icon';
 
-const MODES: ScanMode[] = ['developer', 'media', 'full'];
+const MODES: ScanMode[] = ['full', 'developer', 'media'];
 
 /**
- * Rescan (#110): the button repeats the developer scan; the menu beside it offers a media
- * or full scan, or the Scan page for other folders and options.
+ * Rescan: the button repeats the full storage scan (developer storage plus media); the menu
+ * beside it offers developer-only and media-only scans, or the Scan page for other options.
  */
 export function RescanMenu({ go }: { go: (p: string) => void }) {
   const t = useT();
@@ -52,7 +52,7 @@ export function RescanMenu({ go }: { go: (p: string) => void }) {
       <button
         className="btn btn-primary rounded-e-none"
         disabled={Boolean(live)}
-        onClick={() => rescan('developer')}
+        onClick={() => rescan('full')}
       >
         <Icon name="refresh" size={14} />
         {t('overview.rescan')}

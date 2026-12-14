@@ -322,11 +322,13 @@ export const AutoScanStatus = z.object({
   /** Folders searched for projects. Known cache locations are always checked. */
   roots: z.array(z.string()),
   /**
-   * True only when the user opted in to media in the automatic scan
-   * (`autoScanIncludeMedia`): then the media scanner lists the media locations too.
-   * Other opt-in scanners are never part of the launch scan.
+   * True when the launch scan is a full storage scan (`launchScanMode: 'full'`, the default):
+   * the media scanner lists the media locations too. Other opt-in scanners are never part
+   * of the launch scan, and nothing is ever selected automatically.
    */
   personalScannersIncluded: z.boolean(),
+  /** Media locations the launch scan lists (empty for a developer-only launch scan). */
+  mediaRoots: z.array(z.string()).default([]),
 });
 export type AutoScanStatus = z.infer<typeof AutoScanStatus>;
 
@@ -507,21 +509,27 @@ export const Settings = z.object({
    */
   privacyMode: z.boolean().default(false),
   /**
-   * Start a read-only scan of the default developer locations when the dashboard opens.
-   * Opt-in personal scanners never run automatically. Cleanup never starts automatically.
+   * Start a read-only scan when the dashboard opens (what it covers: `launchScanMode`).
+   * Other opt-in scanners never run automatically. Cleanup never starts automatically.
    */
   autoScanOnLaunch: z.boolean().default(true),
   /**
-   * Opt-in: the launch scan also lists large media and personal files in the media
-   * locations (the user turned this on). Off by default; personal files are never selected
-   * for cleanup automatically either way.
+   * What the launch scan covers. `full` (default since 0.4.0-beta.3): developer storage plus
+   * large media and personal files in the media locations. `developer`: developer storage
+   * only. Read-only either way; personal files are never selected for cleanup automatically.
+   */
+  launchScanMode: z.enum(['full', 'developer']).default('full'),
+  /**
+   * @deprecated Replaced by `launchScanMode` in 0.4.0-beta.3 and ignored. Kept so settings
+   * files written by 0.4.0-beta.2 still load.
    */
   autoScanIncludeMedia: z.boolean().default(false),
   /** Preselect the "Recommended cleanup" items (verified low risk only) after a scan. */
   recommendSelection: z.boolean().default(true),
   /**
    * Folders the Media & Personal scan may list (absolute or ~/…). Empty: Downloads,
-   * Desktop, Documents and Movies. Never the home folder itself, Library or system folders.
+   * Desktop, Documents, Movies, Pictures and Music. Never the home folder itself, Library
+   * or system folders.
    */
   mediaRoots: z.array(z.string().min(1)).max(32).default([]),
   /** Smallest media file (photos, videos, audio, documents) the media scan lists. */

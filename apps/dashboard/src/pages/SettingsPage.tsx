@@ -398,9 +398,9 @@ export function SettingsPage() {
           description={t('settings.personalDesc')}
         >
           <Toggle
-            checked={draft.autoScanIncludeMedia}
+            checked={draft.launchScanMode === 'full'}
             disabled={!draft.autoScanOnLaunch}
-            onChange={(v) => set('autoScanIncludeMedia', v)}
+            onChange={(v) => set('launchScanMode', v ? 'full' : 'developer')}
             label={t('settings.autoScanMedia')}
             desc={t('settings.autoScanMediaDesc')}
           />

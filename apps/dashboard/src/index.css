@@ -597,6 +597,32 @@ input[type='radio'] {
     flex-direction: column;
     gap: 0.5rem;
   }
+  /* The bar above every page: language, theme, privacy and Settings (stays while scrolling). */
+  .app-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+    height: 56px;
+    padding-inline: 1.25rem;
+    border-bottom: 1px solid var(--hair);
+    background: var(--surface);
+  }
+  .seg-compact > button {
+    min-height: 28px;
+    padding: 0.2rem 0.6rem;
+  }
+  .header-btn {
+    border-color: var(--hair);
+  }
+  .header-btn[aria-pressed='true'] {
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+  }
+  .header-btn[aria-current='page'] {
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+  }
   .content {
     flex: 1;
     min-width: 0;

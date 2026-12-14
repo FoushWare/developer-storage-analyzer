@@ -55,11 +55,16 @@ Tailwind utilities still override them), `components/ui.tsx` and `components/Ico
 ## App shell
 
 - Sidebar groups: Workspace (Overview, Scan), Storage (Explorer, Projects, Media & files,
-  Applications, Duplicates), Management (Cleanup, History, Settings). Footer: disk status meter,
-  privacy toggle, theme switch, language switch, collapse. Collapsed state is remembered.
+  Applications, Duplicates), Management (Cleanup, History, Settings). Footer: disk status meter and
+  collapse. Collapsed state is remembered.
+- Global header (56 px, above every page, stays while scrolling, independent of the sidebar):
+  "Local only" note, English / العربية (each in its own language; switching keeps the page,
+  results, filters and selection and flips the direction), System / Light / Dark, privacy mode and
+  Settings. Page actions such as Rescan stay in each page's own header.
 - Below 768 px the sidebar becomes a top bar with horizontal navigation.
 - Content scrolls independently; navigation resets scroll and moves focus to the page.
-- Page header: `h1`, one-line description, page actions portal (`PageActions`).
+- Page header: `h1`, one-line description (the Overview shows its scan status line instead,
+  through `PageStatus`), page actions portal (`PageActions`).
 - Cleanup selection bar: shown on every page except Cleanup whenever anything is selected; it is a
   grid row under the scroll area, so it is always at the bottom of the viewport and never covers
   content.
@@ -68,16 +73,24 @@ Tailwind utilities still override them), `components/ui.tsx` and `components/Ico
 
 Each criterion is checked by the E2E suite (`tests/e2e`) unless marked "screenshot".
 
-1. **Overview.** Disk capacity/used/available with a segmented bar (developer, personal, not
-   analysed, free); KPIs Available, Discovered, Est. reclaimable, Selected, Recovered (measured);
-   storage map (sunburst + list, drill and breadcrumbs); recommended cleanup with low-risk total and
-   review button; largest consumers; recent cleanup activity; scan details, risk distribution and
-   "how sizes are measured" in disclosures. Personal items are counted separately with a link to
-   Media & files.
+1. **Overview** (simplified after the Mac UX review). Under the title one status line: kind of
+   scan, duration, age, the number of problems when partial (unreadable folders, failed scanners;
+   informational notes do not count), and View report, which opens the report on the Scan page.
+   States: not scanned yet, running, completed, partial, cancelled (partial results), failed. Then
+   disk capacity/used/available with a segmented bar (developer, personal, not analysed, free);
+   KPIs Available, Discovered (developer · personal), Media & personal files, Est. reclaimable,
+   Selected, Recovered (measured); storage map (sunburst + list, media kinds inside Personal files)
+   beside recommended cleanup; media and personal files by type (size, count, proportional bar,
+   each opening Media & files filtered to that type) with the largest personal files, or a one-line
+   offer to scan media when the last scan did not include it; largest storage consumers (developer
+   and personal, outermost items only); risk distribution with "how sizes are measured" beside
+   recent cleanup activity. No scan report, coverage list or scan settings on the Overview.
 2. **Scan.** Developer / Media & Personal / Full as radio cards; scan locations; media locations;
    category check tiles with Select all / Deselect all; categories off in Settings are unticked and
    disabled; advanced scanner configuration collapsed; run summary and a single Start button that
-   explains why it is disabled; live progress with cancel and partial results; last-scan summary
+   explains why it is disabled; live progress with cancel and partial results; **Last scan report**
+   (full width): outcome, partial reason, what was and was not scanned, launch scope with media
+   locations, statistics, permission warnings, scanner errors and scanner status; last-scan summary
    with per-scanner status in a disclosure.
 3. **Explorer.** Category rail with sizes and counts; search, risk, minimum size, sort, group,
    "cleanable only"; table and treemap; breadcrumbs; details drawer; persistent selection; file
@@ -105,10 +118,23 @@ Each criterion is checked by the E2E suite (`tests/e2e`) unless marked "screensh
     index; sticky save bar with unsaved/saved state and Discard; a confirmation before leaving with
     unsaved changes; root consent flow unchanged.
 
+## Full storage scan by default
+
+Requested by the maintainer in the Mac UX review (2026-12-14): the first automatic scan and Rescan
+cover developer storage and media. `Settings.launchScanMode` (`full` default, or `developer`)
+replaces the `autoScanIncludeMedia` opt-in, which is still parsed but ignored, so settings saved by
+0.4.0-beta.2 also get the full scan. Default media locations: Downloads, Desktop, Documents,
+Movies, Pictures, Music (app libraries such as `*.photoslibrary` are packages and never entered).
+`dsa dashboard` prints the scope (`App.launchPlan()`) before opening the browser, and the report's
+launch scope lists the media locations. Developer-only and media-only scans stay in the Rescan menu
+and on the Scan page. `dsa scan` (CLI) keeps its developer default. Personal files are deduplicated
+against developer items (a file inside a listed build folder is counted once, as part of it).
+
 ## Safety and privacy
 
-No change to `packages/safety`, `packages/cleanup`, scanning or the CLI. The only server addition
-is a read-only `GET /api/applications/icon?id=` (CSRF-checked, by inventory id, sandboxed
+No change to `packages/safety` or `packages/cleanup`. The launch scan includes the media scanner
+by default (above); it reads names and sizes only, never selects anything, and personal files stay
+Trash-only. The only other server addition is a read-only `GET /api/applications/icon?id=` (CSRF-checked, by inventory id, sandboxed
 response headers) for application icons. Eligibility, protected paths, symlink protection, immutable
 plans, typed DELETE, Trash-only personal files, report-only duplicates and the loopback-only server
 are untouched; the E2E suite exercises them through the new UI. All testing used synthetic fixtures

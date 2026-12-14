@@ -83,15 +83,15 @@ test('a scan started in one tab reaches every other tab, and the panel is fresh'
     .poll(
       async () => {
         const id = await last
-          .getByTestId('scan-summary')
+          .getByTestId('scan-status')
           .getAttribute('data-scan-id', { timeout: 1000 })
           .catch(() => null);
-        return id !== null && id !== before;
+        return Boolean(id) && id !== before;
       },
       { timeout: 30_000 },
     )
     .toBe(true);
-  await expect(last.getByTestId('scan-summary')).toHaveAttribute('data-kind', 'developer');
+  await expect(last.getByTestId('scan-status')).toHaveAttribute('data-kind', 'full');
   await expect(last.getByTestId('live-scan')).toHaveCount(0);
 });
 

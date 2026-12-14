@@ -299,6 +299,15 @@ export function PageActions({ children }: { children: ReactNode }) {
 }
 export const PAGE_ACTIONS_ID = ACTIONS_ID;
 
+const STATUS_ID = 'page-status';
+/** A one-line status shown under the page title (the Overview's scan status). */
+export function PageStatus({ children }: { children: ReactNode }) {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useEffect(() => setEl(document.getElementById(STATUS_ID)), []);
+  return el ? createPortal(children, el) : null;
+}
+export const PAGE_STATUS_ID = STATUS_ID;
+
 /** A figure tile: icon, label, value and an optional hint. */
 export function Kpi({
   icon,
@@ -336,7 +345,7 @@ export function Kpi({
         <Icon name={icon} size={20} />
       </span>
       <div className="min-w-0">
-        <div className="muted truncate text-xs font-medium">{label}</div>
+        <div className="muted line-clamp-2 text-xs font-medium">{label}</div>
         <div className="t-figure truncate" style={{ color: ink }}>
           {value}
         </div>

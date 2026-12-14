@@ -1,6 +1,8 @@
 import { selectionEstimate } from '@dsa/contracts/selection';
 import { outermostOnly } from '@dsa/contracts/selection';
 import type { ScanResult } from '@dsa/contracts';
+import { useMemo } from 'react';
+import { scanCoverage } from '../scanCoverage';
 import { useStore } from '../store';
 import { ago, bytes } from '../format';
 import { measuredLabel } from './Recovery';
@@ -136,11 +138,13 @@ export function StorageKpis({ scan }: { scan: ScanResult }) {
   const personal = items
     .filter((c) => c.personalData)
     .reduce((a, c) => a + (c.sizes.allocatedBytes ?? 0), 0);
+  const personalCount = items.filter((c) => c.personalData).length;
+  const mediaScanned = useMemo(() => scanCoverage(scan).mediaScanned, [scan]);
   const selEst = selectionEstimate(scan.candidates.filter((c) => selection.has(c.id)));
   const lastReal = history?.cleanups.filter((c) => !c.dryRun).at(-1);
   const d = !session?.presentation && disk ? disk : null;
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" data-testid="kpis">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" data-testid="kpis">
       <Kpi
         icon="disk"
         tone="neutral"
@@ -152,7 +156,20 @@ export function StorageKpis({ scan }: { scan: ScanResult }) {
         icon="layers"
         label={t('kpi.discovered')}
         value={bytes(discovered)}
-        hint={t('figures.discoveredHint', { count: items.length, personal: bytes(personal) })}
+        hint={t('kpi.discoveredSplit', {
+          dev: bytes(discovered - personal),
+          personal: bytes(personal),
+        })}
+      />
+      <Kpi
+        icon="media"
+        tone="personal"
+        label={t('kpi.media')}
+        value={mediaScanned ? bytes(personal) : '—'}
+        hint={
+          mediaScanned ? t('kpi.mediaHint', { count: personalCount }) : t('kpi.mediaNotScanned')
+        }
+        testId="kpi-media"
       />
       <Kpi
         icon="sparkle"
@@ -164,7 +181,7 @@ export function StorageKpis({ scan }: { scan: ScanResult }) {
       />
       <Kpi
         icon="check"
-        tone="personal"
+        tone="accent"
         label={t('kpi.selected', { count: selection.size })}
         value={bytes(selEst.bytes)}
         hint={t('kpi.notRunYet')}

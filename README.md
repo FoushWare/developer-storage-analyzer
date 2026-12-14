@@ -99,7 +99,7 @@ Risk is a judgement about regeneration cost, not a promise. Nothing here is "alw
 - Right before each action the target is checked again. If it is now a symlink, has a symlinked parent, or has a different inode or modification time, it is **skipped**.
 - The default is **move to Trash**. Permanent deletion needs its own confirmation. Personal files are Trash-only.
 - **Moved to Trash is not freed space.** Reports show what went to the Trash (still using disk until you empty it) separately from space actually freed and from the measured change in free space.
-- **Personal files are strictly opt-in.** Media and large files are only scanned in a Media & Personal or Full scan of the folders you choose, and device backups only when you turn that scanner on. They are listed on their own Media & files page, excluded from developer totals, never preselected and never selectable in bulk.
+- **Personal files are listed, never selected.** The dashboard's automatic scan is a full storage scan: developer storage plus large media and personal files in your media locations (Downloads, Desktop, Documents, Movies, Pictures, Music by default; you can change them or make the automatic scan developer-only in Settings). Only names and sizes are read. Device backups are scanned only when you turn that scanner on. Personal files are counted apart from developer storage, never preselected, never selectable in bulk and Trash-only.
 - Personal files, device backups, app data, credentials and AI model weights are **never selected automatically**.
 - Tool-managed storage (npm, pnpm, Yarn, Homebrew, Go, uv, Xcode simulators, Docker, Ollama) is cleaned only through that tool's own command, from a fixed allowlist, without a shell.
 - Never needs or uses sudo, never follows symbolic links, never reads your source code or `.env` files.
@@ -128,7 +128,7 @@ Risk is a judgement about regeneration cost, not a promise. Nothing here is "alw
 
 ### 1. Scan automatically when the dashboard opens
 
-`dsa dashboard` starts one read-only scan of your project folders and the standard developer cache locations. Progress is shown as activity, not an invented percentage, and you can cancel and keep a partial result. Personal-file scanners never run automatically, unless you turn on **Include media in the automatic scan** (off by default). After each scan, a summary says what was scanned, what was scanned but empty, and what was not scanned, with a button to scan media too.
+`dsa dashboard` prints what it will scan, then starts one read-only **full storage scan**: your project folders, the standard developer tool and cache locations, and large videos, recordings, photos, audio, documents, archives and installers in your media locations. Progress is shown as activity, not an invented percentage, and you can cancel and keep a partial result. **Rescan** repeats the full scan; its menu also offers developer-only and media-only scans. A one-line status under the Overview title says which scan the figures come from, whether it was partial, and links to the full report on the Scan page. macOS may ask once before Desktop, Documents or Downloads can be read; you can decline and the scan continues without them.
 
 ![Overview page during the automatic scan: phase “Measuring sizes”, the current scanner, elapsed time, 581.6 KB found so far, per-category bars for package manager caches, Homebrew, Rust and Cargo, Python and AI tools, a “Recently found” list and a Cancel scan button.](docs/images/readme/01-auto-scan.webp)
 
@@ -170,9 +170,9 @@ What you tick stays selected across pages, filters and reloads, and a bar at the
 
 Permanent deletion is for developer items only and needs **DELETE** typed inside the dialog; the button stays disabled until then.
 
-### Media & files (opt-in)
+### Media & files
 
-Choose **Media & Personal** (or **Full**) on the Scan page and pick the folders to look in, such as Downloads, Movies or Pictures, or an external drive. The home folder itself, Library, the Trash and hidden folders are never used, and the scan only reads names and sizes.
+Media is part of the Overview: a Media & personal files figure, a breakdown by type (each opening Media & files filtered to it) and the largest personal files. On the Scan page you can change the folders to look in, such as an external drive. The home folder itself, Library, the Trash and hidden folders are never used, and the scan only reads names and sizes.
 
 The **Media & files** page lists videos, screen recordings, photos, screenshots, audio, documents, archives, installers and other large files in a grid or a list, with filters for size, format, modified date, folder, duplicates and selection. Nothing is preselected, and personal files can only go to the Trash.
 

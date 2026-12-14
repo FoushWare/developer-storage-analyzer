@@ -17,9 +17,20 @@ import { Limiter, listEntries, throwIfAborted } from '@dsa/core';
  * - device backups are report-only (manage them in Finder).
  */
 
-/** Media locations used when the user has not chosen any (the 0.3.0 large-file folders). */
-export const LARGE_FILE_FOLDERS = ['Downloads', 'Desktop', 'Documents', 'Movies'] as const;
-/** Further standard folders the dashboard offers as media locations (off until chosen). */
+/**
+ * Media locations used when the user has not chosen any: the standard user folders for
+ * downloads, documents, videos, photos and audio. App libraries inside them (Photos, Music,
+ * iMovie…) are packages and are never entered.
+ */
+export const LARGE_FILE_FOLDERS = [
+  'Downloads',
+  'Desktop',
+  'Documents',
+  'Movies',
+  'Pictures',
+  'Music',
+] as const;
+/** Standard folders the dashboard offers as media locations. */
 export const MEDIA_FOLDER_SUGGESTIONS = [
   'Downloads',
   'Desktop',

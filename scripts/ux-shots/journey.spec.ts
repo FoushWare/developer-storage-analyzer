@@ -43,7 +43,7 @@ for (const locale of ['en', 'ar'] as const) {
     await shot('launch');
     // Scan (Full mode)
     await page.goto('/#/scan');
-    await page.getByTestId('scan-modes').locator('input[type=radio]').nth(2).check();
+    await page.getByTestId('scan-modes').locator('input[value=full]').check();
     await pause();
     await page.getByTestId('start-scan').click();
     await expect(page.getByTestId('start-scan')).toBeVisible({ timeout: 120_000 });

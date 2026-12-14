@@ -44,6 +44,8 @@ test('starts with an empty state and no deletion', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   // Automatic scan is turned off for this suite: nothing starts on its own.
   await expect(page.getByText('Automatic scan is off')).toBeVisible();
+  await expect(page.getByTestId('scan-status')).toHaveAttribute('data-state', 'none');
+  await expect(page.getByTestId('scan-status')).toContainText('Not scanned yet');
   await page.waitForTimeout(500);
   const active = await page.evaluate(async () => {
     const { csrfToken } = await (await fetch('/api/session')).json();
@@ -82,6 +84,13 @@ test('scan can be cancelled', async ({ page }) => {
   if (await cancel.isVisible().catch(() => false))
     await cancel.click({ timeout: 2_000 }).catch(() => undefined); // it may vanish as the scan ends
   await expect(page.getByText(/Last scan (completed|cancelled)/)).toBeVisible({ timeout: 30_000 });
+  // The Overview status line names the outcome; a cancelled scan says its results are partial.
+  await page.goto('/#/overview');
+  const status = page.getByTestId('scan-status');
+  await expect(status).toHaveAttribute('data-state', /^(completed|cancelled|partial)$/);
+  if ((await status.getAttribute('data-state')) === 'cancelled')
+    await expect(status).toContainText('cancelled (partial results)');
+  await page.goto('/#/scan');
   // A cancelled scan leaves partial results; later tests need a complete one.
   await page.getByRole('button', { name: 'Start scan' }).click();
   await expect
@@ -175,6 +184,12 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   page,
 }) => {
   const dmg = path.join(env().home, 'Downloads', 'Installer.dmg');
+  // A developer-only scan (still offered on the Scan page and in the Rescan menu).
+  await page.goto('/#/scan');
+  await page.getByRole('radio', { name: /^Developer/ }).check();
+  await page.getByTestId('start-scan').click();
+  await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
+  await waitScanIdle(page);
   await page.goto('/#/media');
   // A developer scan did not look at media: say "not scanned yet", not "none found" (#111).
   await expect(page.getByText('Media hasn’t been scanned yet')).toBeVisible();
@@ -203,8 +218,9 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
   await waitScanIdle(page);
   await page.goto('/#/overview');
-  await expect(page.getByText(/personal items? .*(is|are) not part of these totals/)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Media & files', exact: true }).last()).toBeVisible();
+  // Media is part of the Overview: KPI and breakdown by type.
+  await expect(page.getByTestId('kpi-media')).toContainText('large file');
+  await expect(page.getByTestId('media-overview').locator('[data-kind="installer"]')).toBeVisible();
   await page.goto('/#/explorer');
   await page.getByLabel('Search', { exact: true }).fill('Installer.dmg');
   await expect(page.getByRole('checkbox', { name: 'Select Installer.dmg' })).toHaveCount(0);
@@ -265,10 +281,9 @@ test('media page: kinds, filters, preview, duplicates and selection that persist
   const png = path.join(env().home, 'Pictures', 'sunset.png');
   await page.goto('/#/scan');
   await page.getByRole('radio', { name: /Media & Personal/ }).check();
-  // Pictures is suggested but not on by default: the user chooses it.
+  // Pictures and Music are default media locations since the full storage scan default.
   const pictures = page.getByTestId('media-locations').getByRole('checkbox', { name: /Pictures/ });
-  await expect(pictures).not.toBeChecked();
-  await pictures.check();
+  await expect(pictures).toBeChecked();
   await page.getByTestId('start-scan').click();
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
   await waitScanIdle(page);
