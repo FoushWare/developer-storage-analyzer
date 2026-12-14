@@ -5,6 +5,7 @@
  *
  *   node scripts/ux-shots/build-review.mjs <out-dir> [--before dir] [--after dir]
  *        [--journey dir] [--notes file.md] [--title text]
+ *        [--before-label text] [--after-label text]
  *
  * Images and videos are copied next to index.html (relative links, nothing remote), so the
  * folder can be opened from disk or published as it is. Synthetic demo data only.
@@ -25,6 +26,8 @@ const dirs = {
 };
 const notesFile = opt('notes', null);
 const title = opt('title', 'Dashboard redesign — visual review');
+const beforeLabel = opt('before-label', '0.4.0-beta.2');
+const afterLabel = opt('after-label', 'redesign');
 
 const PAGES = [
   ['overview', 'Overview'],
@@ -79,7 +82,7 @@ for (const [id, label] of PAGES) {
       f
         ? `<a href="${dir}/${esc(f)}" target="_blank"><img loading="lazy" src="${dir}/${esc(f)}" alt="${esc(`${label} ${dir} ${v}`)}"></a>`
         : '<div class="missing">not captured</div>';
-    rows += `<div class="row" data-variant="${v}"><h3>${label} · ${v.replace('-', ' · ')}</h3><div class="pair"><figure><figcaption>Before (0.4.0-beta.2)</figcaption>${img('before', b)}</figure><figure><figcaption>After (redesign)</figcaption>${img('after', a)}</figure></div></div>`;
+    rows += `<div class="row" data-variant="${v}"><h3>${label} · ${v.replace('-', ' · ')}</h3><div class="pair"><figure><figcaption>Before (${beforeLabel})</figcaption>${img('before', b)}</figure><figure><figcaption>After (${afterLabel})</figcaption>${img('after', a)}</figure></div></div>`;
   }
   const full = find(after, id, 'en-dark-full');
   if (full)

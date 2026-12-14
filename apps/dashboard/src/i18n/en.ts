@@ -1236,10 +1236,12 @@ export const en = {
   'overview.largestPersonal': 'Largest personal files',
   'overview.personalNever':
     'Personal files are never selected for you and can only go to the Trash.',
-  'kpi.media': 'Media & personal files',
+  'kpi.media': 'Media & personal',
   'kpi.mediaHint_one': '{count} large file found',
   'kpi.mediaHint_other': '{count} large files found',
   'kpi.mediaNotScanned': 'Not part of the last scan',
   'kpi.discoveredSplit': '{dev} developer · {personal} personal',
   'header.local': 'Local only · read-only scans',
+  'kpi.ofCapacity': 'of {total}',
+  'overview.trashOnly': 'Trash only',
 } as const;

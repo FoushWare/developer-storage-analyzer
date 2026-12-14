@@ -144,13 +144,13 @@ export function StorageKpis({ scan }: { scan: ScanResult }) {
   const lastReal = history?.cleanups.filter((c) => !c.dryRun).at(-1);
   const d = !session?.presentation && disk ? disk : null;
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" data-testid="kpis">
+    <div className="kpis-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" data-testid="kpis">
       <Kpi
         icon="disk"
         tone="neutral"
         label={t('overview.available')}
         value={d ? bytes(d.freeBytes) : '—'}
-        hint={d ? t('overview.diskCapacity') + ' ' + bytes(d.totalBytes) : undefined}
+        hint={d ? t('kpi.ofCapacity', { total: bytes(d.totalBytes) }) : undefined}
       />
       <Kpi
         icon="layers"

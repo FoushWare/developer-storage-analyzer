@@ -1275,9 +1275,11 @@ export const ar = {
   'overview.largestPersonal': 'أكبر الملفات الشخصية',
   'overview.personalNever':
     'لا تُحدَّد الملفات الشخصية نيابةً عنك أبدًا، ولا تُنقل إلا إلى سلة المهملات.',
-  'kpi.media': 'الوسائط والملفات الشخصية',
+  'kpi.media': 'الوسائط والملفات',
   'kpi.mediaHint_other': 'تم العثور على {count} ملف كبير',
   'kpi.mediaNotScanned': 'لم تكن جزءًا من آخر فحص',
   'kpi.discoveredSplit': '{dev} للمطوّر · {personal} شخصية',
   'header.local': 'محلي فقط · فحص للقراءة فقط',
+  'kpi.ofCapacity': 'من {total}',
+  'overview.trashOnly': 'سلة المهملات فقط',
 } satisfies Messages;

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { ScanResult } from '@dsa/contracts';
 import { useStore } from '../store';
+import { useDisplayPath } from '../privacy';
 import { useT, type MessageKey } from '../i18n';
 import { bytes, FAMILIES } from '../format';
 import { Icon } from './Icon';
@@ -23,6 +24,7 @@ export function ScanCoverage({
 }) {
   const t = useT();
   const { rescan, live } = useStore();
+  const dp = useDisplayPath();
   const cov = useMemo(() => scanCoverage(scan), [scan]);
   const kind = scan.mode === 'media' ? 'media' : cov.mediaScanned ? 'full' : 'developer';
 
@@ -147,6 +149,18 @@ export function ScanCoverage({
               </div>
               <p className="muted text-xs">{t('summary.scanMediaHint')}</p>
             </>
+          )}
+          {cov.mediaScanned && scan.mediaRoots.length > 0 && (
+            <ul className="flex flex-col gap-0.5 text-sm" data-testid="summary-media-roots">
+              {scan.mediaRoots.map((r) => (
+                <li key={r} className="flex items-center gap-1.5">
+                  <Icon name="folder" size={13} className="subtle shrink-0" />
+                  <code className="truncate text-xs" dir="ltr">
+                    {dp(r)}
+                  </code>
+                </li>
+              ))}
+            </ul>
           )}
           <div>
             <button className="linklike text-sm" onClick={onChooseFolders}>

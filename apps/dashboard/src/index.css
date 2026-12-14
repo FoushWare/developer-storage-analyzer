@@ -715,6 +715,17 @@ input[type='radio'] {
     border-radius: 10px;
     flex-shrink: 0;
   }
+  /* Six figures in one row (Overview, 1280–1535 px): less padding, smaller icon. */
+  @media (min-width: 1280px) and (max-width: 1535px) {
+    .kpis-6 .kpi {
+      gap: 0.5rem;
+      padding: 0.75rem 0.75rem;
+    }
+    .kpis-6 .kpi > .kpi-icon {
+      width: 32px;
+      height: 32px;
+    }
+  }
 
   /* Status strip (scan finished, warnings) ------------------------------------- */
   .strip {

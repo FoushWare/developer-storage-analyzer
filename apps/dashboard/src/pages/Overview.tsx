@@ -250,7 +250,14 @@ export function Overview({ go }: { go: (page: string) => void }) {
                     </span>
                     <span className="flex flex-col items-end gap-1">
                       <span className="tabular text-sm font-semibold">{sizeLabel(c)}</span>
-                      <RiskBadge risk={c.risk} />
+                      {c.personalData ? (
+                        <span className="chip text-[11px]" title={t('overview.personalNever')}>
+                          <Icon name="trash" size={11} />
+                          {t('overview.trashOnly')}
+                        </span>
+                      ) : (
+                        <RiskBadge risk={c.risk} />
+                      )}
                     </span>
                   </button>
                 </li>

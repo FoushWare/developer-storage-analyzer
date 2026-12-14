@@ -358,9 +358,18 @@ export function StorageSunburst({
               style={{ cursor: path.length > 1 ? 'zoom-out' : 'default' }}
               onClick={() => path.length > 1 && setFocusId(path.at(-2)!.id)}
             />
-            <text x={C} y={C - 8} textAnchor="middle" fill="var(--ink-2)" fontSize="12">
-              {truncate(center.label, 18)}
-            </text>
+            {centerLines(center.label).map((line, i, all) => (
+              <text
+                key={i}
+                x={C}
+                y={C - 8 - (all.length - 1 - i) * 14}
+                textAnchor="middle"
+                fill="var(--ink-2)"
+                fontSize="12"
+              >
+                {line}
+              </text>
+            ))}
             <text
               x={C}
               y={C + 14}
@@ -497,6 +506,20 @@ export function StorageSunburst({
       </div>
     </div>
   );
+}
+
+/** The centre label on one line, or two balanced lines when long (never cut mid-phrase). */
+function centerLines(label: string): string[] {
+  if (label.length <= 16) return [label];
+  const words = label.split(' ');
+  if (words.length < 2) return [truncate(label, 18)];
+  let best = 1;
+  let diff = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const d = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length);
+    if (d < diff) [best, diff] = [i, d];
+  }
+  return [words.slice(0, best).join(' '), words.slice(best).join(' ')].map((l) => truncate(l, 20));
 }
 
 function truncate(s: string, n: number) {
