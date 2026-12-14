@@ -11,9 +11,13 @@ export default defineConfig({
   testMatch:
     process.env.SHOTS_PHASE === 'before'
       ? /before\.spec\.ts/
-      : process.env.SHOTS_PHASE === 'journey'
-        ? /journey\.spec\.ts/
-        : /after\.spec\.ts/,
+      : process.env.SHOTS_PHASE === 'pages'
+        ? /pages\.spec\.ts/
+        : process.env.SHOTS_PHASE === 'journey'
+          ? /journey\.spec\.ts/
+          : process.env.SHOTS_PHASE === 'readme'
+            ? /readme\.spec\.ts/
+            : /after\.spec\.ts/,
   globalSetup: './setup.ts',
   globalTeardown: './teardown.ts',
   workers: 1,
@@ -24,7 +28,7 @@ export default defineConfig({
     baseURL: process.env.DSA_SHOTS_URL,
     storageState: 'scripts/ux-shots/.state/storage.json',
     viewport: { width: 1440, height: 900 },
-    deviceScaleFactor: 1,
+    deviceScaleFactor: Number(process.env.SHOTS_DPR ?? 1),
     colorScheme: process.env.SHOTS_THEME === 'light' ? 'light' : 'dark',
     trace: 'off',
   },

@@ -4,8 +4,8 @@ import { expect, test } from '@playwright/test';
 
 /**
  * Full user journey on the synthetic demo home, recorded as video (#107):
- * Launch → Scan → Storage map → Media discovery → File preview → Selection → Cleanup
- * review → Results. The only real change is a permanent deletion of one synthetic
+ * Launch → Scan → Overview / storage map → Media discovery → File preview → Explorer →
+ * Selection → Cleanup review → Dry run → Typed DELETE → Results → History. The only real change is a permanent deletion of one synthetic
  * developer folder inside the temporary demo home. Run with SHOTS_PHASE=journey
  * (and SHOTS_THEME=light for the light theme).
  */
@@ -43,7 +43,7 @@ for (const locale of ['en', 'ar'] as const) {
     await shot('launch');
     // Scan (Full mode)
     await page.goto('/#/scan');
-    await page.getByTestId('scan-modes').locator('input[type=radio]').nth(2).check();
+    await page.getByTestId('scan-modes').locator('input[value=full]').check();
     await pause();
     await page.getByTestId('start-scan').click();
     await expect(page.getByTestId('start-scan')).toBeVisible({ timeout: 120_000 });
@@ -59,17 +59,20 @@ for (const locale of ['en', 'ar'] as const) {
     await page.goto('/#/media');
     await expect(page.getByTestId('media-card').first()).toBeVisible();
     await shot('media-grid');
-    const kinds = page.getByTestId('media-kinds').getByRole('button');
+    const kinds = page.getByTestId('media-kinds');
+    const filters = page.locator('[aria-controls=media-filters]');
+    if ((await filters.getAttribute('aria-expanded')) !== 'true') await filters.click();
+    const typeSelect = page.locator('#media-filters select:has(option[value=jpg])');
     // Image preview
-    await kinds.filter({ hasText: '▣' }).click();
-    await page.locator('[role=search] select').nth(1).selectOption('jpg');
+    await kinds.locator('[data-kind=image]').click();
+    await typeSelect.selectOption('jpg');
     await page.getByTestId('media-card').first().getByRole('button').first().click();
     await expect(page.getByTestId('media-details').locator('img')).toBeVisible();
     await shot('image-preview');
     await page.keyboard.press('Escape');
-    await page.locator('[role=search] select').nth(1).selectOption('');
+    await typeSelect.selectOption('');
     // Video preview
-    await kinds.filter({ hasText: '▶' }).click();
+    await kinds.locator('[data-kind=video]').click();
     await page.getByTestId('media-card').first().getByRole('button').first().click();
     const video = page.getByTestId('media-details').locator('video');
     await expect(video).toBeVisible();
@@ -78,17 +81,18 @@ for (const locale of ['en', 'ar'] as const) {
     await shot('video-preview');
     await page.keyboard.press('Escape');
     // Audio preview
-    await kinds.filter({ hasText: '♪' }).click();
+    await kinds.locator('[data-kind=audio]').click();
     await page.getByTestId('media-card').first().getByRole('button').first().click();
     await expect(page.getByTestId('media-details').locator('audio')).toBeVisible();
     await shot('audio-preview');
     await page.keyboard.press('Escape');
     // List view, sort and duplicates
-    await kinds.first().click();
-    await page.locator('[role=group] button').nth(1).click();
-    await page.locator('[role=search] select').last().selectOption('newest');
+    await kinds.getByRole('button').first().click();
+    const views = page.locator('[role=search] [role=group] button');
+    await views.nth(1).click();
+    await page.locator('[role=search] select:has(option[value=newest])').selectOption('newest');
     await shot('media-list');
-    await page.locator('[role=group] button').nth(0).click();
+    await views.nth(0).click();
     // Selection: one personal file, then the developer items on the Explorer
     await page.getByTestId('media-card').first().getByRole('checkbox').check();
     await shot('selection');
@@ -108,6 +112,7 @@ for (const locale of ['en', 'ar'] as const) {
         .click();
     const boxes = page.locator('table.data input[type=checkbox]:not([disabled])');
     await expect(boxes.first()).toBeVisible();
+    await shot('explorer');
     await page.getByRole('searchbox').first().fill('node_modules');
     await pause();
     const first = page.locator('table.data input[type=checkbox]:not([disabled])').first();
@@ -139,6 +144,10 @@ for (const locale of ['en', 'ar'] as const) {
     await review.getByTestId('review-confirm').click();
     await expect(review).toBeHidden({ timeout: 60_000 });
     await shot('results');
+    // History records the cleanup with estimated and measured figures.
+    await page.goto('/#/history');
+    await expect(page.locator('#main h1')).toBeVisible();
+    await shot('history');
     await pause(1500);
     const v = page.video();
     await page.close();

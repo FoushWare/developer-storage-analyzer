@@ -47,7 +47,12 @@ test('opening the dashboard starts one read-only scan from the Overview', async 
   ).toBeVisible({ timeout: 30_000 });
   await waitIdle(page);
   await expect(page.getByTestId('recommended-summary')).toBeVisible();
-  await expect(page.getByTestId('launch-scope')).toContainText('personal-file scanners never run');
+  await expect(page.getByTestId('scan-status')).toHaveAttribute('data-state', 'completed');
+  // What the launch scan covered is in the report on the Scan page.
+  await page.getByTestId('scan-status').getByRole('button', { name: 'View report' }).click();
+  await expect(page.getByTestId('scan-report').getByTestId('launch-scope')).toContainText(
+    'Media locations:',
+  );
   // Refresh and a second tab join the launch scan instead of starting another one.
   await page.reload();
   const second = await open(browser);

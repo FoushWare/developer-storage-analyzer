@@ -247,7 +247,9 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     // EventSource, <img> and <video> cannot send headers: those GETs carry the token in
     // the query instead (same-origin only; the session cookie is SameSite=Strict).
     const csrf =
-      url.pathname === '/api/events' || url.pathname === '/api/media/content'
+      url.pathname === '/api/events' ||
+      url.pathname === '/api/media/content' ||
+      url.pathname === '/api/applications/icon'
         ? url.searchParams.get('csrf')
         : (req.headers[CSRF_HEADER] as string | undefined);
     if (!safeEqual(csrf, session.csrf))
@@ -357,6 +359,24 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
           200,
           await app.applications({ refresh: url.searchParams.get('refresh') === '1' }),
         );
+      case 'GET /api/applications/icon': {
+        // An installed app's own icon (PNG cut from its icns file), by inventory id.
+        const { id } = parse(z.object({ id: z.string().regex(/^[a-f0-9]{16}$/) }), {
+          id: url.searchParams.get('id'),
+        });
+        const png = await app.appIcon(id);
+        if (!png) {
+          res.writeHead(204, { ...SECURITY_HEADERS, 'Cache-Control': 'private, max-age=3600' });
+          return res.end();
+        }
+        res.writeHead(200, {
+          ...MEDIA_HEADERS,
+          'Content-Type': 'image/png',
+          'Content-Length': String(png.length),
+          'Cache-Control': 'private, max-age=3600',
+        });
+        return res.end(png);
+      }
       case 'POST /api/applications/plan':
         return send(
           res,

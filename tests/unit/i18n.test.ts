@@ -117,7 +117,7 @@ describe('translate', () => {
   });
 
   it('English output is unchanged from the original dashboard wording', () => {
-    expect(translate('en', 'live.warnings', { count: 1 })).toBe('1 warning(s) so far');
+    expect(translate('en', 'live.warnings', { count: 1 })).toBe('1 warning so far');
     expect(translate('en', 'selection.summary', { count: 0, size: '0 B' })).toBe(
       '0 selected for review · est. 0 B',
     );

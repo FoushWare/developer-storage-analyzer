@@ -7,7 +7,8 @@ import { copyText, useDisplayPath } from '../privacy';
 import { bytes, when } from '../format';
 import { Modal, RiskBadge } from './ui';
 import { RevealButton } from './RevealButton';
-import { mediaKindLabel, MEDIA_ICON } from './mediaLabels';
+import { mediaKindLabel, MEDIA_SVG } from './mediaLabels';
+import { Icon } from './Icon';
 import { useT, ltr } from '../i18n';
 
 /**
@@ -72,6 +73,7 @@ export function MediaDetails({
     <Modal
       open
       wide
+      variant="drawer"
       onClose={onClose}
       title={c.displayName}
       testId="media-details"
@@ -121,7 +123,7 @@ export function MediaDetails({
           {url && !failed && type === 'audio' && (
             <div className="flex w-full flex-col items-center gap-3 p-4">
               <span aria-hidden="true" className="text-4xl">
-                {MEDIA_ICON.audio}
+                <Icon name="music" size={40} strokeWidth={1.5} />
               </span>
               <audio
                 src={url}
@@ -136,7 +138,7 @@ export function MediaDetails({
           {(!url || failed) && (
             <div className="flex flex-col items-center gap-2 p-6 text-center">
               <span aria-hidden="true" className="text-4xl">
-                {MEDIA_ICON[c.media.kind]}
+                <Icon name={MEDIA_SVG[c.media.kind]} size={40} strokeWidth={1.5} />
               </span>
               <span className="muted text-xs">
                 {failed ? t('mediaPage.previewFailed') : t('mediaPage.noPreview')}

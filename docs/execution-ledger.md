@@ -153,6 +153,19 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 - **Footprint (Linux, beta.1 → beta.2):** first-screen JS 466,206 → 493,543 B (+5.9 %); lazy 550,641 → 552,767 B; first page 123 → 102 ms; idle RSS 65.6 → 65.7 MB. Mac: first page median 84 ms, server ready 110 ms.
 - **Gates:** merge, publish and tag need the maintainer's separate approvals. `latest` stays 0.3.0.
 
+## Dashboard experience redesign: 0.4.0-beta.3 (milestone 10 "Dashboard Experience Redesign (0.4.0-beta.3)", label `release:0.4.0-beta.3`)
+
+- **Baseline:** `master` `513904b` (0.4.0-beta.2, published; registry tarball sha256 `38404c52…6de54b`). Branch `claude/project-thread-lyc0sv`, draft PR. Issues #115–#121.
+- **Scope:** dashboard only. Design system, app shell and all ten pages ([plan, criteria, measurements](product/dashboard-redesign.md)). No change to scanners, safety, cleanup, server API or CLI. New dev dependency `@axe-core/playwright` only.
+- **New tests:** `tests/e2e/wcag-accessibility.spec.ts` (axe, WCAG 2.1 A/AA, every page in EN/AR × dark/light; no serious or critical findings). E2E journeys updated for the new controls; new assertion that a category whose scanners are all off is never shown as selected.
+- **Linux:** format, lint, typecheck OK; unit/integration 374 + 3 skipped; E2E 57/57 (incl. 8-tab multi-tab); test:pack 15/15 on the packed tarball; release package check 41 files.
+- **Footprint (Linux, beta.2 → redesign):** first-screen JS+CSS 494,146 → 542,483 B (+9.8 %, gzip +12.1 KB); tarball +18.6 KB; idle RSS 66.3 → 66.4 MB; first page 116 → 122 ms; 10,000-file Media page unchanged (29 ms first card, 20 cards in DOM, 23.1 MB heap).
+- **Evidence:** before/after screenshots of every page (EN/AR × dark/light) and journey videos in `/mnt/project-files/reports/dashboard-redesign-0.4.0-beta.3/` (project files) and on the PR.
+- **Gates:** merge, npm publish, tag and milestone close need the maintainer's explicit approval. `latest` stays 0.3.0. Mac (M2) acceptance only with approval.
+- **Mac UX review round (2026-12-14):** at the maintainer's request: Overview without the scan report (one status line in the page header, report moved to the Scan page), full storage scan by default (`launchScanMode`, scope printed by `dsa dashboard`; developer-only/media-only in the Rescan menu), media on the Overview (KPI, breakdown by type linking to filtered Media & files, largest personal files), and a global header (language, theme, privacy, Settings). New tests: `tests/unit/scan-status.test.ts`, launch-plan text, full-scan default, developer-only setting, beta.2 settings compatibility and no double counting in `tests/integration/auto-scan.test.ts`; E2E updated (57/57).
+
+- **Stable release 0.4.0 (2026-12-14):** the maintainer accepted the redesigned UX on the Mac and approved releasing it as stable **0.4.0** under `latest` (no further beta). Version `0.4.0`, `publishConfig.tag` `latest`, changelog and [release notes](release/v0.4.0-notes.md) finalized. README rebuilt around 18 new screenshots of the final build (EN/AR, dark/light, synthetic fixture, `SHOTS_PHASE=readme` in `scripts/ux-shots`, simulated Spotlight for the demo apps); all older README images removed. The release workflow now marks a stable GitHub release as Latest explicitly. After this release the project is in **maintenance mode**: bug fixes, security, performance, compatibility and user feedback only.
+
 ## Decisions log
 
 | Date       | Decision                                                                              | Reason                                                                    |
@@ -182,3 +195,5 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 | 2026-12-11 | App inventory and duplicate results stay in memory, never exported                    | They list personal software and files                                     |
 | 2026-12-12 | Windows stage 1 is read-only: cleanup refused in policy, guard and executor (#66)     | Recycle Bin and NTFS identity checks are unverified on real Windows       |
 | 2026-12-12 | Browser caches opt-in and never preselected; running browser raises risk (#86)        | Deleting a live cache can break tabs; browsing data stays the user's pick |
+| 2026-12-14 | Dashboard launch scan is a full storage scan by default (media included)              | Maintainer's UX decision; read-only, never auto-selected, Trash-only      |
+| 2026-12-14 | Release the redesign as stable 0.4.0 (`latest`), then maintenance mode                | Maintainer accepted the UX on the Mac; no more features planned           |

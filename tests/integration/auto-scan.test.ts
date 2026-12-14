@@ -54,7 +54,8 @@ describe('scan on launch', () => {
   it('uses the conventional project folders, never the whole home folder', async () => {
     const s = await app.autoScan();
     expect(s.roots).toEqual([fx.projects]);
-    expect(s.personalScannersIncluded).toBe(false);
+    // A full storage scan by default (media locations too), never the home folder itself.
+    expect(s.personalScannersIncluded).toBe(true);
     await waitDone();
     await fs.rm(fx.projects, { recursive: true, force: true });
     const app2 = new App({ platform: fx.platform, runner, toolVersion: 'test' });
@@ -72,6 +73,7 @@ describe('scan on launch', () => {
       exclusions: [path.join(fx.projects, 'rusty')],
       disabledScanners: ['xcode'],
       enabledScanners: ['large-files'],
+      launchScanMode: 'developer',
     });
     await app.autoScan();
     await waitDone();
@@ -84,25 +86,73 @@ describe('scan on launch', () => {
     expect(personal?.candidateCount ?? 0).toBe(0);
   });
 
-  it('lists media only when the user opted in, and never selects personal files (#110)', async () => {
+  it('is a full storage scan by default, discloses its media locations and never selects personal files', async () => {
     await write(path.join(fx.home, 'Downloads', 'big.dmg'), 12_000_000); // installers: 10 MB floor
+    await write(path.join(fx.home, 'Pictures', 'Photos Library.photoslibrary', 'x.heic'), 9e6);
     await app.updateSettings({ enabledScanners: ['device-backups', 'browser-caches'] });
-    expect((await app.getSettings()).autoScanIncludeMedia).toBe(false); // off by default
-    await app.updateSettings({ autoScanIncludeMedia: true });
+    expect((await app.getSettings()).launchScanMode).toBe('full'); // the default
+    const plan = await app.launchPlan();
+    expect(plan.mode).toBe('full');
+    expect(plan.mediaRoots).toContain(path.join(fx.home, 'Downloads'));
+    expect(plan.mediaRoots).toContain(path.join(fx.home, 'Pictures'));
+    expect(plan.mediaRoots).not.toContain(fx.home);
     const s = await app.autoScan();
     expect(s.personalScannersIncluded).toBe(true);
+    expect(s.mediaRoots).toEqual(plan.mediaRoots);
     await waitDone();
     expect((await app.autoScan()).personalScannersIncluded).toBe(true); // joined tabs say so too
     const scan = (await app.getLastScan())!;
     expect(scan.mode).toBe('full');
     const media = scan.candidates.filter((c) => c.personalData);
     expect(media.some((c) => c.path?.endsWith('big.dmg'))).toBe(true);
+    // App libraries (packages) are never entered.
+    expect(scan.candidates.some((c) => c.path?.includes('.photoslibrary'))).toBe(false);
     // Personal files are never recommended (so never preselected); Trash-only is in media.test.ts.
     for (const c of media) expect(c.recommendation?.recommended ?? false).toBe(false);
     // Only the media scanner joins the launch scan: other opt-in scanners stay out.
     for (const id of ['device-backups', 'browser-caches'])
       expect(scan.scanners.find((x) => x.id === id)?.status ?? 'disabled').not.toBe('ok');
     expect(scan.candidates.some((c) => c.category === 'node')).toBe(true);
+  });
+
+  it('a developer-only launch scan, when chosen in Settings, lists no personal files', async () => {
+    await write(path.join(fx.home, 'Downloads', 'big.dmg'), 12_000_000);
+    await app.updateSettings({ launchScanMode: 'developer' });
+    expect((await app.launchPlan()).mediaRoots).toEqual([]);
+    const s = await app.autoScan();
+    expect(s.personalScannersIncluded).toBe(false);
+    await waitDone();
+    const scan = (await app.getLastScan())!;
+    expect(scan.mode).toBe('developer');
+    expect(scan.candidates.some((c) => c.personalData)).toBe(false);
+  });
+
+  it('settings written by 0.4.0-beta.2 (autoScanIncludeMedia: false) still get the full scan', async () => {
+    await app.updateSettings({ autoScanIncludeMedia: false });
+    expect((await app.getSettings()).launchScanMode).toBe('full');
+  });
+
+  it('counts developer storage and personal files once each in a full scan', async () => {
+    // A project inside Documents: its build output is developer storage, and a large disk
+    // image inside that build output must not be counted again as a personal file.
+    const proj = path.join(fx.home, 'Documents', 'code', 'tool');
+    await write(path.join(proj, 'Cargo.toml'), 100);
+    await write(path.join(proj, 'target', 'release', 'tool.dmg'), 12_000_000);
+    await write(path.join(fx.home, 'Documents', 'manual.pdf'), 2_000_000);
+    const { done } = await app.startScan({
+      mode: 'full',
+      roots: [path.join(fx.home, 'Documents', 'code')],
+    });
+    const scan = await done;
+    const paths = scan.candidates.map((c) => c.path).filter(Boolean) as string[];
+    expect(new Set(paths).size).toBe(paths.length);
+    for (const a of paths)
+      for (const b of paths) if (a !== b) expect(a.startsWith(b + path.sep)).toBe(false);
+    expect(paths.some((p) => p.endsWith(path.join('tool', 'target')))).toBe(true);
+    expect(paths.some((p) => p.endsWith('tool.dmg'))).toBe(false);
+    expect(paths.some((p) => p.endsWith('manual.pdf'))).toBe(true);
+    const sum = scan.candidates.reduce((a, c) => a + (c.sizes.allocatedBytes ?? 0), 0);
+    expect(scan.totals.allocatedBytes + scan.totals.personal.allocatedBytes).toBe(sum);
   });
 
   it('a full rescan with the launch scope adds the media locations (#110)', async () => {

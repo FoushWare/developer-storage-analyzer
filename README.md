@@ -1,58 +1,112 @@
 # Developer Storage Analyzer
 
-Find out what is filling your Mac's disk as a developer, and reclaim it safely.
+See what is filling your Mac's disk, both developer storage and your own large files, and reclaim it safely.
 
-Developer Storage Analyzer scans for `node_modules`, build outputs, package-manager caches, Docker data, Xcode and simulator files, AI models, old runtimes and more. It explains every item: how big it really is, why it is there, how risky it is to remove, and how to get it back. It works as a command-line tool and as a local dashboard in your browser, and both use the same scan, safety and cleanup engines.
+Developer Storage Analyzer finds `node_modules`, build outputs, package-manager caches, Docker data, Xcode and simulator files, AI models and old runtimes. It also finds the large videos, photos, recordings, documents and installers in your personal folders. For every item it explains how big it really is, why it is there, how risky it is to remove and how to get it back. It is a small npm command-line tool that also opens a local dashboard in your browser. Both use the same scan, safety and cleanup engines.
 
-**Scans are read-only.** Nothing is ever deleted unless you review and approve a cleanup plan, and the default action moves items to the Trash.
+**Scans are read-only.** Nothing is removed until you review a cleanup plan and confirm it, and the default action moves items to the Trash.
 
-> **Compatibility:** verified on one Apple Silicon Mac (Apple M2, macOS 26.6.2). Intel Macs and other macOS versions are not verified yet. Linux support is experimental, and Windows support is experimental and read-only. See [compatibility](docs/compatibility.md) and the [known limitations](#known-limitations).
+![Overview of the dashboard in dark mode after a full storage scan. A status line reads "Full storage scan, just now". The startup disk shows 433.0 GB of 494.0 GB used (88%), split into developer storage found, personal files found, used but not analysed, and free. Six figures follow: Available 61.0 GB, Discovered 1.9 GB, Media and personal 1.2 GB, Estimated reclaimable 650.3 MB, Selected 349.4 MB and Recovered. Below them, a storage map sunburst with its list of families and a Recommended cleanup card offering 9 low-risk items, 349.4 MB.](docs/images/readme/overview-en.webp)
 
-![Developer Storage Analyzer dashboard in dark mode: the Overview after a full scan. A disk bar shows 433.0 GB of 494.0 GB used, split into developer storage found, personal files found, used space that was not analysed and free space; seven figures list disk capacity, used, available, storage discovered (1.8 GB), estimated reclaimable (537.8 MB), selected (274.4 MB) and space recovered. Below, the storage map sunburst and its list of families, and at the bottom a selection bar with 9 items selected and a Review and clean up button.](docs/images/readme/overview-en.webp)
-
-<sub>All screenshots show the dashboard on a synthetic demo home folder with Privacy Mode on. The sizes, apps and dates are demo data, not real savings. The dashboard is also available in Arabic: see [the Arabic screenshots](#arabic-interface).</sub>
-
-## Requirements
-
-- macOS (Linux experimental; Windows experimental and read-only: scan and report, no cleanup)
-- Node.js 22.12 or newer
-- No sudo, no Full Disk Access required for the default scan
+<sub>Every screenshot shows version 0.4.0 on a synthetic demo home folder: the files, apps, sizes and dates are demo data, not real savings.</sub>
 
 ## Install and run
 
-Run it without installing:
+Requires Node.js 22.12 or newer. No sudo.
 
 ```sh
-npx developer-storage-analyzer          # opens the dashboard
-npx developer-storage-analyzer scan     # terminal report
+npx developer-storage-analyzer          # opens the dashboard and starts a read-only full storage scan
 ```
 
 Or install it globally, then use `dsa` (or the full name `developer-storage-analyzer`):
 
 ```sh
 npm install -g developer-storage-analyzer
-dsa --version
 dsa                                     # opens the dashboard
+dsa --version
 ```
-
-To try the 0.4.0 beta (storage map, review dialog, Media & files page), add `@beta`: `npx developer-storage-analyzer@beta`.
-
-To build and run an unreleased version from source, see [Run locally from source](docs/local-run.md).
 
 ## Quick start
 
 ```sh
-dsa scan                                  # read-only scan of your common project folders
+dsa dashboard                             # local dashboard on 127.0.0.1 (same as plain `dsa`)
+dsa scan                                  # read-only terminal report of developer storage
+dsa scan --mode full                      # developer storage plus media and personal files
 dsa scan --path ~/Projects --verbose      # every item with its reason and how to regenerate it
 dsa scan --json --redact > scan.json      # machine-readable, home path replaced with ~
-dsa clean --dry-run                       # build a plan and check it without changing anything
+dsa clean --dry-run                       # build a cleanup plan and check it without changing anything
 dsa clean                                 # interactive: select, review the plan, approve
-dsa dashboard                             # local web UI on 127.0.0.1
 dsa doctor                                # check Node, platform, data folder, Trash and tools
 dsa report                                # last scan and cleanup history, no new scan
 ```
 
 Exit codes: `0` ok, `1` error, `2` usage error, `3` unsupported platform, `4` partial result, `5` refused (for example running `clean` as root), `130` cancelled. Full reference: [CLI guide](docs/guides/cli.md).
+
+## What a first run scans
+
+`dsa dashboard` prints what it will scan, opens the browser and starts one read-only **full storage scan**:
+
+- **Developer storage:** your project folders (`~/Projects`, `~/Developer`, `~/code` and similar, or the folders you set) and the standard tool and cache locations (npm, pnpm, Xcode, Homebrew, Docker, Gradle and more).
+- **Media and personal files:** large videos, recordings, photos, audio, documents, archives and installers in **Downloads, Desktop, Documents, Movies, Pictures and Music**. Only names and sizes are read. The home folder itself, `~/Library`, the Trash, hidden folders and app libraries (Photos, Music) are never entered.
+
+**Rescan** repeats the full scan, and its menu also offers developer-only and media-only scans. To keep the automatic scan developer-only, turn off **Settings → Personal files → Full storage scan**. Turn off **Scan automatically on launch** to scan only when you ask.
+
+![Scan page: three scan modes with Full storage selected and described as the default, a project folder, six ticked media locations (Downloads, Desktop, Documents, Movies, Pictures and Music) and a Run a scan card that says the scan is read-only.](docs/images/readme/full-scan-en.webp)
+
+## A tour of the dashboard
+
+### Storage map
+
+Families, categories and items sit on rings sized by space on disk, with the same items in a list beside it. Click a ring to zoom in and the centre to go back. Group checkboxes select only low- and medium-risk developer items. Personal files and high-risk items are always ticked one by one, and hatched slices are report-only.
+
+![Storage map zoomed into Personal files: the sunburst highlights Installers and disk images, 465.0 MB, and the list shows Installers, Other large files, Archives, Documents, Photos, Videos, Audio and Screen recordings with sizes and percentages, none ticked.](docs/images/readme/storage-map-en.webp)
+
+### Media and personal files
+
+The Overview breaks your media down by type and lists the largest personal files. Each type opens **Media & files** filtered to it. Personal files are counted apart from developer storage, never preselected and Trash-only.
+
+![Overview section Media and personal files: 23 large files, 1.2 GB, broken down into installers, other large files, archives, documents, photos, videos, audio and screen recordings with bars, next to the five largest personal files. Below, the largest storage consumers, where personal files carry a Trash only label and developer items a risk level.](docs/images/readme/media-breakdown-en.webp)
+
+**Media & files** shows the files in a grid or a list, with filters for kind, size, format, date, folder and duplicates. Images, video and audio are previewed on your computer only. You can also Reveal a file in Finder, open it with its default app (never installers or archives) or copy its path.
+
+| ![Media and files grid: a rail of file kinds with counts and sizes, and cards for a VM disk, installers, an ISO, archives, a Keynote file and a 4K video with a thumbnail.](docs/images/readme/media-gallery-en.webp) | ![Preview drawer for IMG_4190.jpg: the image, its kind, 9.7 MB on disk, modified date, last opened not known, location ~/Pictures/Camera Roll and cleanup Trash only, with Reveal in Finder, Open with default app, Copy path and Select for Trash.](docs/images/readme/media-preview-en.webp) |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+### Explorer and projects
+
+**Explorer** lists every item the scan recognised, with its size, reclaimable space and risk, a category rail, filters and a treemap. Items marked **★ Recommended** are verified low-risk items that tools regenerate. **Projects** groups generated folders by project, with the command that regenerates them. Source code, lockfiles, `.env` files and Git data are never cleanup candidates.
+
+| ![Explorer table of cleanup candidates: rusty/target, Xcode DerivedData, next-site/.next and ui/node_modules ticked and marked Recommended, next to unticked items such as a Hugging Face model (high risk) and Xcode Archives, each with Details and Reveal buttons.](docs/images/readme/explorer-en.webp) | ![Projects list: rusty, web-app, next-site, ui, py-tool and mono with technology marks, package managers and estimated reclaimable space from 170.4 MB down to 28.7 KB.](docs/images/readme/projects-en.webp) |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+### Applications and duplicates
+
+**Applications** lists the apps in `/Applications` and `~/Applications` with their own icons, sizes, and when you last opened them as recorded by Spotlight. When Spotlight has no record it says Unknown; file dates are never used as a guess. Nothing is preselected. Running apps, Apple apps and apps that need an administrator are never removable. **Duplicates** finds files with identical content and shows the copies side by side. It is report-only: you decide which copy to keep.
+
+| ![Applications list: six demo apps with their icons, sizes, last used (from 1 day to 420 days ago, one Unknown), times opened and the status Can be removed.](docs/images/readme/applications-en.webp) | ![Duplicates page: 2 duplicate groups with 3.7 MB in extra copies, a video and a photo, each copy with its thumbnail, folder, changed date and a Reveal link.](docs/images/readme/duplicates-en.webp) |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+### Review before anything is cleaned
+
+What you tick stays selected across pages, and the bar at the bottom shows the count and estimate. **Cleanup** walks through Review → Confirm → Results, and one review dialog shows the plan before anything happens: items, estimated space, method, a risk summary and a dry run. **Move to Trash** is the default and recoverable. Permanent deletion is for developer items only and needs **DELETE** typed inside the dialog. Every item is checked again right before it is touched.
+
+| ![Cleanup page: 9 selected items, 349.4 MB estimated, 0 high-risk and 0 personal files, grouped by category with Recommended badges, regenerate commands, and a panel explaining Move to Trash, Delete permanently and dry run.](docs/images/readme/cleanup-en.webp) | ![Review cleanup dialog: 9 items, about 349.4 MB, method Move to Trash marked Recommended with a note that space is freed only when the Trash is emptied, a risk summary and the buttons Cancel, Dry run and Move 9 items to Trash.](docs/images/readme/cleanup-review-en.webp) |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+### History and settings
+
+**History** keeps every scan and cleanup on this computer and charts how storage grows. It keeps the estimate apart from the measured change in free space, and you can export a full or redacted report. **Settings** covers scanning, scanners, cleanup preferences, performance, privacy, language and theme.
+
+| ![History page: 3 saved scans, 0 cleanups, a growth chart of on-disk and reclaimable space across three scans and the note that Rust and Cargo grew most.](docs/images/readme/history-en.webp) | ![Settings page with sections General, Appearance and language, Scan locations, Developer storage scanners, Personal files, Cleanup preferences, Performance, Privacy and history and Advanced. Scan automatically on launch is on.](docs/images/readme/settings-en.webp) |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+### Arabic, English, light and dark
+
+The header on every page switches between **English** and **العربية** and between System, Light and Dark. In Arabic the whole dashboard uses a right-to-left layout. Paths, commands and sizes stay left-to-right.
+
+| ![Arabic Overview in right-to-left layout with the sidebar on the right: the disk card, six figures, the recommended cleanup and the storage map.](docs/images/readme/overview-ar.webp) | ![Overview in the light theme: the same disk card, figures, storage map and recommended cleanup on a white background.](docs/images/readme/overview-light-en.webp)                  |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ![Arabic Media and files page in the dark theme: file kinds on the right and file cards with sizes and dates in Arabic.](docs/images/readme/media-ar.webp)                              | ![Arabic Explorer in the light theme: categories on the right and the cleanup candidates table with risk labels and Recommended badges.](docs/images/readme/explorer-light-ar.webp) |
 
 ## What it analyzes
 
@@ -68,7 +122,7 @@ Exit codes: `0` ok, `1` error, `2` usage error, `3` unsupported platform, `4` pa
 | AI                  | AI tools & models                                                   | Ollama, Hugging Face models and datasets, LM Studio, PyTorch, Whisper, Keras (assistant data is report-only)                                                     |
 | Runtimes            | SDKs & runtimes                                                     | nvm, fnm, pyenv, SDKMAN, rustup versions, with usage evidence                                                                                                    |
 | Leftovers           | App leftovers                                                       | `~/Library` folders of apps that seem to be uninstalled, with evidence scores                                                                                    |
-| Personal (opt-in)   | Device backups, Media & large files                                 | iPhone backups (report-only); videos, photos, screenshots, recordings, audio, documents, archives and installers in the media locations you choose               |
+| Personal            | Media & large files, Device backups (opt-in)                        | videos, photos, screenshots, recordings, audio, documents, archives and installers in your media locations; iPhone backups (opt-in, report-only)                 |
 | Browsers (opt-in)   | Browser caches                                                      | Chrome (Beta, Dev, Canary), Chromium, Edge, Brave, Arc, Firefox: HTTP, code and GPU caches only; never profiles, cookies, history or logins                      |
 
 Every scanner's detection method, permissions and risk policy: [scanner support matrix](docs/scanners/README.md).
@@ -95,148 +149,35 @@ Risk is a judgement about regeneration cost, not a promise. Nothing here is "alw
 
 ## Safety model
 
-- Every cleanup follows **select → immutable plan → approve → revalidate → execute → report**. Plans are hash-bound and expire after 15 minutes. ([cleanup safety guide](docs/guides/cleanup-safety.md))
+- Every cleanup follows **select → immutable plan → approve → revalidate → execute → report**. Plans are hash-bound and expire after 15 minutes ([cleanup safety guide](docs/guides/cleanup-safety.md)).
 - Right before each action the target is checked again. If it is now a symlink, has a symlinked parent, or has a different inode or modification time, it is **skipped**.
-- The default is **move to Trash**. Permanent deletion needs its own confirmation. Personal files are Trash-only.
-- **Moved to Trash is not freed space.** Reports show what went to the Trash (still using disk until you empty it) separately from space actually freed and from the measured change in free space.
-- **Personal files are strictly opt-in.** Media and large files are only scanned in a Media & Personal or Full scan of the folders you choose, and device backups only when you turn that scanner on. They are listed on their own Media & files page, excluded from developer totals, never preselected and never selectable in bulk.
-- Personal files, device backups, app data, credentials and AI model weights are **never selected automatically**.
+- The default is **move to Trash**. Permanent deletion needs its own typed confirmation. **Moved to Trash is not freed space**: reports keep it apart from space actually freed and from the measured change in free space.
+- **Personal files are listed, never selected.** They are counted apart from developer storage, never preselected, never selectable in bulk and Trash-only. Device backups, app data, credentials and AI model weights are never selected automatically either.
 - Tool-managed storage (npm, pnpm, Yarn, Homebrew, Go, uv, Xcode simulators, Docker, Ollama) is cleaned only through that tool's own command, from a fixed allowlist, without a shell.
 - Never needs or uses sudo, never follows symbolic links, never reads your source code or `.env` files.
 
 ## Privacy
 
-- No telemetry, analytics, crash reporting or update checks. Tests prove the CLI opens no network connections and the dashboard requests nothing but the local server.
-- Results and history stay in a local data folder (`~/Library/Application Support/developer-storage-analyzer`, mode 0700).
-- `--redact` replaces your home path with `~` in output you share.
+- No telemetry, analytics, crash reporting or update checks. Tests prove the CLI opens no network connections and the dashboard requests nothing but its local server.
+- The dashboard binds to `127.0.0.1` with a one-time launch link. Requests from other websites, other hosts or without the session's CSRF token are rejected ([security audit](docs/security/dashboard-audit.md)).
+- Results and history stay in a local data folder (`~/Library/Application Support/developer-storage-analyzer`, mode 0700). Media previews are streamed from the local server by an id from the scan, never by path.
+- **Privacy mode** (the eye button in the header) masks your home folder, other user names and e-mail addresses in every path shown. `--redact` does the same for CLI output and exported reports.
 
-## Dashboard
+## Platforms and permissions
 
-`dsa dashboard` starts a server bound to `127.0.0.1` and prints a one-time link. The dashboard has Overview (storage figures and an interactive storage map), Scan (Developer, Media & Personal and Full modes), Explorer (with treemap), Projects, Media & files, Applications, Duplicates, Cleanup, History and Settings pages, light and dark themes, English and Arabic (right-to-left) interfaces, and keyboard navigation. Requests from other websites, other hosts or without the session's CSRF token are rejected. See the [dashboard guide](docs/guides/dashboard.md) and [security audit](docs/security/dashboard-audit.md).
+- **macOS:** verified on one Apple M2 (8 GB) with macOS 26.6.2 ([macOS acceptance test](docs/release/macos-acceptance.md)). Intel Macs and other macOS versions are not verified yet.
+- **Linux:** experimental, tested in CI.
+- **Windows:** experimental and read-only. Scans and reports work, cleanup is turned off, and it is tested in CI only ([Windows support](docs/platform/windows.md)).
+- **Permissions:** no sudo, and Full Disk Access is not needed to scan. On first launch macOS may ask once before Desktop, Documents or Downloads can be read. If you decline, the scan continues without that folder and is marked partial. Moving items to the Trash may need Full Disk Access for your terminal on recent macOS. Without it the move fails safely and nothing is deleted.
 
 ## Known limitations
 
-- Verified on one Apple M2 with macOS 26.6.2 ([macOS acceptance test](docs/release/macos-acceptance.md)). Intel Macs and other macOS versions are not verified yet.
-- Moving items to the real Trash was not verified on the Mac: on recent macOS your terminal may need Full Disk Access, and without it the action fails safely with nothing deleted.
+- Privacy mode masks paths only. File names, thumbnails, previews and app names stay visible, so check the screen before you share it.
+- Recommended low-risk developer items are preselected after a scan, and the cleanup bar shows on every page while anything is selected. Turn preselection off in Settings.
+- "Last used" for apps comes from Spotlight, and shows Unknown when indexing is off. Apps whose icon is not a PNG-based `.icns` show a letter tile.
 - `docker container prune` (stopped containers can hold data) and `ollama rm` (model weights) are **disabled**. Those items are report-only and show the command for you to run yourself.
-- Windows is experimental and read-only: scans and reports work, cleanup is turned off, and it is checked in CI only, not on a physical Windows PC. See [Windows support](docs/platform/windows.md).
-- The dashboard is in English and Arabic; the command-line interface is in English only.
 - Runtime and app-leftover results are evidence-based estimates, not certainties.
-- The tool never empties the Trash; space from Trash cleanups is released only when you empty it.
-
-## Visual walkthrough
-
-### 1. Scan automatically when the dashboard opens
-
-`dsa dashboard` starts one read-only scan of your project folders and the standard developer cache locations. Progress is shown as activity, not an invented percentage, and you can cancel and keep a partial result. Personal-file scanners never run automatically, unless you turn on **Include media in the automatic scan** (off by default). After each scan, a summary says what was scanned, what was scanned but empty, and what was not scanned, with a button to scan media too.
-
-![Overview page during the automatic scan: phase “Measuring sizes”, the current scanner, elapsed time, 581.6 KB found so far, per-category bars for package manager caches, Homebrew, Rust and Cargo, Python and AI tools, a “Recently found” list and a Cancel scan button.](docs/images/readme/01-auto-scan.webp)
-
-### 2. Review the recommended cleanup
-
-Only verified low-risk items that tools can regenerate and that go to the Trash are recommended. They are marked **★ Recommended** in the Explorer, next to medium- and high-risk items that are never preselected. Nothing is cleaned until you review a plan and confirm it.
-
-![Explorer's Cleanup candidates table: nine items ticked with a “Recommended” badge, such as rusty/target, next-site/.next and Xcode DerivedData, alongside unticked medium- and high-risk items like a Hugging Face model and Xcode Archives, each with its size and risk level.](docs/images/readme/02-recommended-cleanup.webp)
-
-### 3. See why each item was flagged
-
-Details show where an item is, its size on disk, the evidence the scanner found, how it would be removed and the command that regenerates it. Reveal it in Finder or deselect it from here.
-
-![Details dialog for rusty/target: low risk, Rust and Cargo, location ~/Projects/rusty/target, 413.7 KB on disk, evidence “Cargo.toml beside target/” and “CACHEDIR.TAG written by Cargo”, cleanup method Move to Trash, regenerate with cargo build, and Reveal in Finder and Deselect buttons.](docs/images/readme/03-candidate-details.webp)
-
-### 4. Explore the storage map
-
-The Overview's sunburst puts families, categories and items on rings sized by space on disk, with the same items in a list beside it. Click a ring to zoom in and the centre or the breadcrumbs to go back. Group checkboxes select only low- and medium-risk developer items; personal files and high-risk items are always ticked one by one. Hatched slices are report-only. The Explorer keeps a treemap for flat browsing.
-
-![Storage map: a sunburst of everything found (1.8 GB) next to a list of families with size bars and percentages: Personal files 1.2 GB, AI & containers 150.5 MB, Apple & Android 120.4 MB (ticked), Language toolchains, JavaScript, Package caches and Build output (partly ticked), Editors & tools and Other (report-only). A legend explains removable, report-only, protected and selected slices.](docs/images/readme/04-storage-map.webp)
-
-### 5. Browse files and folders
-
-Files & folders browses everything on disk, including hidden files, and measures folders only when you ask. Browsing is read-only and never makes a file cleanable.
-
-![Files and folders view of ~/Projects listing six project folders with Measure links, modified dates, how many cleanup candidates each contains, and Copy and Reveal buttons.](docs/images/readme/05-files-and-folders.webp)
-
-### 6. Check each project
-
-Projects groups generated folders by project with the command that regenerates them. Source code, lockfiles, `.env` files and Git data are never cleanup candidates.
-
-![Projects page with cards for next-site, rusty, web-app and py-tool, each showing estimated reclaimable space, technologies, dependency, build output and cache sizes, risk badges for folders like .next and node_modules, and a “Regenerate with” command.](docs/images/readme/06-projects.webp)
-
-### 7. Review before anything is cleaned
-
-What you tick stays selected across pages, filters and reloads, and a bar at the bottom of every page shows the count, the estimate and the categories. **Review and clean up** opens one dialog with the plan: items, estimated space, categories, method, a risk summary and the full list. **Move to Trash** is the default and recoverable, and the dialog says the space is freed only when you empty the Trash. You can dry-run the plan first. Every item is checked again right before it is touched.
-
-![Review cleanup dialog: 12 items, about 333.4 MB, 7 categories, method Move to Trash. Move to Trash is marked Recommended and explains that the space is freed only when you empty the Trash; Delete permanently explains it cannot be undone and that personal files are never deleted permanently. A risk summary shows 9 low-risk and 3 high-risk items, a high-risk acknowledgement is ticked, and the buttons are Cancel, Dry run and Move 12 items to Trash.](docs/images/readme/07-cleanup-preview.webp)
-
-Permanent deletion is for developer items only and needs **DELETE** typed inside the dialog; the button stays disabled until then.
-
-### Media & files (opt-in)
-
-Choose **Media & Personal** (or **Full**) on the Scan page and pick the folders to look in, such as Downloads, Movies or Pictures, or an external drive. The home folder itself, Library, the Trash and hidden folders are never used, and the scan only reads names and sizes.
-
-The **Media & files** page lists videos, screen recordings, photos, screenshots, audio, documents, archives, installers and other large files in a grid or a list, with filters for size, format, modified date, folder, duplicates and selection. Nothing is preselected, and personal files can only go to the Trash.
-
-![Media & files page: a rail of file kinds with counts and sizes (23 files, 1.2 GB), filters, and a grid of cards for test-vm-disk.vmdk, Docker.dmg, ubuntu-24.04-desktop.iso, design-assets-2025.zip and others with size, kind, modified date and folder, plus a video thumbnail.](docs/images/readme/media-en.webp)
-
-Images, video and audio are previewed on your computer only: the browser streams the file from the local server by an id from the scan, never by path. Reveal it in Finder, open it with its default app (never installers or archives) or copy its path. "Last opened" stays unknown rather than guessed from the modified date.
-
-![Details of Holiday drone flight 4K.mp4: a playing video preview with controls, and its kind, size on disk, modified date, last opened unknown, high risk, duplicates, location ~/Movies and Trash only, with Reveal in Finder, Open with default app, Copy path, Previous, Next and Select for Trash buttons.](docs/images/readme/media-preview-en.webp)
-
-### 8. Keep a history of scans and cleanups
-
-History records every scan and cleanup on this computer, keeping the estimate separate from the measured change in free space. Export a full or redacted report.
-
-![History page with a dry-run cleanup entry, “56 checked, nothing changed”, and a completed scan of 74 items, 92.0 MB on disk, plus Export report (JSON), Export redacted report and Delete history buttons.](docs/images/readme/08-history.webp)
-
-### 9. Find apps you no longer use
-
-Applications lists every app in `/Applications` and `~/Applications` with its size, when you last opened it and how many times, as recorded by macOS Spotlight. When macOS has no record it says **Unknown**; file dates are never used as a guess. Nothing is preselected: tick an app marked "Can be removed", review it and type the confirmation to move it to the Trash. Running apps, Apple apps and apps that need an administrator are never removable, and the app's data in `~/Library` is only reported.
-
-![Applications page: 7 demo apps, 7.7 MB, sorted by last used with the oldest first. Pixel Studio was last used 420 days ago and opened once, and its details show the location, bundle ID, version, last-used date from macOS Spotlight and about 3.0 MB of app data that stays if the app is removed. Old IDE, Video Trimmer and Notes Pro can be removed, Chat is running and marked Review yourself, Safari is a protected Apple app and Map Viewer shows Unknown usage.](docs/images/readme/applications-en.webp)
-
-### 10. Watch how storage grows
-
-History charts on-disk and estimated reclaimable space across saved scans for 7, 30 or 90 days, names the categories that grew most and can switch to a table. Everything is computed on this computer.
-
-![Growth trends chart on the History page: on disk and estimated reclaimable space rising from about 3 MB to 13 MB across three scans, with the summary "on disk +10.0 MB" and the fastest-growing categories Rust & Cargo +5.0 MB, Node.js dependencies +3.0 MB and Build artifacts +2.0 MB, above the Compare scans form and the list of scans.](docs/images/readme/trends-en.webp)
-
-### 11. Compare two scans
-
-Pick any two saved scans to see what grew, shrank, appeared or disappeared, by category and by project. A smaller number later is not treated as proof that space was recovered.
-
-![Compare scans result: on disk +10.0 MB between two scans, with a table of categories where Rust & Cargo grew from 491.5 KB to 5.5 MB, Node.js dependencies from 458.8 KB to 3.5 MB and Build artifacts from 327.7 KB to 2.3 MB, while the other categories show no change, and a collapsed list of 3 changed projects.](docs/images/readme/compare-en.webp)
-
-### 12. Find duplicate files
-
-Duplicates finds files with identical content in your scan folders or the folders you enter. Only files of the same size are read, links are not followed, hard links count once, and private folders are skipped. Nothing is selected or deleted: use Reveal to decide yourself.
-
-![Duplicates page: 1 duplicate group with 8.0 MB in extra copies after looking at 31 files. The file intro copy.mov, 4.0 MB each, has 3 copies in the mono, next-site and web-app projects, each with its changed date and a Reveal button.](docs/images/readme/duplicates-en.webp)
-
-### 13. Browser caches (opt-in)
-
-Turn on **Browser caches** in Settings and scan again. Only cache folders inside each browser profile are listed; cookies, history, logins and extensions never are. Nothing is ticked for you: quit the browser, then tick what you want to move to the Trash.
-
-![Explorer filtered to Browser caches: Google Chrome HTTP, compiled script and GPU caches for two profiles and a Firefox HTTP cache, from 6.0 MB down to 405.5 KB, all low risk and none ticked, each with Details and Reveal buttons.](docs/images/readme/browser-caches-en.webp)
-
-### Arabic interface
-
-Choose **العربية** in the language menu at the bottom of the sidebar. The whole dashboard switches to Arabic and a right-to-left layout; command output, file paths and the typed confirmation words stay as they are.
-
-![Arabic Overview page in right-to-left layout with the sidebar on the right: the disk bar, the seven storage figures and the storage map with its list.](docs/images/readme/overview-ar.webp)
-
-![Arabic Applications page: the same 7 demo apps with last used, times opened, source and status columns in Arabic, sorted by last used.](docs/images/readme/applications-ar.webp)
-
-![Arabic Explorer page: the storage explorer filters and the cleanup candidates table with risk badges, recommended items ticked, and Details and Reveal buttons.](docs/images/readme/explorer-ar.webp)
-
-![Arabic History page with the growth trends chart and the fastest-growing categories.](docs/images/readme/trends-ar.webp)
-
-![Arabic Compare scans result listing which categories grew between two scans.](docs/images/readme/compare-ar.webp)
-
-![Arabic Duplicates page with one group of three identical video files and Reveal buttons.](docs/images/readme/duplicates-ar.webp)
-
-![Arabic Explorer filtered to browser caches: the same Chrome and Firefox cache folders, none ticked.](docs/images/readme/browser-caches-ar.webp)
-
-Screenshots 1 to 8 were captured from the 0.1.0-beta.1 dashboard; the Overview at the top, 9 to 12 and the Arabic screenshots from the 0.2.0-beta.1 dashboard; 13 and the Arabic browser caches screenshot from the 0.3.0-beta.1 dashboard. All use its presentation mode (dark theme, Privacy Mode on, real disk capacity hidden) in a Linux test environment with synthetic data, not on a real Mac. App usage in screenshot 9 comes from a simulated Spotlight.
+- The tool never empties the Trash. The dashboard is in English and Arabic; the CLI is in English only.
 
 ## Documentation
 

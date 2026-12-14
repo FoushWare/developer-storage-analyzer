@@ -44,6 +44,8 @@ test('starts with an empty state and no deletion', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   // Automatic scan is turned off for this suite: nothing starts on its own.
   await expect(page.getByText('Automatic scan is off')).toBeVisible();
+  await expect(page.getByTestId('scan-status')).toHaveAttribute('data-state', 'none');
+  await expect(page.getByTestId('scan-status')).toContainText('Not scanned yet');
   await page.waitForTimeout(500);
   const active = await page.evaluate(async () => {
     const { csrfToken } = await (await fetch('/api/session')).json();
@@ -61,12 +63,16 @@ test('runs a scan with live progress and shows real fixture results', async ({ p
   await page.getByRole('button', { name: 'Start scan' }).click();
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
   await waitScanIdle(page);
+  // Per-scanner status is progressive disclosure on the redesigned Scan page.
+  await page.getByTestId('scanner-status').locator('summary').click();
   await expect(page.getByRole('cell', { name: 'Node.js project artifacts' })).toBeVisible();
   await shot(page, 'scan');
   await page.goto('/#/overview');
-  await expect(page.getByText('2 · Estimated reclaimable', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('kpi-reclaimable')).toContainText('Est. reclaimable');
   await expect(page.getByTestId('recommended-summary')).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'Hugging Face model org/tiny-model' })).toBeVisible();
+  await expect(
+    page.getByTestId('largest-consumers').getByText('Hugging Face model org/tiny-model'),
+  ).toBeVisible();
   await shot(page, 'overview-light');
 });
 
@@ -78,6 +84,13 @@ test('scan can be cancelled', async ({ page }) => {
   if (await cancel.isVisible().catch(() => false))
     await cancel.click({ timeout: 2_000 }).catch(() => undefined); // it may vanish as the scan ends
   await expect(page.getByText(/Last scan (completed|cancelled)/)).toBeVisible({ timeout: 30_000 });
+  // The Overview status line names the outcome; a cancelled scan says its results are partial.
+  await page.goto('/#/overview');
+  const status = page.getByTestId('scan-status');
+  await expect(status).toHaveAttribute('data-state', /^(completed|cancelled|partial)$/);
+  if ((await status.getAttribute('data-state')) === 'cancelled')
+    await expect(status).toContainText('cancelled (partial results)');
+  await page.goto('/#/scan');
   // A cancelled scan leaves partial results; later tests need a complete one.
   await page.getByRole('button', { name: 'Start scan' }).click();
   await expect
@@ -134,13 +147,13 @@ test('explorer filters, sorts, groups and shows details accessibly', async ({ pa
 
 test('advanced discovery shows evidence scores and protects personal data', async ({ page }) => {
   await page.goto('/#/explorer');
-  await page.getByLabel('Category', { exact: true }).selectOption('app-leftovers');
+  await page.getByTestId('category-rail').locator('[data-category="app-leftovers"]').click();
   await page.getByRole('button', { name: 'Details for com.gone.OldApp (Caches)' }).click();
   const leftover = page.getByRole('dialog', { name: 'com.gone.OldApp (Caches)' });
   await expect(leftover.getByText(/high \(\d+\/100\)/)).toBeVisible();
   await expect(leftover.getByText(/never a certainty/)).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByLabel('Category', { exact: true }).selectOption('runtimes');
+  await page.getByTestId('category-rail').locator('[data-category="runtimes"]').click();
   await expect(
     page.getByRole('checkbox', { name: 'Select Node.js v22.12.0 (nvm)' }),
   ).toBeDisabled();
@@ -148,21 +161,35 @@ test('advanced discovery shows evidence scores and protects personal data', asyn
     page.getByRole('checkbox', { name: 'Select Node.js v18.19.0 (nvm)' }),
   ).not.toBeChecked();
   // Personal categories are not part of the developer Explorer at all.
+  await expect(page.getByTestId('category-rail').locator('[data-category="backups"]')).toHaveCount(
+    0,
+  );
   await expect(
-    page.getByLabel('Category', { exact: true }).locator('option[value="backups"]'),
-  ).toHaveCount(0);
-  await expect(
-    page.getByLabel('Category', { exact: true }).locator('option[value="large-files"]'),
+    page.getByTestId('category-rail').locator('[data-category="large-files"]'),
   ).toHaveCount(0);
   await page.goto('/#/settings');
   await expect(page.getByText('(opt-in, off by default)')).toHaveCount(3);
   await expect(page.getByRole('checkbox', { name: /Browser caches/ })).not.toBeChecked();
+  // On Scan, a category whose scanners are all off is never shown as selected.
+  await page.goto('/#/scan');
+  const off = page.getByTestId('scan-categories').getByRole('checkbox', { name: /Browser caches/ });
+  await expect(off).toBeDisabled();
+  await expect(off).not.toBeChecked();
+  await expect(
+    page.getByTestId('scan-categories').getByRole('checkbox', { name: /Node\.js dependencies/ }),
+  ).toBeChecked();
 });
 
 test('media & personal files are opt-in, separate, never preselected and Trash-only (#104)', async ({
   page,
 }) => {
   const dmg = path.join(env().home, 'Downloads', 'Installer.dmg');
+  // A developer-only scan (still offered on the Scan page and in the Rescan menu).
+  await page.goto('/#/scan');
+  await page.getByRole('radio', { name: /^Developer/ }).check();
+  await page.getByTestId('start-scan').click();
+  await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
+  await waitScanIdle(page);
   await page.goto('/#/media');
   // A developer scan did not look at media: say "not scanned yet", not "none found" (#111).
   await expect(page.getByText('Media hasn’t been scanned yet')).toBeVisible();
@@ -191,8 +218,9 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
   await waitScanIdle(page);
   await page.goto('/#/overview');
-  await expect(page.getByText(/personal item\(s\).*not part of these totals/)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Media & files', exact: true }).last()).toBeVisible();
+  // Media is part of the Overview: KPI and breakdown by type.
+  await expect(page.getByTestId('kpi-media')).toContainText('large file');
+  await expect(page.getByTestId('media-overview').locator('[data-kind="installer"]')).toBeVisible();
   await page.goto('/#/explorer');
   await page.getByLabel('Search', { exact: true }).fill('Installer.dmg');
   await expect(page.getByRole('checkbox', { name: 'Select Installer.dmg' })).toHaveCount(0);
@@ -221,7 +249,7 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   await expect(review.getByRole('radio', { name: /Move to Trash/ })).toBeChecked();
   await review.getByRole('radio', { name: /Delete permanently/ }).check();
   await expect(
-    review.getByText(/1 personal item\(s\) in your selection can only be moved to the Trash/),
+    review.getByText(/1 personal item in your selection can only be moved to the Trash/),
   ).toBeVisible();
   await review.getByRole('radio', { name: /Move to Trash/ }).check();
   await expect(review.getByTestId('review-confirm')).toHaveText(/Move \d+ items? to Trash/);
@@ -241,16 +269,21 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   await waitScanIdle(page);
 });
 
+/** The redesigned Media toolbar keeps the detailed filters behind a "Filters" toggle. */
+async function openMediaFilters(page: import('@playwright/test').Page) {
+  const toggle = page.getByRole('button', { name: /^Filters/ });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+}
+
 test('media page: kinds, filters, preview, duplicates and selection that persists (#104, #105)', async ({
   page,
 }) => {
   const png = path.join(env().home, 'Pictures', 'sunset.png');
   await page.goto('/#/scan');
   await page.getByRole('radio', { name: /Media & Personal/ }).check();
-  // Pictures is suggested but not on by default: the user chooses it.
+  // Pictures and Music are default media locations since the full storage scan default.
   const pictures = page.getByTestId('media-locations').getByRole('checkbox', { name: /Pictures/ });
-  await expect(pictures).not.toBeChecked();
-  await pictures.check();
+  await expect(pictures).toBeChecked();
   await page.getByTestId('start-scan').click();
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
   await waitScanIdle(page);
@@ -266,6 +299,7 @@ test('media page: kinds, filters, preview, duplicates and selection that persist
   await kinds.getByRole('button', { name: /Screen recordings/ }).click();
   await expect(grid.getByTestId('media-card')).toHaveCount(1);
   await kinds.getByRole('button', { name: /All files/ }).click();
+  await openMediaFilters(page);
   await page.getByRole('combobox', { name: /^Modified/ }).selectOption('older1y');
   await expect(grid.getByTestId('media-card')).toHaveCount(1);
   await expect(grid).toContainText('report-2019.pdf');
@@ -274,6 +308,7 @@ test('media page: kinds, filters, preview, duplicates and selection that persist
   // Exact duplicates (content hash), report-only.
   await page.getByRole('button', { name: 'Find exact duplicates' }).click();
   await expect(page.getByText(/1 groups of identical files/)).toBeVisible({ timeout: 30_000 });
+  await openMediaFilters(page);
   await page.getByRole('combobox', { name: /^Duplicates/ }).selectOption('dup');
   await expect(grid.getByTestId('media-card')).toHaveCount(2);
   await expect(grid.getByTestId('media-card').first()).toContainText('2 copies');
@@ -318,6 +353,7 @@ test('media page: kinds, filters, preview, duplicates and selection that persist
   await expect(bar).toContainText('1 item selected');
   await page.reload();
   await page.goto('/#/media');
+  await openMediaFilters(page);
   await page.getByRole('combobox', { name: /^Selection/ }).selectOption('selected');
   await expect(page.getByTestId('media-list').getByRole('listitem')).toHaveCount(1);
   await expect(
@@ -351,7 +387,7 @@ test('storage map drills into a family and back, with the list in sync (#101)', 
     .getByTestId('map-list')
     .getByRole('button', { name: /^Open / })
     .first();
-  const name = ((await open.getAttribute('aria-label')) ?? '').replace(/^Open /, '');
+  const name = (await open.locator('span.truncate').innerText()).trim();
   await open.click();
   await expect(crumbs.locator('[aria-current="location"]')).toHaveText(name);
   await expect(map.getByRole('img').first()).toHaveAccessibleName(
@@ -365,7 +401,7 @@ test('projects view lists detected projects', async ({ page }) => {
   await page.goto('/#/projects');
   await expect(page.getByRole('article', { name: 'Project web-app' })).toBeVisible();
   await expect(
-    page.getByRole('article', { name: 'Project web-app' }).getByText('pm: pnpm'),
+    page.getByRole('article', { name: 'Project web-app' }).getByText('pnpm', { exact: true }),
   ).toBeVisible();
   await shot(page, 'projects');
 });
@@ -440,7 +476,11 @@ test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page
   await expect(page.getByTestId('selection-summary').first()).toHaveText(/^0 selected/);
   await page.getByLabel('Search', { exact: true }).fill('web-app/node_modules');
   await page.getByRole('checkbox', { name: 'Select web-app/node_modules' }).check();
-  await page.getByRole('button', { name: /Review cleanup/ }).click();
+  // The Cleanup page is one click away in the sidebar (badge shows the count).
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: /^Cleanup/ })
+    .click();
   await expect(page.getByRole('heading', { name: '1. Review selection' })).toBeVisible();
   // The last look before removal: Reveal sits next to Deselect.
   await expect(
@@ -567,6 +607,13 @@ test('applications inventory lists apps read-only with Unknown usage (#67)', asy
   // Spotlight fails in the test setup: usage is Unknown, never guessed from file dates.
   await expect(row.getByRole('cell', { name: 'Unknown' }).first()).toBeVisible();
   await expect(page.getByText(/Spotlight usage data is not available/)).toBeVisible();
+  // The app's own icon (PNG cut from its icns file) replaces the generated tile.
+  const icon = row.locator('img[src^="/api/applications/icon?id="]');
+  await expect.poll(() => icon.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBe(1);
+  // Apps without a PNG icon keep the generated tile and no broken image.
+  await expect(
+    table.getByRole('row', { name: /Scratch/ }).locator('img[src^="/api/applications/icon"]'),
+  ).toHaveCount(0);
   // Only removable apps can be ticked, and nothing is ticked for you.
   const boxes = table.getByRole('checkbox');
   expect(await boxes.count()).toBeGreaterThan(0);
@@ -611,15 +658,14 @@ test('duplicate finder reports copies read-only (#62)', async ({ page }) => {
   await fs.writeFile(path.join(dir, 'clip copy.mov'), Buffer.alloc(2_000_000, 7));
   await page.goto('/#/duplicates');
   await page.getByLabel('Folders (one per line)').fill(dir);
-  await page.getByLabel('Smallest file').selectOption({ label: '1 MB' });
-  await page.getByRole('button', { name: 'Find duplicates' }).click();
+  await page.getByRole('radiogroup', { name: 'Smallest file' }).getByText('1 MB').click();
+  await page.getByRole('button', { name: 'Find duplicates' }).first().click();
   await expect(
     page.getByRole('heading', { name: /1 duplicate group · 2\.0 MB in extra copies/ }),
   ).toBeVisible();
-  const table = page.getByRole('table', { name: 'Duplicate files' });
-  await expect(table.getByRole('checkbox')).toHaveCount(0);
-  await table.getByText(/clip/).first().click();
-  await expect(table).toContainText('clip copy.mov');
+  const groups = page.getByRole('list', { name: 'Duplicate files' });
+  await expect(groups.getByRole('checkbox')).toHaveCount(0);
+  await expect(groups).toContainText('clip copy.mov');
   expect(await exists(path.join(dir, 'clip copy.mov'))).toBe(true);
   await fs.rm(dir, { recursive: true });
 });
@@ -689,10 +735,11 @@ test('privacy: the dashboard only talks to the local server', async ({ page }) =
 
 test('dark theme', async ({ page }) => {
   await page.goto('/#/overview');
-  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+  const themes = page.getByRole('group', { name: 'Theme' });
+  await themes.getByRole('button', { name: 'Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await shot(page, 'overview-dark');
-  await page.getByRole('button', { name: 'Switch to light theme' }).click();
+  await themes.getByRole('button', { name: 'Light', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 

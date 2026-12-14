@@ -28,3 +28,16 @@ export const MEDIA_ICON: Record<MediaKind, string> = {
   installer: '⬇',
   other: '◇',
 };
+
+/** Line icon per kind (see Icon.tsx) for the kind rail and empty thumbnails. */
+export const MEDIA_SVG = {
+  video: 'video',
+  'screen-recording': 'monitor',
+  image: 'image',
+  screenshot: 'media',
+  audio: 'music',
+  document: 'doc',
+  archive: 'archive',
+  installer: 'package',
+  other: 'file',
+} as const satisfies Record<MediaKind, string>;

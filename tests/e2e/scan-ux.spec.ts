@@ -39,51 +39,91 @@ async function waitIdle(page: Page) {
     .toBeNull();
 }
 
-test('after the automatic scan, a summary says what was and was not scanned', async ({
+test('the automatic scan is a full storage scan and media is part of the Overview', async ({
   browser,
 }) => {
   const page = await open(browser);
-  const summary = page.getByTestId('scan-summary');
-  await expect(summary).toBeVisible({ timeout: 30_000 });
-  await expect(summary).toHaveAttribute('data-kind', 'developer');
-  await expect(summary.getByRole('heading', { level: 2 })).toContainText('Developer scan finished');
-  await expect(summary.getByTestId('summary-scanned')).toContainText('JavaScript');
-  await expect(summary.getByTestId('summary-not-scanned')).toContainText('Media & personal files');
-  await expect(
-    summary.getByRole('button', { name: 'Scan media & personal files too' }),
-  ).toBeVisible();
-  // Media in the automatic scan is an explicit opt-in, off by default.
-  await expect(
-    summary.getByRole('checkbox', { name: /Include media in the automatic scan/ }),
-  ).not.toBeChecked();
-  // Nothing personal was listed or selected.
+  const status = page.getByTestId('scan-status');
+  await expect(status).toHaveAttribute('data-state', 'completed', { timeout: 30_000 });
+  await expect(status).toHaveAttribute('data-kind', 'full');
+  await expect(status).toContainText('Full storage scan');
+  // The full scan report is not on the Overview: only the status line links to it.
+  await expect(page.getByTestId('scan-summary')).toHaveCount(0);
+  await expect(page.getByTestId('scan-stats')).toHaveCount(0);
+  // Media on the Overview without any extra step: KPI, breakdown by type, largest files.
+  await expect(page.getByTestId('kpi-media')).toContainText('2 large files found');
+  const media = page.getByTestId('media-overview');
+  await expect(media.locator('[data-kind="installer"]')).toContainText('Installers');
+  await expect(media.locator('[data-kind="video"]')).toContainText('Videos');
+  await expect(media.getByTestId('largest-personal')).toContainText('Installer.dmg');
+  await expect(page.getByTestId('media-entry')).toHaveCount(0);
+  // Nothing personal is recommended or selected.
   const latest = await api(page, '/api/scans/latest');
-  expect(latest.candidates.some((c: { personalData: boolean }) => c.personalData)).toBe(false);
+  const personal = latest.candidates.filter((c: { personalData: boolean }) => c.personalData);
+  expect(personal.length).toBe(2);
+  for (const c of personal) expect(c.recommendation?.recommended ?? false).toBe(false);
+
+  // A type opens Media & files filtered to it.
+  await media.locator('[data-kind="installer"]').click();
+  await expect(page).toHaveURL(/#\/media$/);
+  await expect(page.getByTestId('media-kinds').locator('[data-kind="installer"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByText('Installer.dmg').first()).toBeVisible();
+  await expect(page.getByText('trip.mp4')).toHaveCount(0);
+
+  // The status line opens the report on the Scan page.
+  await page.goto('/#/overview');
+  await status.getByRole('button', { name: 'View report' }).click();
+  await expect(page).toHaveURL(/#\/scan$/);
+  const report = page.getByTestId('scan-report');
+  await expect(report).toBeFocused();
+  const summary = report.getByTestId('scan-summary');
+  await expect(summary).toHaveAttribute('data-kind', 'full');
+  await expect(summary.getByTestId('summary-scanned')).toContainText('JavaScript');
+  await expect(summary.getByTestId('summary-scanned')).toContainText('Media & personal files');
+  await expect(report.getByTestId('launch-scope')).toContainText('Media locations:');
+  await expect(report.getByTestId('scan-stats')).toContainText('folders visited');
+  // "Choose media folders…" switches this page to a full scan with the media folder step.
+  await summary.getByRole('button', { name: 'Choose media folders…' }).click();
+  await expect(page.getByRole('radio', { name: /Full storage/ })).toBeChecked();
+  await expect(page.getByTestId('media-locations')).toBeVisible();
   await page.context().close();
 });
 
-test('Media & files says it was not scanned yet, and can scan it from there', async ({
+test('after a developer-only scan the Overview offers media in one line, and Media & files can scan it', async ({
   browser,
 }) => {
-  const page = await open(browser, '/#/media');
+  const page = await open(browser);
+  await waitIdle(page);
+  await page.getByRole('button', { name: 'More scan options' }).click();
+  await page.getByRole('menuitem', { name: /Developer only/ }).click();
+  await waitIdle(page);
+  const status = page.getByTestId('scan-status');
+  await expect(status).toHaveAttribute('data-kind', 'developer', { timeout: 15_000 });
+  await expect(status).toContainText('Developer scan');
+  const entry = page.getByTestId('media-entry');
+  await expect(entry).toHaveAttribute('data-media-scanned', 'false');
+  await expect(entry.getByRole('button', { name: 'Scan media too' })).toBeVisible();
+  await expect(page.getByTestId('kpi-media')).toContainText('Not part of the last scan');
+
+  await page.goto('/#/media');
   await expect(page.getByTestId('media-not-scanned')).toBeVisible();
   await expect(page.getByText('Media hasn’t been scanned yet')).toBeVisible();
-  await expect(page.getByText('No large media files found')).toHaveCount(0);
-  await expect(page.getByTestId('media-not-scanned')).toContainText('Downloads');
   await page.getByRole('button', { name: 'Scan media now' }).click();
   await waitIdle(page);
   await expect(page.getByText('Installer.dmg').first()).toBeVisible({ timeout: 15_000 });
-  // Nothing is selected for the user.
   const latest = await api(page, '/api/scans/latest');
   expect(latest.mode).toBe('media');
   await expect(page.getByTestId('selection-summary')).toHaveCount(0);
   await page.goto('/#/overview');
-  const summary = page.getByTestId('scan-summary');
-  await expect(summary).toHaveAttribute('data-kind', 'media');
+  await expect(page.getByTestId('scan-status')).toHaveAttribute('data-kind', 'media');
+  await expect(page.getByTestId('scan-status')).toContainText('Media scan');
   await page.context().close();
 });
 
-test('the Rescan menu offers developer, media and full scans, by keyboard too', async ({
+test('Rescan repeats the full storage scan; the menu offers developer and media only, by keyboard too', async ({
   browser,
 }) => {
   const page = await open(browser);
@@ -93,16 +133,15 @@ test('the Rescan menu offers developer, media and full scans, by keyboard too', 
   await more.click();
   const menu = page.getByRole('menu');
   await expect(menu.getByRole('menuitem')).toHaveCount(4);
+  await expect(menu.getByRole('menuitem').first()).toContainText('Full storage scan');
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   await expect(more).toBeFocused();
-  await more.click();
-  await menu.getByRole('menuitem', { name: /Full scan/ }).click();
+  await page.getByRole('button', { name: 'Rescan', exact: true }).click();
   await waitIdle(page);
-  const summary = page.getByTestId('scan-summary');
-  await expect(summary).toHaveAttribute('data-kind', 'full', { timeout: 15_000 });
-  await expect(summary.getByTestId('summary-scanned')).toContainText('Media & personal files');
-  await expect(summary.getByTestId('summary-scanned')).toContainText('JavaScript');
+  const status = page.getByTestId('scan-status');
+  await expect(status).toHaveAttribute('data-kind', 'full', { timeout: 15_000 });
+  await expect(page.getByTestId('media-overview')).toBeVisible();
   await page.context().close();
 });
 
@@ -125,34 +164,25 @@ test('each scan gets a fresh progress panel and the old results stay read-only',
     }
     await waitIdle(page);
     await expect(page.getByTestId('live-scan')).toHaveCount(0, { timeout: 10_000 });
-    await expect(page.getByTestId('scan-summary')).toBeVisible();
+    await expect(page.getByTestId('scan-status')).toHaveAttribute('data-state', 'completed');
   }
   await page.context().close();
 });
 
-test('opting in to media in the automatic scan is saved and shown in Settings', async ({
+test('Settings can make the automatic scan developer-only, and back to full', async ({
   browser,
 }) => {
-  const page = await open(browser);
-  await waitIdle(page);
-  const box = page
-    .getByTestId('scan-summary')
-    .getByRole('checkbox', { name: /Include media in the automatic scan/ });
-  await box.check();
-  await expect(page.getByText('Saved. The next automatic scan includes media.')).toBeVisible();
-  expect((await api(page, '/api/settings')).autoScanIncludeMedia).toBe(true);
-  await page.goto('/#/settings');
-  await expect(
-    page.getByRole('checkbox', { name: /Include media in the automatic scan/ }),
-  ).toBeChecked();
-  await page.goto('/#/overview');
-  await page
-    .getByTestId('scan-summary')
-    .getByRole('checkbox', { name: /Include media in the automatic scan/ })
-    .uncheck();
+  const page = await open(browser, '/#/settings');
+  const box = page.getByRole('checkbox', { name: /Full storage scan: include media/ });
+  await expect(box).toBeChecked(); // the default
+  await box.uncheck();
+  await page.getByRole('button', { name: 'Save settings' }).click();
   await expect
-    .poll(async () => (await api(page, '/api/settings')).autoScanIncludeMedia)
-    .toBe(false);
+    .poll(async () => (await api(page, '/api/settings')).launchScanMode)
+    .toBe('developer');
+  await box.check();
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect.poll(async () => (await api(page, '/api/settings')).launchScanMode).toBe('full');
   await page.context().close();
 });
 

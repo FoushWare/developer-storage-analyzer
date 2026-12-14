@@ -1,34 +1,33 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { ScanResult } from '@dsa/contracts';
 import { useStore } from '../store';
+import { useDisplayPath } from '../privacy';
 import { useT, type MessageKey } from '../i18n';
-import { bytes, duration, FAMILIES } from '../format';
+import { bytes, FAMILIES } from '../format';
+import { Icon } from './Icon';
 import { scanCoverage, techLabel } from '../scanCoverage';
 
-const DISMISS_KEY = 'dsa-summary-dismissed';
-
 /**
- * After a scan (#110): what it covered, group by group (found, scanned but empty, or not
- * scanned and why), whether media and personal files were part of it, and a way to scan
- * them too. Media in the automatic scan stays an explicit opt-in.
+ * What the last scan covered (#110), shown in the Scan page's report: group by group (found,
+ * scanned but empty, or not scanned and why), whether media and personal files were part of
+ * it, and a way to scan them too. Whether the automatic scan includes media is set in Settings.
  */
-export function ScanSummary({ scan, go }: { scan: ScanResult; go: (p: string) => void }) {
+export function ScanCoverage({
+  scan,
+  go,
+  onChooseFolders,
+}: {
+  scan: ScanResult;
+  go: (p: string) => void;
+  /** Shows the media folder choice (the Scan page switches to a full scan). */
+  onChooseFolders: () => void;
+}) {
   const t = useT();
-  const { settings, saveSettings, rescan, live } = useStore();
+  const { rescan, live } = useStore();
+  const dp = useDisplayPath();
   const cov = useMemo(() => scanCoverage(scan), [scan]);
-  const [dismissed, setDismissed] = useState(() => {
-    try {
-      return localStorage.getItem(DISMISS_KEY) === scan.scanId;
-    } catch {
-      return false;
-    }
-  });
-  const [saved, setSaved] = useState(false);
-  // Shown at once; the saved value takes over again when the save answers.
-  const [pending, setPending] = useState<boolean | null>(null);
-  if (dismissed || localStorageDismissed(scan.scanId)) return null;
-
   const kind = scan.mode === 'media' ? 'media' : cov.mediaScanned ? 'full' : 'developer';
+
   const familyLabel = (id: string) => FAMILIES.find((f) => f.id === id)?.label ?? id;
   const scanned = cov.families.filter((f) => f.state !== 'not-scanned');
   const notScanned = cov.families.filter((f) => f.state === 'not-scanned');
@@ -40,59 +39,29 @@ export function ScanSummary({ scan, go }: { scan: ScanResult; go: (p: string) =>
 
   return (
     <section
-      className="card flex flex-col gap-4 p-4"
-      aria-label={t(`summary.title.${kind}` as MessageKey)}
+      className="flex flex-col gap-3"
+      aria-labelledby={`coverage-${scan.scanId}`}
       data-testid="scan-summary"
       data-kind={kind}
       data-scan-id={scan.scanId}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex gap-2">
-          <span aria-hidden="true" style={{ color: 'var(--good)', fontSize: 18, lineHeight: 1.2 }}>
-            ✓
-          </span>
-          <div>
-            <h2 className="font-semibold">
-              {t(`summary.title.${kind}` as MessageKey)} ·{' '}
-              <span className="tabular">
-                {t('summary.stats', {
-                  duration: duration(scan.durationMs),
-                  // Developer totals plus personal files: everything this scan listed.
-                  count: scan.totals.candidateCount + scan.totals.personal.count,
-                  size: bytes(scan.totals.allocatedBytes + scan.totals.personal.allocatedBytes),
-                })}
-              </span>
-            </h2>
-            <p className="muted text-sm">
-              {kind === 'developer'
-                ? t('summary.devOnly')
-                : kind === 'full'
-                  ? t('summary.withMedia')
-                  : t('summary.mediaOnly')}
-            </p>
-          </div>
-        </div>
-        <button
-          className="btn btn-sm"
-          aria-label={t('summary.dismiss')}
-          title={t('summary.dismiss')}
-          onClick={() => {
-            try {
-              localStorage.setItem(DISMISS_KEY, scan.scanId);
-            } catch {
-              /* ignore */
-            }
-            setDismissed(true);
-          }}
-        >
-          ✕
-        </button>
-      </div>
-
+      <h3 id={`coverage-${scan.scanId}`} className="text-sm font-semibold">
+        {t('scanPage.coverage')}
+      </h3>
+      <p className="muted text-sm">
+        {kind === 'developer'
+          ? t('summary.devOnly')
+          : kind === 'full'
+            ? t('summary.withMedia')
+            : t('summary.mediaOnly')}
+      </p>
       <div className="grid gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div>
           <h3 className="muted mb-2 text-xs uppercase">✓ {t('summary.scanned')}</h3>
-          <ol className="flex flex-col gap-1.5 text-sm" data-testid="summary-scanned">
+          <ol
+            className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-2"
+            data-testid="summary-scanned"
+          >
             {showProjects && (
               <li className="flex flex-wrap items-baseline gap-x-2" data-state="projects">
                 <Num n={1} />
@@ -149,7 +118,7 @@ export function ScanSummary({ scan, go }: { scan: ScanResult; go: (p: string) =>
           <h3 className="muted text-xs uppercase">
             {!cov.mediaScanned || notScanned.length
               ? `○ ${t('summary.notScanned')}`
-              : t('summary.autoHeading')}
+              : t('summary.mediaLocations')}
           </h3>
           <ul className="flex flex-col gap-1 text-sm" data-testid="summary-not-scanned">
             {!cov.mediaScanned && (
@@ -181,40 +150,20 @@ export function ScanSummary({ scan, go }: { scan: ScanResult; go: (p: string) =>
               <p className="muted text-xs">{t('summary.scanMediaHint')}</p>
             </>
           )}
-          {settings && (
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={pending ?? settings.autoScanIncludeMedia}
-                onChange={async (e) => {
-                  const on = e.target.checked;
-                  setSaved(false);
-                  setPending(on);
-                  try {
-                    await saveSettings({ autoScanIncludeMedia: on });
-                    setSaved(on);
-                  } finally {
-                    setPending(null);
-                  }
-                }}
-              />
-              <span>{t('summary.autoMedia')}</span>
-            </label>
-          )}
-          {saved && (
-            <p className="text-xs" role="status" style={{ color: 'var(--good)' }}>
-              {t('summary.autoMediaSaved')}
-            </p>
+          {cov.mediaScanned && scan.mediaRoots.length > 0 && (
+            <ul className="flex flex-col gap-0.5 text-sm" data-testid="summary-media-roots">
+              {scan.mediaRoots.map((r) => (
+                <li key={r} className="flex items-center gap-1.5">
+                  <Icon name="folder" size={13} className="subtle shrink-0" />
+                  <code className="truncate text-xs" dir="ltr">
+                    {dp(r)}
+                  </code>
+                </li>
+              ))}
+            </ul>
           )}
           <div>
-            <button
-              className="linklike text-sm"
-              onClick={() => {
-                sessionStorage.setItem('dsa-scan-mode', 'full');
-                go('scan');
-              }}
-            >
+            <button className="linklike text-sm" onClick={onChooseFolders}>
               {t('summary.chooseFolders')}
             </button>
           </div>
@@ -224,22 +173,10 @@ export function ScanSummary({ scan, go }: { scan: ScanResult; go: (p: string) =>
   );
 }
 
-function localStorageDismissed(scanId: string) {
-  try {
-    return localStorage.getItem(DISMISS_KEY) === scanId;
-  } catch {
-    return false;
-  }
-}
-
-function Num({ n }: { n: number }) {
+function Num(_: { n: number }) {
   return (
-    <span
-      aria-hidden="true"
-      className="inline-grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold"
-      style={{ background: 'var(--accent)', color: '#fff' }}
-    >
-      {n}
+    <span aria-hidden="true" className="shrink-0 self-center" style={{ color: 'var(--good)' }}>
+      <Icon name="check" size={14} strokeWidth={2.5} />
     </span>
   );
 }

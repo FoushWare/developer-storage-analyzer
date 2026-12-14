@@ -5,12 +5,21 @@ import { api } from '../api';
 import { useStore } from '../store';
 import { useDisplayPath } from '../privacy';
 import { bytes, when } from '../format';
-import { Empty, Notice, ProgressBar, Section } from '../components/ui';
+import {
+  Empty,
+  Notice,
+  ProgressBar,
+  SearchField,
+  Section,
+  ToolbarSelect,
+  ViewToggle,
+} from '../components/ui';
+import { Icon } from '../components/Icon';
 import { LiveScanPanel } from '../components/LiveScan';
 import { scanCoverage } from '../scanCoverage';
 import { MediaThumb } from '../components/MediaThumb';
 import { MediaDetails } from '../components/MediaDetails';
-import { MEDIA_ICON, mediaKindLabel } from '../components/mediaLabels';
+import { MEDIA_SVG, mediaKindLabel } from '../components/mediaLabels';
 import { useWindow } from '../components/virtual';
 import { CandidateDetails } from '../components/CandidateDetails';
 import { RevealButton } from '../components/RevealButton';
@@ -98,6 +107,15 @@ export function Media({ go }: { go: (p: string) => void }) {
   const set = (patch: Partial<Filters>) => setF((old) => ({ ...old, ...patch }));
   useEffect(() => sessionStorage.setItem(FILTER_KEY, JSON.stringify(f)), [f]);
   const [customMb, setCustomMb] = useState('');
+  const activeFilters = [
+    f.min > 0,
+    f.ext,
+    f.modified !== 'any',
+    f.dir,
+    f.dup !== 'any',
+    f.sel !== 'any',
+  ].filter(Boolean).length;
+  const [filtersOpen, setFiltersOpen] = useState(activeFilters > 0);
   const [detail, setDetail] = useState<Candidate | null>(null);
   const [other, setOther] = useState<Candidate | null>(null);
   const [dups, setDups] = useState<DuplicateReport | null>(null);
@@ -301,11 +319,14 @@ export function Media({ go }: { go: (p: string) => void }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Notice tone="info">{t('mediaPage.notice')}</Notice>
+      <p className="subtle flex items-center gap-1.5 text-xs" role="note">
+        <Icon name="shield" size={14} />
+        {t('mediaPage.notice')}
+      </p>
 
-      <div className="flex flex-col gap-4 lg:flex-row">
-        <nav aria-label={t('mediaPage.kinds')} className="lg:w-60 lg:shrink-0">
-          <ul className="flex flex-row flex-wrap gap-1 lg:flex-col" data-testid="media-kinds">
+      <div className="grid items-start gap-4 lg:grid-cols-[230px_minmax(0,1fr)]">
+        <nav aria-label={t('mediaPage.kinds')} className="card p-2 lg:sticky lg:top-0">
+          <ul className="flex flex-row flex-wrap gap-0.5 lg:flex-col" data-testid="media-kinds">
             {(['all', ...MEDIA_KINDS] as const).map((k) => {
               const e =
                 k === 'all'
@@ -316,18 +337,27 @@ export function Media({ go }: { go: (p: string) => void }) {
               return (
                 <li key={k}>
                   <button
-                    className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm ${active ? 'nav-active' : ''}`}
+                    className="rail-item"
                     aria-pressed={active}
+                    data-kind={k}
                     onClick={() => set({ kind: k })}
                   >
-                    <span aria-hidden="true" className="w-4 text-center">
-                      {k === 'all' ? '◎' : MEDIA_ICON[k]}
+                    <span
+                      className="grid h-7 w-7 shrink-0 place-items-center rounded-lg"
+                      style={{
+                        background: active ? 'var(--accent)' : 'var(--surface-2)',
+                        color: active ? '#fff' : 'var(--ink-2)',
+                      }}
+                    >
+                      <Icon name={k === 'all' ? 'layers' : MEDIA_SVG[k]} size={15} />
                     </span>
-                    <span className="flex-1">
-                      {k === 'all' ? t('mediaPage.all') : mediaKindLabel(k)}
-                    </span>
-                    <span className="muted tabular text-xs">
-                      {ltr(String(e.n))} · {bytes(e.bytes)}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">
+                        {k === 'all' ? t('mediaPage.all') : mediaKindLabel(k)}
+                      </span>
+                      <span className="subtle tabular block text-[11px] font-normal">
+                        {ltr(String(e.n))} · {bytes(e.bytes)}
+                      </span>
                     </span>
                   </button>
                 </li>
@@ -337,152 +367,160 @@ export function Media({ go }: { go: (p: string) => void }) {
         </nav>
 
         <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="card flex flex-wrap items-end gap-3 p-3 text-sm" role="search">
-            <label className="flex min-w-48 flex-1 flex-col gap-1">
-              {t('common.search')}
-              <input
-                className="input"
-                type="search"
-                value={f.q}
-                onChange={(e) => set({ q: e.target.value })}
+          <div className="card flex flex-col gap-3 p-3 text-sm" role="search">
+            <div className="flex flex-wrap items-center gap-2">
+              <SearchField
+                label={t('common.search')}
                 placeholder={t('mediaPage.searchPlaceholder')}
+                value={f.q}
+                onChange={(q) => set({ q })}
+                className="min-w-48 flex-1"
               />
-            </label>
-            <label className="flex flex-col gap-1">
-              {t('mediaPage.size')}
-              <select
-                className="input"
-                value={SIZE_PRESETS.includes(f.min as never) || f.min === 0 ? f.min : 'custom'}
-                onChange={(e) =>
-                  e.target.value === 'custom'
-                    ? set({ min: Math.max(1, Number(customMb) || 1) * 1_000_000 })
-                    : set({ min: Number(e.target.value) })
-                }
-              >
-                <option value={0}>{t('mediaPage.sizeAny')}</option>
-                {SIZE_PRESETS.map((n) => (
-                  <option key={n} value={n}>
-                    {t('mediaPage.sizeOver', { size: bytes(n, 0) })}
-                  </option>
-                ))}
-                <option value="custom">{t('mediaPage.sizeCustom')}</option>
-              </select>
-            </label>
-            {!(SIZE_PRESETS.includes(f.min as never) || f.min === 0) && (
-              <label className="flex w-28 flex-col gap-1">
-                {t('mediaPage.sizeCustomMb')}
-                <input
-                  className="input tabular"
-                  type="number"
-                  min={1}
-                  dir="ltr"
-                  value={customMb || String(Math.round(f.min / 1_000_000))}
-                  onChange={(e) => {
-                    setCustomMb(e.target.value);
-                    const mb = Number(e.target.value);
-                    if (mb > 0) set({ min: mb * 1_000_000 });
-                  }}
-                />
-              </label>
-            )}
-            <label className="flex flex-col gap-1">
-              {t('mediaPage.type')}
-              <select
-                className="input"
-                value={f.ext}
-                onChange={(e) => set({ ext: e.target.value })}
-              >
-                <option value="">{t('mediaPage.typeAny')}</option>
-                {extensions.map((x) => (
-                  <option key={x} value={x}>
-                    {x.toUpperCase()}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1">
-              {t('col.modified')}
-              <select
-                className="input"
-                value={f.modified}
-                onChange={(e) => set({ modified: e.target.value as Modified })}
-              >
-                {(Object.keys(MODIFIED_KEYS) as Modified[]).map((m) => (
-                  <option key={m} value={m}>
-                    {t(MODIFIED_KEYS[m])}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex max-w-64 flex-col gap-1">
-              {t('mediaPage.folder')}
-              <select
-                className="input"
-                value={f.dir}
-                onChange={(e) => set({ dir: e.target.value })}
-              >
-                <option value="">{t('mediaPage.folderAny')}</option>
-                {dirs.map(([d, n]) => (
-                  <option key={d} value={d}>
-                    {dp(d)} ({n})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1">
-              {t('mediaPage.duplicates')}
-              <select
-                className="input"
-                value={f.dup}
-                onChange={(e) => set({ dup: e.target.value as DupFilter })}
-              >
-                <option value="any">{t('mediaPage.dupAny')}</option>
-                <option value="dup">{t('mediaPage.dupOnly')}</option>
-                <option value="unique">{t('mediaPage.dupNone')}</option>
-              </select>
-            </label>
-            <label className="flex flex-col gap-1">
-              {t('mediaPage.selection')}
-              <select
-                className="input"
-                value={f.sel}
-                onChange={(e) => set({ sel: e.target.value as SelFilter })}
-              >
-                <option value="any">{t('mediaPage.selAny')}</option>
-                <option value="selected">{t('mediaPage.selOnly')}</option>
-                <option value="unselected">{t('mediaPage.selNone')}</option>
-              </select>
-            </label>
-            <label className="flex flex-col gap-1">
-              {t('mediaPage.sort')}
-              <select
-                className="input"
+              <ToolbarSelect
+                label={t('mediaPage.sort')}
                 value={f.sort}
-                onChange={(e) => set({ sort: e.target.value as Sort })}
+                onChange={(v) => set({ sort: v as Sort })}
+                showLabel
               >
                 {(Object.keys(SORT_KEYS) as Sort[]).map((s) => (
                   <option key={s} value={s}>
                     {t(SORT_KEYS[s])}
                   </option>
                 ))}
-              </select>
-            </label>
-            <div className="flex gap-1" role="group" aria-label={t('mediaPage.view')}>
+              </ToolbarSelect>
               <button
                 className="btn"
-                aria-pressed={f.view === 'grid'}
-                onClick={() => set({ view: 'grid' })}
+                aria-expanded={filtersOpen}
+                aria-controls="media-filters"
+                onClick={() => setFiltersOpen(!filtersOpen)}
               >
-                ▦ {t('mediaPage.grid')}
+                <Icon name="filter" size={14} />
+                {t('mediaPage.filters')}
+                {activeFilters > 0 && <span className="nav-badge ms-0">{activeFilters}</span>}
               </button>
-              <button
-                className="btn"
-                aria-pressed={f.view === 'list'}
-                onClick={() => set({ view: 'list' })}
-              >
-                ☰ {t('mediaPage.list')}
-              </button>
+              <ViewToggle
+                label={t('mediaPage.view')}
+                value={f.view}
+                onChange={(view) => set({ view })}
+                options={[
+                  { id: 'grid', icon: 'grid', label: t('mediaPage.grid') },
+                  { id: 'list', icon: 'list', label: t('mediaPage.list') },
+                ]}
+              />
             </div>
+            {filtersOpen && (
+              <div
+                id="media-filters"
+                className="flex flex-wrap items-end gap-3 border-t pt-3"
+                style={{ borderColor: 'var(--hair)' }}
+              >
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="muted">{t('mediaPage.size')}</span>
+                  <select
+                    className="input"
+                    value={SIZE_PRESETS.includes(f.min as never) || f.min === 0 ? f.min : 'custom'}
+                    onChange={(e) =>
+                      e.target.value === 'custom'
+                        ? set({ min: Math.max(1, Number(customMb) || 1) * 1_000_000 })
+                        : set({ min: Number(e.target.value) })
+                    }
+                  >
+                    <option value={0}>{t('mediaPage.sizeAny')}</option>
+                    {SIZE_PRESETS.map((n) => (
+                      <option key={n} value={n}>
+                        {t('mediaPage.sizeOver', { size: bytes(n, 0) })}
+                      </option>
+                    ))}
+                    <option value="custom">{t('mediaPage.sizeCustom')}</option>
+                  </select>
+                </label>
+                {!(SIZE_PRESETS.includes(f.min as never) || f.min === 0) && (
+                  <label className="flex w-28 flex-col gap-1 text-xs">
+                    <span className="muted">{t('mediaPage.sizeCustomMb')}</span>
+                    <input
+                      className="input tabular"
+                      type="number"
+                      min={1}
+                      dir="ltr"
+                      value={customMb || String(Math.round(f.min / 1_000_000))}
+                      onChange={(e) => {
+                        setCustomMb(e.target.value);
+                        const mb = Number(e.target.value);
+                        if (mb > 0) set({ min: mb * 1_000_000 });
+                      }}
+                    />
+                  </label>
+                )}
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="muted">{t('mediaPage.type')}</span>
+                  <select
+                    className="input"
+                    value={f.ext}
+                    onChange={(e) => set({ ext: e.target.value })}
+                  >
+                    <option value="">{t('mediaPage.typeAny')}</option>
+                    {extensions.map((x) => (
+                      <option key={x} value={x}>
+                        {x.toUpperCase()}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="muted">{t('col.modified')}</span>
+                  <select
+                    className="input"
+                    value={f.modified}
+                    onChange={(e) => set({ modified: e.target.value as Modified })}
+                  >
+                    {(Object.keys(MODIFIED_KEYS) as Modified[]).map((m) => (
+                      <option key={m} value={m}>
+                        {t(MODIFIED_KEYS[m])}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex max-w-64 flex-col gap-1 text-xs">
+                  <span className="muted">{t('mediaPage.folder')}</span>
+                  <select
+                    className="input"
+                    value={f.dir}
+                    onChange={(e) => set({ dir: e.target.value })}
+                  >
+                    <option value="">{t('mediaPage.folderAny')}</option>
+                    {dirs.map(([d, n]) => (
+                      <option key={d} value={d}>
+                        {dp(d)} ({n})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="muted">{t('mediaPage.duplicates')}</span>
+                  <select
+                    className="input"
+                    value={f.dup}
+                    onChange={(e) => set({ dup: e.target.value as DupFilter })}
+                  >
+                    <option value="any">{t('mediaPage.dupAny')}</option>
+                    <option value="dup">{t('mediaPage.dupOnly')}</option>
+                    <option value="unique">{t('mediaPage.dupNone')}</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="muted">{t('mediaPage.selection')}</span>
+                  <select
+                    className="input"
+                    value={f.sel}
+                    onChange={(e) => set({ sel: e.target.value as SelFilter })}
+                  >
+                    <option value="any">{t('mediaPage.selAny')}</option>
+                    <option value="selected">{t('mediaPage.selOnly')}</option>
+                    <option value="unselected">{t('mediaPage.selNone')}</option>
+                  </select>
+                </label>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -502,16 +540,18 @@ export function Media({ go }: { go: (p: string) => void }) {
             <div className="flex flex-wrap items-center gap-2">
               {filtered && (
                 <button
-                  className="btn"
+                  className="btn btn-sm"
                   onClick={() => setF({ ...DEFAULT_FILTERS, sort: f.sort, view: f.view })}
                 >
                   {t('mediaPage.clearFilters')}
                 </button>
               )}
-              <button className="btn" onClick={findDuplicates} disabled={dupRunning}>
+              <button className="btn btn-sm" onClick={findDuplicates} disabled={dupRunning}>
+                <Icon name="duplicates" size={13} />
                 {dups ? t('mediaPage.dupRefresh') : t('mediaPage.dupFind')}
               </button>
-              <button className="btn" onClick={runMediaScan}>
+              <button className="btn btn-sm" onClick={runMediaScan}>
+                <Icon name="refresh" size={13} />
                 {t('mediaPage.rescan')}
               </button>
             </div>
@@ -599,8 +639,9 @@ function DupBadge({ copies }: { copies: number }) {
   );
 }
 
-const CARD_W = 208;
-const CARD_H = 244;
+const CARD_W = 200;
+const CARD_H = 236;
+const GAP = 12;
 
 function MediaGrid({
   items,
@@ -621,11 +662,13 @@ function MediaGrid({
   const [cols, setCols] = useState(4);
   const rows = Math.ceil(items.length / cols);
   const { start, end, width } = useWindow(ref, rows, CARD_H, 2);
-  useEffect(() => setCols(Math.max(1, Math.floor((width + 12) / (CARD_W + 12)))), [width]);
+  useEffect(() => setCols(Math.max(1, Math.floor((width + GAP) / (CARD_W + GAP)))), [width]);
+  // Cards stretch to fill the row, so the grid has no ragged empty edge.
+  const cardW = width ? Math.floor((width - GAP * (cols - 1)) / cols) : CARD_W;
   return (
     <div
       ref={ref}
-      className="relative max-h-[72vh] min-h-[320px] overflow-auto"
+      className="relative max-h-[calc(100vh-260px)] min-h-[320px] overflow-auto"
       data-testid="media-grid"
       role="list"
       aria-label={t('mediaPage.results')}
@@ -643,9 +686,9 @@ function MediaGrid({
               data-selected={selected(c)}
               style={{
                 top: row * CARD_H,
-                insetInlineStart: col * (CARD_W + 12),
-                width: CARD_W,
-                height: CARD_H - 12,
+                insetInlineStart: col * (cardW + GAP),
+                width: cardW,
+                height: CARD_H - GAP,
               }}
               data-testid="media-card"
             >

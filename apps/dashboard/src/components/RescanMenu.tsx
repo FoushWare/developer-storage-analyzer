@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import type { ScanMode } from '@dsa/contracts';
 import { useStore } from '../store';
 import { useT, type MessageKey } from '../i18n';
+import { Icon } from './Icon';
 
-const MODES: ScanMode[] = ['developer', 'media', 'full'];
+const MODES: ScanMode[] = ['full', 'developer', 'media'];
 
 /**
- * Rescan (#110): the button repeats the developer scan; the menu beside it offers a media
- * or full scan, or the Scan page for other folders and options.
+ * Rescan: the button repeats the full storage scan (developer storage plus media); the menu
+ * beside it offers developer-only and media-only scans, or the Scan page for other options.
  */
 export function RescanMenu({ go }: { go: (p: string) => void }) {
   const t = useT();
@@ -49,15 +50,17 @@ export function RescanMenu({ go }: { go: (p: string) => void }) {
   return (
     <div className="relative flex" ref={wrap}>
       <button
-        className="btn rounded-e-none"
+        className="btn btn-primary rounded-e-none"
         disabled={Boolean(live)}
-        onClick={() => rescan('developer')}
+        onClick={() => rescan('full')}
       >
+        <Icon name="refresh" size={14} />
         {t('overview.rescan')}
       </button>
       <button
         ref={toggle}
-        className="btn rounded-s-none border-s-0 px-2"
+        className="btn btn-primary rounded-s-none px-2"
+        style={{ borderInlineStartColor: 'color-mix(in srgb, #fff 35%, var(--accent))' }}
         aria-label={t('rescan.more')}
         title={t('rescan.more')}
         aria-haspopup="menu"
@@ -65,7 +68,7 @@ export function RescanMenu({ go }: { go: (p: string) => void }) {
         disabled={Boolean(live)}
         onClick={() => setOpen((o) => !o)}
       >
-        <span aria-hidden="true">▾</span>
+        <Icon name="chevronDown" size={14} />
       </button>
       {open && (
         <div
@@ -73,7 +76,8 @@ export function RescanMenu({ go }: { go: (p: string) => void }) {
           role="menu"
           aria-label={t('rescan.more')}
           onKeyDown={onKey}
-          className="card absolute end-0 top-full z-30 mt-1 flex w-80 flex-col p-1 shadow-lg"
+          className="card absolute end-0 top-full z-40 mt-1 flex w-80 flex-col p-1"
+          style={{ boxShadow: 'var(--shadow-2)' }}
           data-testid="rescan-menu"
         >
           {MODES.map((m) => (

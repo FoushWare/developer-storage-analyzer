@@ -24,6 +24,7 @@
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:pack"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@dsa/app": "workspace:*",
     "@dsa/cleanup": "workspace:*",
     "@dsa/cli": "workspace:*",

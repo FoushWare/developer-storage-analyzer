@@ -60,7 +60,14 @@ import {
   type ScannerRegistry,
 } from '@dsa/core';
 import { createSafetyPolicy, fingerprint, verifyAppRemoval, type PolicyOptions } from '@dsa/safety';
-import { createDefaultRegistry, DEFAULT_CASKROOMS, inventoryApplications } from '@dsa/scanners';
+import {
+  appIconPng,
+  createDefaultRegistry,
+  DEFAULT_CASKROOMS,
+  inventoryApplications,
+  LARGE_FILE_FOLDERS,
+  MEDIA_FOLDER_SUGGESTIONS,
+} from '@dsa/scanners';
 
 export interface AppOptions {
   platform?: PlatformAdapter;
@@ -135,6 +142,8 @@ export class App {
   private readonly caskroomDirs: readonly string[];
   private inventory: ApplicationInventory | null = null;
   private inventoryRun: Promise<ApplicationInventory> | null = null;
+  /** App icons cut from their bundles' icns files (null = none); small, memory only. */
+  private icons = new Map<string, Buffer | null>();
   private readonly appPlans = new Map<
     string,
     { plan: AppRemovalPlan; prints: Map<string, FileFingerprint | null> }
@@ -394,16 +403,14 @@ export class App {
     };
   }
 
-  /** The media locations a media scan lists: chosen ones, else the 0.3.0 default folders. */
+  /** The media locations a media scan lists: chosen ones, else the standard user folders. */
   async mediaRoots(settings?: Settings, requested?: readonly string[]): Promise<string[]> {
     const s = settings ?? (await this.getSettings());
     const inputs = requested?.length
       ? requested
       : s.mediaRoots.length
         ? s.mediaRoots
-        : ['Downloads', 'Desktop', 'Documents', 'Movies'].map((f) =>
-            path.join(this.platform.homeDir, f),
-          );
+        : LARGE_FILE_FOLDERS.map((f) => path.join(this.platform.homeDir, f));
     const check = await this.checkMediaRoots(inputs);
     if (requested?.length) {
       const bad = check.roots.find((r) =>
@@ -420,7 +427,7 @@ export class App {
   /** Standard media folders that exist, for the scan-mode picker. */
   async mediaFolderSuggestions(): Promise<string[]> {
     const out: string[] = [];
-    for (const f of ['Downloads', 'Desktop', 'Documents', 'Movies', 'Pictures', 'Music']) {
+    for (const f of MEDIA_FOLDER_SUGGESTIONS) {
       const p = path.join(this.platform.homeDir, f);
       try {
         const st = await fs.lstat(p);
@@ -576,33 +583,54 @@ export class App {
   }
 
   /**
+   * What the launch scan will read, so it can be disclosed before it starts (the CLI prints
+   * it before the browser opens): project folders, plus the media locations unless the user
+   * chose a developer-only launch scan. Known cache locations are always checked.
+   */
+  async launchPlan(settings?: Settings): Promise<{
+    enabled: boolean;
+    mode: 'full' | 'developer';
+    roots: string[];
+    mediaRoots: string[];
+  }> {
+    const s = settings ?? (await this.getSettings());
+    const roots = await this.launchRoots(s);
+    const full = s.launchScanMode === 'full';
+    const mediaRoots = full ? await this.mediaRoots(s).catch(() => []) : [];
+    return { enabled: s.autoScanOnLaunch, mode: full ? 'full' : 'developer', roots, mediaRoots };
+  }
+
+  /**
    * The read-only scan the dashboard starts when it opens. Claimed once per process, so
    * a refresh, a reconnect or a second tab joins the running scan or sees its result
-   * instead of starting another. Never starts cleanup and never runs opt-in scanners.
+   * instead of starting another. Never starts cleanup; the only opt-in scanner it runs is the
+   * media scanner (full launch scan, the default), which never selects anything.
    */
   autoScan(): Promise<AutoScanStatus> {
     if (this.launchScan) {
       return this.launchScan.then(async (first) => {
         if (first.state === 'disabled') return first;
-        const { roots, personalScannersIncluded } = first;
+        const { roots, mediaRoots, personalScannersIncluded } = first;
         // A scan that is only saving its result has finished: report it as already run.
         const a = this.liveScan;
         return a
-          ? { state: 'running', scanId: a.scanId, roots, personalScannersIncluded }
+          ? { state: 'running', scanId: a.scanId, roots, mediaRoots, personalScannersIncluded }
           : {
               state: 'already-ran',
               scanId: this.launchScanId,
               roots,
+              mediaRoots,
               personalScannersIncluded,
             };
       });
     }
     const claim = (async (): Promise<AutoScanStatus> => {
       const settings = await this.getSettings();
-      const roots = await this.launchRoots(settings);
-      // Media only when the user opted in (Settings or the Overview summary).
-      const media = settings.autoScanIncludeMedia;
-      const base = { roots, personalScannersIncluded: media };
+      const { roots, mediaRoots } = await this.launchPlan(settings);
+      // A full storage scan by default (developer storage plus the media locations), or
+      // developer storage only when the user chose that in Settings.
+      const media = settings.launchScanMode === 'full';
+      const base = { roots, mediaRoots, personalScannersIncluded: media };
       if (!settings.autoScanOnLaunch) {
         this.launchScan = null; // turning it on later in this session can still start one
         return { ...base, state: 'disabled', scanId: null };
@@ -1019,6 +1047,20 @@ export class App {
     });
     this.inventory = await this.inventoryRun;
     return this.inventory;
+  }
+
+  /**
+   * PNG icon of an app in the current inventory, by its id (never by a path from the
+   * browser). Null when the app has no PNG icon; the dashboard then draws its own tile.
+   */
+  async appIcon(id: string): Promise<Buffer | null> {
+    const app = this.inventory?.apps.find((a) => a.id === id);
+    if (!app) throw new AppError('unknown-item', 'Not an app of the current inventory', 404);
+    if (this.icons.has(id)) return this.icons.get(id)!;
+    const png = await appIconPng(app.path, this.runner);
+    if (this.icons.size >= 500) this.icons.clear();
+    this.icons.set(id, png);
+    return png;
   }
 
   /** Fresh, unmeasured assessment of specific bundles (used right before acting). */

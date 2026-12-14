@@ -13,13 +13,16 @@ The CLI prints a one-time launch link (`http://127.0.0.1:<port>/auth/<token>`). 
 
 ## Scan on launch
 
-When you open the dashboard it starts a **read-only** scan from the Overview, without visiting the Scan page. The scope is shown on screen:
+When you open the dashboard it starts one **read-only full storage scan**, without visiting the Scan page. `dsa dashboard` prints the scope in the terminal before the browser opens, and the Scan page shows it in the last scan report:
 
 - the folders in **Settings → Scan roots**, or, if you set none, the conventional project folders that exist (`~/Projects`, `~/Developer`, `~/code` and similar). Never the whole home folder: with none of those present only the standard cache locations are checked;
 - the standard developer cache locations (npm, Xcode, Homebrew, …);
-- excluded folders and disabled scanners are skipped; opt-in personal-file scanners **never** run automatically.
+- large media and personal files (videos, recordings, photos, audio, documents, archives, installers) in the media locations: Downloads, Desktop, Documents, Movies, Pictures and Music unless you choose others. Only names and sizes are read; the home folder itself, Library, the Trash, hidden folders and app libraries are never entered. Personal files are never selected for you and can only go to the Trash;
+- excluded folders and disabled scanners are skipped, and opt-in scanners such as device backups and browser caches never run automatically.
 
-Progress shows the phase, current scanner, elapsed time, folders visited, items found, bytes found so far and a running breakdown by category. There is no percentage because the amount of work is unknown in advance. **Cancel scan** keeps what was found as a partial result (there is no pause). If Cancel arrives after the last scanner has finished, the scan is reported as completed with a note saying the cancel was not applied. Only one launch scan runs per dashboard process: a refresh, a reconnect or a second tab joins it. **Rescan** on the Overview starts a new scan with the same scope. Turn it off with **Settings → Scan automatically on launch**. Cleanup never starts automatically.
+For a developer-only automatic scan, turn off **Settings → Personal files → Full storage scan**. **Rescan** repeats the full scan; its menu also offers developer-only and media-only scans.
+
+Progress shows the phase, current scanner, elapsed time, folders visited, items found, bytes found so far and a running breakdown by category. There is no percentage because the amount of work is unknown in advance. **Cancel scan** keeps what was found as a partial result (there is no pause). If Cancel arrives after the last scanner has finished, the scan is reported as completed with a note saying the cancel was not applied. Only one launch scan runs per dashboard process: a refresh, a reconnect or a second tab joins it. Turn the automatic scan off with **Settings → Scan automatically on launch**. Cleanup never starts automatically.
 
 ## Recommended cleanup
 
@@ -35,7 +38,7 @@ After a scan the dashboard preselects only items the safety package marks **★ 
 
 Source code, credentials, configuration, documents and project roots are protected by the path rules before any of this applies. Each item shows why it was or was not recommended in its details. Recommended selections carry **★ Recommended**; items you add yourself carry **✓ Added by you**. **Select recommended** and **Select none** are on the Overview, Explorer and Cleanup pages. An item you deselect is remembered as **Excluded by you** and stays deselected after reloads and rescans (until you choose it again or press Select recommended). A refresh keeps your selection; a new scan invalidates any plan. Turn preselection off with **Settings → Preselect recommended items after a scan**. Nothing permanent is stored except those exclusions: there is no standing permission to delete. Review, the optional dry run, explicit confirmation and the final path revalidation are unchanged.
 
-The Overview keeps five figures apart: **1 Storage discovered**, **2 Estimated reclaimable**, **3 Selected for review** (de-duplicated estimate), **4 Moved to Trash** (last cleanup, not freed yet) and **5 Space actually recovered** (measured free-space change).
+The Overview keeps its figures apart: **Available**, **Discovered** (developer and personal), **Media & personal**, **Est. reclaimable**, **Selected** (de-duplicated estimate) and **Recovered (measured)** (measured free-space change). What a cleanup moved to the Trash is reported apart from freed space.
 
 ## Presentation preset (recordings)
 

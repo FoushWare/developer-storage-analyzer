@@ -74,23 +74,41 @@ test('the language switch changes lang, dir, title and text, and is remembered',
   await expect(html).toHaveAttribute('dir', 'ltr');
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
 
-  await page.getByTestId('language-switch').first().selectOption('ar');
+  const header = page.getByTestId('app-header');
+  await expect(header.getByRole('group', { name: 'Theme' })).toBeVisible();
+  await expect(header.getByRole('link', { name: 'Settings' })).toBeVisible();
+  const badge = async () =>
+    page
+      .getByRole('navigation')
+      .locator('.nav-badge')
+      .textContent()
+      .catch(() => null);
+  const selectedBefore = await badge();
+  // The header switch, in each language's own name; the page stays where it is.
+  await page.getByTestId('language-toggle').getByRole('button', { name: 'العربية' }).click();
+  await expect(page).toHaveURL(/#\/overview$/);
   await expect(html).toHaveAttribute('lang', 'ar');
   await expect(html).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { name: 'نظرة عامة', level: 1 })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' })).toBeVisible();
   await expect(page).toHaveTitle('نظرة عامة · محلّل مساحة التخزين للمطوّرين');
+  // The cleanup selection survives the switch.
+  expect(await badge()).toBe(selectedBefore);
+  await expect(header.getByRole('group', { name: 'المظهر' })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('dsa-locale'))).toBe('ar');
 
   // Remembered after a reload, and on other pages.
   await page.reload();
   await expect(html).toHaveAttribute('dir', 'rtl');
-  await page.getByRole('link', { name: 'الإعدادات' }).click();
+  await page
+    .getByRole('navigation', { name: 'التنقل الرئيسي' })
+    .getByRole('link', { name: 'الإعدادات' })
+    .click();
   await expect(page.getByRole('heading', { name: 'الإعدادات', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'اللغة' })).toBeVisible();
 
   // Back to English from the switch on the Settings page.
-  await page.getByTestId('language-switch').last().selectOption('en');
+  await page.getByTestId('language-switch').selectOption('en');
   await expect(html).toHaveAttribute('dir', 'ltr');
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
   await page.reload();

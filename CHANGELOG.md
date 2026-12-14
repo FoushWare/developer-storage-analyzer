@@ -4,9 +4,35 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
-## [0.4.0-beta.2] - unreleased
+## [0.4.0] - 2026-12-14
 
-Fixes pages stuck on "Loading…" in 0.4.0-beta.1 and makes clear what a scan covered. Published with the npm `beta` dist-tag once approved; `latest` stays 0.3.0.
+First stable 0.4.0, published under the npm `latest` dist-tag. It contains everything from 0.4.0-beta.1 and 0.4.0-beta.2 below, plus the dashboard redesign, a full storage scan by default and a read-only app icon endpoint. No change to safety rules, risk levels or cleanup. Upgrading from 0.3.0 keeps your settings, history and data folder; the automatic scan becomes a full storage scan unless you turn that off in Settings. Release notes: `docs/release/v0.4.0-notes.md`.
+
+### Upgrade notes
+
+- The dashboard's automatic scan now also lists large media and personal files in Downloads, Desktop, Documents, Movies, Pictures and Music (names and sizes only, never selected, Trash-only). On macOS the first scan may show one permission prompt per protected folder; declining is fine and the scan continues without it.
+- `autoScanIncludeMedia` from 0.4.0-beta.2 is ignored; turn off **Settings → Personal files → Full storage scan** for a developer-only automatic scan (stored as `launchScanMode`: `full` or `developer`).
+
+### Changed
+
+- **New dashboard design** (#115–#121): one design system (dark-first with a matching light theme), a grouped sidebar with icons and disk status that collapses to icons, page headers with their actions, and a cleanup bar that always sits at the bottom of the window without covering content.
+- **Overview** is a command center: disk card, Available / Discovered / Media & personal / Est. reclaimable / Selected / Recovered (measured) kept apart, storage map, recommended cleanup, media, largest consumers, risk and recent activity.
+- **Scan** shows every category as a visible tick with Select all / Deselect all; a category whose scanners are all off in Settings is unticked and disabled instead of looking selected.
+- **Explorer** has a category rail, a compact toolbar, breadcrumbs and a details drawer; **Projects** has list and grid views with technology marks and expandable details; **Media & files** has a kind rail, a Filters toggle and a preview drawer; **Applications** has filter tiles, list/grid and each app's own icon (read from its bundle; a letter tile when there is none); **Duplicates** shows groups of copies side by side (still report-only); **Cleanup** shows Review → Confirm → Results with results first; **History** leads with figures and the growth chart; **Settings** is split into sections with a save bar and a warning before leaving unsaved changes.
+
+- **Full storage scan by default.** The dashboard's automatic scan and **Rescan** now cover developer storage plus large media and personal files in the media locations (default Downloads, Desktop, Documents, Movies, Pictures and Music). `dsa dashboard` prints the scope before the browser opens. Developer only and Media & personal only stay in the Rescan menu and on the Scan page; Settings can make the automatic scan developer-only (`launchScanMode`, replacing the `autoScanIncludeMedia` opt-in, which is now ignored). Read-only as before: personal files are never selected for you and only go to the Trash. App libraries (Photos, Music, iMovie…) are never entered.
+- **Overview simplified** (Mac UX review): the scan report left the Overview for the Scan page (**Last scan report**: outcome, coverage, warnings, scope and scanner status). The Overview shows one status line under its title (kind of scan, duration, age, warnings when partial, View report) and puts the disk, figures, storage map and recommended cleanup first.
+- **Media on the Overview**: a Media & personal files figure, a breakdown by type with sizes, counts and bars (each opening Media & files filtered to that type), and the largest personal files. Largest storage consumers now include personal files, each item counted once.
+- **Global header** on every page with English / العربية, System / Light / Dark, privacy mode and Settings; the sidebar keeps navigation and disk status.
+
+### Fixed
+
+- From the Mac review: Arabic theme buttons failed the accessibility check (the sidebar switch now offers System / Light / Dark like Settings); the Explorer table no longer overflows at 1280–1440 px; the Settings save bar only floats when there are unsaved changes; English plurals ("1 item", "1 action"); one amber banner for a partial scan; Duplicates explains what to do before the first search; fewer repeated Review buttons.
+- Text and primary buttons that failed WCAG AA contrast, and storage-map buttons whose spoken name did not include their visible label. An automated accessibility check (axe) now covers every page in English and Arabic, dark and light.
+
+## [0.4.0-beta.2] - 2026-12-14
+
+Fixes pages stuck on "Loading…" in 0.4.0-beta.1 and makes clear what a scan covered. Published with the npm `beta` dist-tag.
 
 ### Fixed
 

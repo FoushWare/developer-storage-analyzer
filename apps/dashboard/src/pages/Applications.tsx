@@ -10,7 +10,18 @@ import { api } from '../api';
 import { useStore } from '../store';
 import { ago, bytes, when } from '../format';
 import { useDisplayPath } from '../privacy';
-import { Empty, Modal, Notice, ProgressBar, Section } from '../components/ui';
+import {
+  Empty,
+  Modal,
+  Notice,
+  PageActions,
+  ProgressBar,
+  SearchField,
+  ToolbarSelect,
+  ViewToggle,
+} from '../components/ui';
+import { Icon } from '../components/Icon';
+import { AppIcon } from '../components/AppIcon';
 import { ltr, t, useT, type MessageKey } from '../i18n';
 
 type Sort = 'size' | 'last-used' | 'uses' | 'name';
@@ -51,6 +62,29 @@ function compare(sort: Sort) {
         return a.name.localeCompare(b.name);
     }
   };
+}
+
+function sizeText(a: InstalledApplication): string {
+  return a.sizeBytes === null
+    ? t('apps.unknown')
+    : ltr(`${a.sizeAccuracy === 'partial' ? '≥ ' : ''}${bytes(a.sizeBytes)}`);
+}
+
+/** Removable / review / protected, as icon + label + colour (never colour alone). */
+function StateChip({ a }: { a: InstalledApplication }) {
+  const e = ELIGIBILITY[a.eligibility];
+  const t = useT();
+  const icon =
+    a.eligibility === 'removable' ? 'check' : a.eligibility === 'review' ? 'warning' : 'lock';
+  return (
+    <span
+      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium"
+      style={{ background: `color-mix(in srgb, ${e.color} 14%, transparent)` }}
+    >
+      <Icon name={icon} size={12} style={{ color: e.color }} />
+      {t(e.label)}
+    </span>
+  );
 }
 
 export function lastUsedLabel(a: InstalledApplication): string {
@@ -127,6 +161,13 @@ export function Applications() {
   const [filter, setFilter] = useState<Filter>('all');
   const [sort, setSort] = useState<Sort>('size');
   const [open, setOpen] = useState<string | null>(null);
+  const [view, setViewState] = useState<'list' | 'grid'>(
+    () => (localStorage.getItem('dsa-apps-view') as 'list' | 'grid') ?? 'list',
+  );
+  const setView = (v: 'list' | 'grid') => {
+    setViewState(v);
+    localStorage.setItem('dsa-apps-view', v);
+  };
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [plan, setPlan] = useState<AppRemovalPlan | null>(null);
   const [typed, setTyped] = useState('');
@@ -174,7 +215,11 @@ export function Applications() {
 
   if (error) return <Notice tone="error">{error}</Notice>;
   if (!inv)
-    return <Empty title={t('apps.loading')}>{loading && <ProgressBar indeterminate />}</Empty>;
+    return (
+      <Empty icon="applications" title={t('apps.loading')}>
+        {loading && <ProgressBar indeterminate />}
+      </Empty>
+    );
   if (!inv.supported) return <Empty title={t('apps.macOnly')}>{inv.warnings.join(' ')}</Empty>;
 
   const review = async () => {
@@ -216,7 +261,10 @@ export function Applications() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Notice tone="info">{t('apps.notice')}</Notice>
+      <p className="subtle flex items-start gap-1.5 text-xs" role="note">
+        <Icon name="shield" size={14} className="mt-0.5 shrink-0" />
+        {t('apps.notice')}
+      </p>
       {report && (
         <Notice tone={report.results.some((r) => r.status === 'failed') ? 'warning' : 'success'}>
           <div data-testid="app-removal-report">
@@ -251,94 +299,183 @@ export function Applications() {
           ))}
         </Notice>
       )}
-      <Section
-        title={t('apps.title', { count: inv.apps.length, size: bytes(total) })}
-        description={t('apps.desc', {
-          removable: counts('removable'),
-          review: counts('review'),
-          protected: counts('protected'),
-          ago: ago(inv.generatedAt),
-        })}
-        actions={
-          <div className="flex gap-2">
-            <button className="btn" onClick={() => load(true)} disabled={loading}>
-              {loading ? t('apps.refreshing') : t('apps.refresh')}
-            </button>
-            <button className="btn btn-primary" onClick={review} disabled={picked.size === 0}>
-              {t('apps.reviewRemoval', { n: picked.size })}
-            </button>
-          </div>
-        }
+      <PageActions>
+        <button className="btn" onClick={() => load(true)} disabled={loading}>
+          <Icon name="refresh" size={14} />
+          {loading ? t('apps.refreshing') : t('apps.refresh')}
+        </button>
+        <button className="btn btn-primary" onClick={review} disabled={picked.size === 0}>
+          <Icon name="trash" size={14} />
+          {t('apps.reviewRemoval', { n: picked.size })}
+        </button>
+      </PageActions>
+      <div
+        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+        role="group"
+        aria-label={t('files.show')}
       >
-        <div className="mb-3 flex flex-wrap items-end gap-2 text-sm">
-          <label className="flex flex-col gap-1">
-            {t('common.search')}
-            <input
-              className="input"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={t('apps.searchPlaceholder')}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            {t('files.show')}
-            <select
-              className="input"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value as Filter)}
+        {(
+          [
+            ['all', 'applications', t('apps.all'), inv.apps.length, 'var(--accent)'],
+            ['removable', 'check', t('apps.removable'), counts('removable'), 'var(--good)'],
+            ['review', 'warning', t('apps.review'), counts('review'), 'var(--warning)'],
+            ['protected', 'lock', t('risk.protected'), counts('protected'), 'var(--protected)'],
+          ] as const
+        ).map(([id, icon, label, n, color]) => (
+          <button
+            key={id}
+            className="card kpi text-start"
+            aria-pressed={filter === id}
+            onClick={() => setFilter(id)}
+            style={
+              filter === id ? { borderColor: color, boxShadow: `0 0 0 1px ${color}` } : undefined
+            }
+          >
+            <span
+              className="kpi-icon"
+              style={{ background: `color-mix(in srgb, ${color} 16%, transparent)`, color }}
             >
-              <option value="all">{t('apps.all')}</option>
-              <option value="removable">{t('apps.removable')}</option>
-              <option value="review">{t('apps.review')}</option>
-              <option value="protected">{t('risk.protected')}</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            {t('common.sortBy')}
-            <select
-              className="input"
-              value={sort}
-              onChange={(e) => setSort(e.target.value as Sort)}
-            >
-              <option value="size">{t('apps.sortSize')}</option>
-              <option value="last-used">{t('apps.sortLastUsed')}</option>
-              <option value="uses">{t('apps.sortUses')}</option>
-              <option value="name">{t('projects.sortName')}</option>
-            </select>
-          </label>
+              <Icon name={icon} size={19} />
+            </span>
+            <span className="min-w-0">
+              <span className="muted block truncate text-xs font-medium">{label}</span>
+              <span className="t-figure block">{n}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <section
+        className="card min-w-0"
+        aria-label={t('apps.title', { count: inv.apps.length, size: bytes(total) })}
+      >
+        <div
+          className="flex flex-wrap items-center gap-2 border-b p-3"
+          style={{ borderColor: 'var(--hair)' }}
+        >
+          <div className="min-w-0 flex-1 basis-64">
+            <h2 className="t-section">
+              {t('apps.title', { count: inv.apps.length, size: bytes(total) })}
+            </h2>
+            <p className="subtle text-xs">
+              {t('apps.desc', {
+                removable: counts('removable'),
+                review: counts('review'),
+                protected: counts('protected'),
+                ago: ago(inv.generatedAt),
+              })}
+            </p>
+          </div>
+          <SearchField
+            label={t('common.search')}
+            placeholder={t('apps.searchPlaceholder')}
+            value={q}
+            onChange={setQ}
+            className="w-56"
+          />
+          <ToolbarSelect
+            label={t('common.sortBy')}
+            value={sort}
+            onChange={(v) => setSort(v as Sort)}
+            showLabel
+          >
+            <option value="size">{t('apps.sortSize')}</option>
+            <option value="last-used">{t('apps.sortLastUsed')}</option>
+            <option value="uses">{t('apps.sortUses')}</option>
+            <option value="name">{t('projects.sortName')}</option>
+          </ToolbarSelect>
+          <ViewToggle
+            label={t('mediaPage.view')}
+            value={view}
+            onChange={setView}
+            options={[
+              { id: 'list', icon: 'list', label: t('mediaPage.list') },
+              { id: 'grid', icon: 'grid', label: t('mediaPage.grid') },
+            ]}
+          />
         </div>
         {rows.length === 0 ? (
-          <p className="muted text-sm">{t('apps.noMatch')}</p>
+          <p className="muted p-4 text-sm">{t('apps.noMatch')}</p>
+        ) : view === 'grid' ? (
+          <ul
+            className="grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+            aria-label={t('apps.tableLabel')}
+          >
+            {rows.map((a) => (
+              <li
+                key={a.id}
+                className="panel-quiet flex flex-col gap-2 p-3"
+                data-selected={picked.has(a.id)}
+                style={picked.has(a.id) ? { boxShadow: '0 0 0 2px var(--accent)' } : undefined}
+              >
+                <div className="flex items-center gap-3">
+                  <AppIcon name={a.name} seed={a.bundleId ?? a.name} id={a.id} size={40} />
+                  <div className="min-w-0 flex-1">
+                    <button
+                      className="block max-w-full truncate text-start font-semibold hover:underline"
+                      onClick={() => setOpen(open === a.id ? null : a.id)}
+                      aria-expanded={open === a.id}
+                    >
+                      {a.name}
+                    </button>
+                    <span className="subtle block truncate text-xs">{t(SOURCE[a.source])}</span>
+                  </div>
+                  {a.eligibility === 'removable' && (
+                    <input
+                      type="checkbox"
+                      checked={picked.has(a.id)}
+                      onChange={() => toggle(a.id)}
+                      aria-label={t('apps.selectAria', { name: a.name })}
+                    />
+                  )}
+                </div>
+                <dl className="tabular grid grid-cols-2 gap-1 text-xs">
+                  <dt className="muted">{t('col.size')}</dt>
+                  <dd className="text-end font-medium">{sizeText(a)}</dd>
+                  <dt className="muted">{t('apps.lastUsed')}</dt>
+                  <dd className="text-end">{lastUsedLabel(a)}</dd>
+                </dl>
+                <div className="flex flex-wrap items-center gap-1">
+                  <StateChip a={a} />
+                  {a.running && <span className="chip">{t('apps.running')}</span>}
+                </div>
+                {open === a.id && <AppDetails a={a} />}
+              </li>
+            ))}
+          </ul>
         ) : (
-          <table className="data tabular" aria-label={t('apps.tableLabel')}>
-            <thead>
-              <tr>
-                <th scope="col">
-                  <span className="sr-only">{t('common.select')}</span>
-                </th>
-                <th scope="col">{t('apps.app')}</th>
-                <th scope="col">{t('col.size')}</th>
-                <th scope="col">{t('apps.lastUsed')}</th>
-                <th scope="col">{t('apps.timesOpened')}</th>
-                <th scope="col">{t('apps.source')}</th>
-                <th scope="col">{t('col.status')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((a) => (
-                <AppRow
-                  key={a.id}
-                  a={a}
-                  open={open === a.id}
-                  toggle={() => setOpen(open === a.id ? null : a.id)}
-                  picked={picked.has(a.id)}
-                  pick={() => toggle(a.id)}
-                />
-              ))}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="data tabular" aria-label={t('apps.tableLabel')}>
+              <thead>
+                <tr>
+                  <th scope="col" className="w-8">
+                    <span className="sr-only">{t('common.select')}</span>
+                  </th>
+                  <th scope="col">{t('apps.app')}</th>
+                  <th scope="col" className="text-end">
+                    {t('col.size')}
+                  </th>
+                  <th scope="col">{t('apps.lastUsed')}</th>
+                  <th scope="col">{t('apps.timesOpened')}</th>
+                  <th scope="col">{t('apps.source')}</th>
+                  <th scope="col">{t('col.status')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((a) => (
+                  <AppRow
+                    key={a.id}
+                    a={a}
+                    open={open === a.id}
+                    toggle={() => setOpen(open === a.id ? null : a.id)}
+                    picked={picked.has(a.id)}
+                    pick={() => toggle(a.id)}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      </Section>
+      </section>
       <Modal
         open={Boolean(plan)}
         onClose={() => setPlan(null)}
@@ -416,7 +553,6 @@ function AppRow({
   picked: boolean;
   pick: () => void;
 }) {
-  const e = ELIGIBILITY[a.eligibility];
   const t = useT();
   const unknown = t('apps.unknown');
   return (
@@ -433,29 +569,32 @@ function AppRow({
           )}
         </td>
         <td>
-          <button
-            className="text-start underline-offset-2 hover:underline"
-            onClick={toggle}
-            aria-expanded={open}
-          >
-            <strong>{a.name}</strong>
-          </button>
-          {a.running && <span className="muted ms-2 text-xs">{t('apps.running')}</span>}
-          {a.location === 'user-applications' && (
-            <span className="muted mx-2 inline-block text-xs" dir="ltr">
-              ~/Applications
+          <span className="flex items-center gap-2.5">
+            <AppIcon name={a.name} seed={a.bundleId ?? a.name} id={a.id} size={28} />
+            <span className="min-w-0">
+              <button
+                className="text-start font-semibold underline-offset-2 hover:underline"
+                onClick={toggle}
+                aria-expanded={open}
+              >
+                {a.name}
+              </button>
+              {a.running && <span className="chip ms-2">{t('apps.running')}</span>}
+              {a.location === 'user-applications' && (
+                <span className="subtle block text-xs" dir="ltr">
+                  ~/Applications
+                </span>
+              )}
             </span>
-          )}
+          </span>
         </td>
-        <td>
-          {a.sizeBytes === null
-            ? unknown
-            : ltr(`${a.sizeAccuracy === 'partial' ? '≥ ' : ''}${bytes(a.sizeBytes)}`)}
-        </td>
+        <td className="text-end">{sizeText(a)}</td>
         <td title={a.lastUsedAt ? when(a.lastUsedAt) : t('apps.noRecord')}>{lastUsedLabel(a)}</td>
         <td>{a.useCount ?? unknown}</td>
         <td>{t(SOURCE[a.source])}</td>
-        <td style={{ color: e.color }}>{t(e.label)}</td>
+        <td>
+          <StateChip a={a} />
+        </td>
       </tr>
       {open && (
         <tr>

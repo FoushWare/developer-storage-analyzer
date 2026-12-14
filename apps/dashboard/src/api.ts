@@ -150,4 +150,5 @@ export const api = {
   openMedia: (id: string) => request<{ opened: boolean }>('POST', '/api/media/open', { id }),
   /** Same-origin URL for <img>/<video>/<audio>: a candidate id of the latest scan, never a path. */
   mediaUrl: (id: string) => `/api/media/content?${new URLSearchParams({ id, csrf })}`,
+  appIconUrl: (id: string) => `/api/applications/icon?${new URLSearchParams({ id, csrf })}`,
 };

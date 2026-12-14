@@ -1,4 +1,6 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Icon, type IconName } from './Icon';
 import type { RiskLevel } from '@dsa/contracts';
 import { useT, type MessageKey } from '../i18n';
 
@@ -15,8 +17,11 @@ export function RiskBadge({ risk }: { risk: RiskLevel }) {
   const t = useT();
   return (
     <span
-      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium"
-      style={{ borderColor: 'var(--hair)' }}
+      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium"
+      style={{
+        background: `color-mix(in srgb, ${s.color} 13%, transparent)`,
+        color: 'var(--ink)',
+      }}
     >
       <span aria-hidden="true" style={{ color: s.color }}>
         {s.icon}
@@ -41,11 +46,8 @@ export function Stat({
 }) {
   return (
     <div className="card p-4">
-      <div className="muted text-xs font-medium uppercase tracking-wide">{label}</div>
-      <div
-        className={`mt-1 text-2xl font-semibold ${emphasis ? '' : ''}`}
-        style={emphasis ? { color: 'var(--good-ink)' } : undefined}
-      >
+      <div className="t-eyebrow">{label}</div>
+      <div className="t-figure mt-1" style={emphasis ? { color: 'var(--good-ink)' } : undefined}>
         {value}
       </div>
       {hint && <div className="muted mt-1 text-xs">{hint}</div>}
@@ -65,10 +67,10 @@ export function Section({
   description?: ReactNode;
 }) {
   return (
-    <section className="card min-w-0 p-4" aria-label={title}>
+    <section className="card min-w-0 p-4 md:p-5" aria-label={title}>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold">{title}</h2>
+        <div className="min-w-0">
+          <h2 className="t-section">{title}</h2>
           {description && <p className="muted mt-0.5 text-sm">{description}</p>}
         </div>
         {actions}
@@ -82,13 +84,22 @@ export function Empty({
   title,
   children,
   action,
+  icon,
 }: {
   title: string;
   children?: ReactNode;
   action?: ReactNode;
+  icon?: IconName;
 }) {
   return (
     <div className="card flex flex-col items-center gap-2 p-10 text-center">
+      <span
+        className="mb-1 grid h-12 w-12 place-items-center rounded-full"
+        style={{ background: 'var(--surface-2)', color: 'var(--ink-2)' }}
+        aria-hidden="true"
+      >
+        <Icon name={icon ?? 'folder'} size={22} />
+      </span>
       <div className="text-lg font-semibold">{title}</div>
       {children && <div className="muted max-w-lg text-sm">{children}</div>}
       {action}
@@ -111,15 +122,25 @@ export function Notice({
         : tone === 'success'
           ? 'var(--good)'
           : 'var(--accent)';
-  const icon = tone === 'error' ? '✗' : tone === 'warning' ? '!' : tone === 'success' ? '✓' : 'i';
+  const icon: IconName =
+    tone === 'error'
+      ? 'x'
+      : tone === 'warning'
+        ? 'warning'
+        : tone === 'success'
+          ? 'checkCircle'
+          : 'info';
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className="card flex gap-3 p-3 text-sm"
-      style={{ borderInlineStart: `4px solid ${color}` }}
+      className="flex gap-2.5 rounded-[var(--r)] border p-3 text-sm"
+      style={{
+        borderColor: `color-mix(in srgb, ${color} 40%, var(--hair))`,
+        background: `color-mix(in srgb, ${color} 7%, var(--surface))`,
+      }}
     >
-      <span aria-hidden="true" className="font-bold" style={{ color }}>
-        {icon}
+      <span className="mt-0.5 shrink-0" style={{ color }}>
+        <Icon name={icon} size={16} />
       </span>
       <div className="min-w-0 flex-1">{children}</div>
     </div>
@@ -141,7 +162,12 @@ export function Modal({
   wide = false,
   describedBy,
   testId,
+  variant = 'dialog',
+  subtitle,
 }: {
+  /** `drawer` docks the dialog to the inline-end edge (item details). */
+  variant?: 'dialog' | 'drawer';
+  subtitle?: ReactNode;
   open: boolean;
   onClose: () => void;
   title: string;
@@ -182,28 +208,39 @@ export function Modal({
       aria-labelledby={titleId}
       aria-describedby={describedBy}
       data-testid={testId}
-      className={`card m-auto p-0 ${wide ? 'w-[min(860px,94vw)]' : 'w-[min(640px,92vw)]'}`}
+      className={
+        variant === 'drawer'
+          ? `card drawer p-0 ${wide ? 'drawer-wide' : ''}`
+          : `card m-auto p-0 ${wide ? 'w-[min(860px,94vw)]' : 'w-[min(640px,92vw)]'}`
+      }
       style={{ color: 'var(--ink)' }}
     >
       <div
-        className="flex items-center justify-between gap-3 border-b p-4"
+        className="flex shrink-0 items-start justify-between gap-3 border-b px-5 py-4"
         style={{ borderColor: 'var(--hair)' }}
       >
-        <h2 id={titleId} className="text-base font-semibold">
-          {title}
-        </h2>
+        <div className="min-w-0">
+          <h2 id={titleId} className="t-section break-words">
+            {title}
+          </h2>
+          {open && subtitle && <div className="muted mt-0.5 text-xs">{subtitle}</div>}
+        </div>
         {!locked && (
-          <button className="btn" onClick={onClose} aria-label={t('common.closeDialog')}>
-            ✕
+          <button className="icon-btn -me-2" onClick={onClose} aria-label={t('common.closeDialog')}>
+            <Icon name="x" />
           </button>
         )}
       </div>
       {/* Closed dialogs render no content: nothing hidden stays in the page or its searches. */}
-      <div className="max-h-[68vh] overflow-auto p-4 text-sm">{open && children}</div>
+      <div
+        className={`overflow-auto p-5 text-sm ${variant === 'drawer' ? 'min-h-0 flex-1' : 'max-h-[68vh]'}`}
+      >
+        {open && children}
+      </div>
       {open && footer && (
         <div
-          className="flex flex-wrap justify-end gap-2 border-t p-4"
-          style={{ borderColor: 'var(--hair)' }}
+          className="flex shrink-0 flex-wrap justify-end gap-2 border-t px-5 py-3"
+          style={{ borderColor: 'var(--hair)', background: 'var(--surface-2)' }}
         >
           {footer}
         </div>
@@ -236,13 +273,197 @@ export function ProgressBar({ indeterminate, value }: { indeterminate?: boolean;
 export function Tip({ text }: { text: string }) {
   return (
     <span
-      className="muted ms-1 cursor-help text-xs"
+      className="subtle ms-1 inline-flex cursor-help align-middle"
       title={text}
       aria-label={text}
       role="note"
       tabIndex={0}
     >
-      ⓘ
+      <Icon name="info" size={13} />
     </span>
+  );
+}
+
+/* ─── Shell-level primitives ──────────────────────────────────────────────── */
+
+const ACTIONS_ID = 'page-actions';
+
+/**
+ * A page's primary actions, shown in the shared page header (top end). Rendered through a
+ * portal so every page has its actions in the same place.
+ */
+export function PageActions({ children }: { children: ReactNode }) {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useEffect(() => setEl(document.getElementById(ACTIONS_ID)), []);
+  return el ? createPortal(children, el) : null;
+}
+export const PAGE_ACTIONS_ID = ACTIONS_ID;
+
+const STATUS_ID = 'page-status';
+/** A one-line status shown under the page title (the Overview's scan status). */
+export function PageStatus({ children }: { children: ReactNode }) {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useEffect(() => setEl(document.getElementById(STATUS_ID)), []);
+  return el ? createPortal(children, el) : null;
+}
+export const PAGE_STATUS_ID = STATUS_ID;
+
+/** A figure tile: icon, label, value and an optional hint. */
+export function Kpi({
+  icon,
+  label,
+  value,
+  hint,
+  tone = 'accent',
+  testId,
+}: {
+  icon: IconName;
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  tone?: 'accent' | 'good' | 'warning' | 'neutral' | 'personal';
+  testId?: string;
+}) {
+  const color =
+    tone === 'good'
+      ? 'var(--good)'
+      : tone === 'warning'
+        ? 'var(--warning)'
+        : tone === 'neutral'
+          ? 'var(--ink-2)'
+          : tone === 'personal'
+            ? 'var(--cat-personal)'
+            : 'var(--accent)';
+  const ink =
+    tone === 'good' ? 'var(--good-ink)' : tone === 'accent' ? 'var(--accent-ink)' : 'var(--ink)';
+  return (
+    <div className="card kpi" data-testid={testId}>
+      <span
+        className="kpi-icon"
+        style={{ background: `color-mix(in srgb, ${color} 16%, transparent)`, color }}
+      >
+        <Icon name={icon} size={20} />
+      </span>
+      <div className="min-w-0">
+        <div className="muted line-clamp-2 text-xs font-medium">{label}</div>
+        <div className="t-figure truncate" style={{ color: ink }}>
+          {value}
+        </div>
+        {hint && <div className="subtle line-clamp-2 text-xs">{hint}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** Progressive disclosure: a quiet summary line that opens details. */
+export function Disclosure({
+  summary,
+  children,
+  defaultOpen,
+  className = '',
+  testId,
+}: {
+  summary: ReactNode;
+  children: ReactNode;
+  defaultOpen?: boolean;
+  className?: string;
+  testId?: string;
+}) {
+  return (
+    <details className={`disclosure ${className}`} open={defaultOpen} data-testid={testId}>
+      <summary className="text-sm font-medium">
+        <Icon name="chevron" size={14} className="chev subtle" />
+        {summary}
+      </summary>
+      <div className="mt-3">{children}</div>
+    </details>
+  );
+}
+
+/** Search box with an icon. */
+export function SearchField({
+  value,
+  onChange,
+  placeholder,
+  label,
+  className = '',
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <span className={`search-field ${className}`}>
+      <Icon name="scan" size={14} />
+      <input
+        type="search"
+        className="input w-full"
+        aria-label={label}
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </span>
+  );
+}
+
+/** Grid / list (or table / treemap) switch: icon buttons with names for screen readers. */
+export function ViewToggle<V extends string>({
+  value,
+  onChange,
+  options,
+  label,
+}: {
+  value: V;
+  onChange: (v: V) => void;
+  options: Array<{ id: V; icon: IconName; label: string }>;
+  label: string;
+}) {
+  return (
+    <div className="seg" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          aria-pressed={value === o.id}
+          onClick={() => onChange(o.id)}
+          title={o.label}
+        >
+          <Icon name={o.icon} size={14} />
+          <span className="sr-only sm:not-sr-only">{o.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A compact labelled select for toolbars (the label stays for screen readers). */
+export function ToolbarSelect({
+  label,
+  value,
+  onChange,
+  children,
+  showLabel = false,
+}: {
+  label: string;
+  value: string | number;
+  onChange: (v: string) => void;
+  children: ReactNode;
+  showLabel?: boolean;
+}) {
+  return (
+    <label className="flex items-center gap-1.5 text-xs">
+      <span className={showLabel ? 'muted' : 'sr-only'}>{label}</span>
+      <select
+        aria-label={label}
+        className="input"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {children}
+      </select>
+    </label>
   );
 }

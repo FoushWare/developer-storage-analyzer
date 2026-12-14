@@ -262,7 +262,7 @@ export function StorageSunburst({
   const center = hovered ?? focus;
   return (
     <div
-      className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,460px)_minmax(0,1fr)]"
+      className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]"
       data-testid="storage-map"
     >
       <div className="min-w-0">
@@ -358,9 +358,18 @@ export function StorageSunburst({
               style={{ cursor: path.length > 1 ? 'zoom-out' : 'default' }}
               onClick={() => path.length > 1 && setFocusId(path.at(-2)!.id)}
             />
-            <text x={C} y={C - 8} textAnchor="middle" fill="var(--ink-2)" fontSize="12">
-              {truncate(center.label, 18)}
-            </text>
+            {centerLines(center.label).map((line, i, all) => (
+              <text
+                key={i}
+                x={C}
+                y={C - 8 - (all.length - 1 - i) * 14}
+                textAnchor="middle"
+                fill="var(--ink-2)"
+                fontSize="12"
+              >
+                {line}
+              </text>
+            ))}
             <text
               x={C}
               y={C + 14}
@@ -433,18 +442,27 @@ export function StorageSunburst({
                   <button
                     className="flex w-full min-w-0 items-center gap-2 text-start"
                     onClick={() => drill(n)}
-                    aria-label={
-                      n.children?.length
-                        ? t('map.openGroup', { name: n.label })
-                        : t('common.detailsFor', { name: n.label })
-                    }
                   >
                     <span
                       aria-hidden="true"
                       className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm"
                       style={{ background: st === 'protected' ? 'var(--protected)' : n.color }}
                     />
-                    <span className="truncate text-sm font-medium">{n.label}</span>
+                    {(() => {
+                      // Visible label plus screen-reader-only words around it, so the
+                      // accessible name contains the visible text (WCAG 2.5.3).
+                      const [pre = '', post = ''] = t(
+                        n.children?.length ? 'map.openGroup' : 'common.detailsFor',
+                        { name: '\u0001' },
+                      ).split('\u0001');
+                      return (
+                        <>
+                          {pre.trim() && <span className="sr-only">{pre.trim()} </span>}
+                          <span className="truncate text-sm font-medium">{n.label}</span>
+                          {post.trim() && <span className="sr-only"> {post.trim()}</span>}
+                        </>
+                      );
+                    })()}
                     {st !== 'removable' && (
                       <span className="chip muted shrink-0">
                         {st === 'protected'
@@ -488,6 +506,20 @@ export function StorageSunburst({
       </div>
     </div>
   );
+}
+
+/** The centre label on one line, or two balanced lines when long (never cut mid-phrase). */
+function centerLines(label: string): string[] {
+  if (label.length <= 16) return [label];
+  const words = label.split(' ');
+  if (words.length < 2) return [truncate(label, 18)];
+  let best = 1;
+  let diff = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const d = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length);
+    if (d < diff) [best, diff] = [i, d];
+  }
+  return [words.slice(0, best).join(' '), words.slice(best).join(' ')].map((l) => truncate(l, 20));
 }
 
 function truncate(s: string, n: number) {

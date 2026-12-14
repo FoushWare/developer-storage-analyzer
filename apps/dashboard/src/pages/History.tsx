@@ -3,7 +3,8 @@ import type { ScanComparison } from '@dsa/contracts';
 import { api } from '../api';
 import { useStore } from '../store';
 import { bytes, duration, when } from '../format';
-import { Empty, Modal, Notice, Section } from '../components/ui';
+import { Disclosure, Empty, Kpi, Modal, Notice, PageActions, Section } from '../components/ui';
+import { Icon } from '../components/Icon';
 import { measuredLabel, recoverySummary } from '../components/Recovery';
 import { useT } from '../i18n';
 import { scanStatusLabel } from '../serverText';
@@ -70,7 +71,7 @@ export function HistoryPage() {
   const [confirm, setConfirm] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const t = useT();
-  if (!history) return <Empty title={t('history.loading')} />;
+  if (!history) return <Empty icon="history" title={t('history.loading')} />;
 
   const exportReport = async (redact: boolean) => {
     const data = await api.exportHistory(redact);
@@ -83,29 +84,75 @@ export function HistoryPage() {
     setMsg(redact ? t('history.exportedRedacted') : t('history.exported'));
   };
 
+  const real = history.cleanups.filter((c) => !c.dryRun);
+  const toTrash = real.reduce((a, c) => a + c.breakdown.movedToTrashBytes, 0);
+  const freed = real.reduce(
+    (a, c) => a + c.breakdown.deletedBytes + c.breakdown.toolCleanedBytes,
+    0,
+  );
+  const measured = real.filter((c) => c.measuredRecoveredBytes !== null);
+  const measuredSum = measured.reduce((a, c) => a + (c.measuredRecoveredBytes ?? 0), 0);
+  const latest = history.scans.at(-1);
+
   return (
     <div className="flex flex-col gap-4">
-      {msg && <Notice tone="success">{msg}</Notice>}
-      <div className="flex flex-wrap gap-2">
+      <PageActions>
         <button className="btn" onClick={() => exportReport(false)}>
+          <Icon name="download" size={14} />
           {t('history.export')}
         </button>
         <button className="btn" onClick={() => exportReport(true)}>
+          <Icon name="eyeOff" size={14} />
           {t('history.exportRedacted')}
         </button>
         <button
-          className="btn btn-danger"
+          className="btn btn-ghost"
+          style={{ color: 'var(--critical-ink)' }}
           onClick={() => setConfirm(true)}
           disabled={!history.scans.length && !history.cleanups.length}
         >
+          <Icon name="trash" size={14} />
           {t('history.deleteEllipsis')}
         </button>
+      </PageActions>
+      {msg && <Notice tone="success">{msg}</Notice>}
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Kpi
+          icon="scan"
+          label={t('history.kpiScans')}
+          value={history.scans.length}
+          hint={latest ? t('history.kpiLatest', { size: bytes(latest.allocatedBytes) }) : undefined}
+        />
+        <Kpi
+          icon="cleanup"
+          tone="neutral"
+          label={t('history.kpiCleanups')}
+          value={real.length}
+          hint={t('history.kpiDryRuns', { n: history.cleanups.length - real.length })}
+        />
+        <Kpi
+          icon="trash"
+          tone="good"
+          label={t('history.kpiEstimated')}
+          value={bytes(toTrash + freed)}
+          hint={t('history.kpiEstimatedHint', { trash: bytes(toTrash), freed: bytes(freed) })}
+        />
+        <Kpi
+          icon="activity"
+          tone="personal"
+          label={t('recovery.measured')}
+          value={measured.length ? measuredLabel(measuredSum) : '—'}
+          hint={t('recovery.measuredHint')}
+        />
       </div>
+      <Section title={t('trends.title')} description={t('trends.desc')}>
+        <TrendsPanel scans={history.scans} retentionDays={settings?.historyRetentionDays ?? null} />
+      </Section>
       <Section title={t('history.cleanups')} description={t('history.cleanupsDesc')}>
         {history.cleanups.length === 0 ? (
           <p className="muted text-sm">{t('overview.noCleanups')}</p>
         ) : (
-          <table className="data tabular">
+          <table className="data tabular" aria-label={t('history.timeline')}>
             <thead>
               <tr>
                 <th scope="col">{t('history.when')}</th>
@@ -119,20 +166,38 @@ export function HistoryPage() {
             <tbody>
               {[...history.cleanups].reverse().map((c) => (
                 <tr key={c.executionId}>
-                  <td className="whitespace-nowrap">{when(c.startedAt)}</td>
+                  <td className="whitespace-nowrap">
+                    <span className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{
+                          background: c.dryRun
+                            ? 'var(--accent)'
+                            : c.failed
+                              ? 'var(--warning)'
+                              : 'var(--good)',
+                        }}
+                      />
+                      {when(c.startedAt)}
+                    </span>
+                  </td>
                   <td>
-                    {c.dryRun
-                      ? t('status.dryRun')
-                      : c.mode === 'permanent'
-                        ? t('history.modePermanent')
-                        : c.mode === 'trash'
-                          ? t('history.modeTrash')
-                          : c.mode}
+                    <span className="chip">
+                      {c.dryRun
+                        ? t('status.dryRun')
+                        : c.mode === 'permanent'
+                          ? t('history.modePermanent')
+                          : c.mode === 'trash'
+                            ? t('history.modeTrash')
+                            : c.mode}
+                    </span>
                   </td>
                   <td>{scanStatusLabel(c.status)}</td>
                   <td>
-                    <details>
-                      <summary className="cursor-pointer">
+                    <details className="disclosure">
+                      <summary>
+                        <Icon name="chevron" size={12} className="chev subtle" />
                         {c.dryRun
                           ? t('history.checked', { n: c.actionCount })
                           : t('history.outcome', {
@@ -159,45 +224,46 @@ export function HistoryPage() {
           </table>
         )}
       </Section>
-      <Section title={t('trends.title')} description={t('trends.desc')}>
-        <TrendsPanel scans={history.scans} retentionDays={settings?.historyRetentionDays ?? null} />
-      </Section>
       <CompareScans />
-      <Section title={t('history.scans')}>
-        {history.scans.length === 0 ? (
-          <p className="muted text-sm">{t('history.noScans')}</p>
-        ) : (
-          <table className="data tabular">
-            <thead>
-              <tr>
-                <th scope="col">{t('history.when')}</th>
-                <th scope="col">{t('col.status')}</th>
-                <th scope="col">{t('history.duration')}</th>
-                <th scope="col">{t('col.items')}</th>
-                <th scope="col">{t('col.onDisk')}</th>
-                <th scope="col">{t('col.estReclaimable')}</th>
-                <th scope="col">{t('history.warnings')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...history.scans].reverse().map((s) => (
-                <tr key={s.scanId}>
-                  <td className="whitespace-nowrap">{when(s.startedAt)}</td>
-                  <td>
-                    {scanStatusLabel(s.status)}
-                    {s.partial ? ` (${t('status.partial')})` : ''}
-                  </td>
-                  <td>{duration(s.durationMs)}</td>
-                  <td>{s.candidateCount}</td>
-                  <td>{bytes(s.allocatedBytes)}</td>
-                  <td>{bytes(s.reclaimableBytes)}</td>
-                  <td>{s.warningCount}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Section>
+      <section className="card p-4 md:p-5" aria-label={t('history.scans')}>
+        <Disclosure summary={t('history.allScans', { n: history.scans.length })}>
+          {history.scans.length === 0 ? (
+            <p className="muted text-sm">{t('history.noScans')}</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="data tabular">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('history.when')}</th>
+                    <th scope="col">{t('col.status')}</th>
+                    <th scope="col">{t('history.duration')}</th>
+                    <th scope="col">{t('col.items')}</th>
+                    <th scope="col">{t('col.onDisk')}</th>
+                    <th scope="col">{t('col.estReclaimable')}</th>
+                    <th scope="col">{t('history.warnings')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...history.scans].reverse().map((s) => (
+                    <tr key={s.scanId}>
+                      <td className="whitespace-nowrap">{when(s.startedAt)}</td>
+                      <td>
+                        {scanStatusLabel(s.status)}
+                        {s.partial ? ` (${t('status.partial')})` : ''}
+                      </td>
+                      <td>{duration(s.durationMs)}</td>
+                      <td>{s.candidateCount}</td>
+                      <td>{bytes(s.allocatedBytes)}</td>
+                      <td>{bytes(s.reclaimableBytes)}</td>
+                      <td>{s.warningCount}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Disclosure>
+      </section>
       <Modal
         open={confirm}
         onClose={() => setConfirm(false)}
