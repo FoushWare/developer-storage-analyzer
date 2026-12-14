@@ -26,7 +26,7 @@ export default defineConfig({
     baseURL: process.env.DSA_SHOTS_URL,
     storageState: 'scripts/ux-shots/.state/storage.json',
     viewport: { width: 1440, height: 900 },
-    deviceScaleFactor: 1,
+    deviceScaleFactor: Number(process.env.SHOTS_DPR ?? 1),
     colorScheme: process.env.SHOTS_THEME === 'light' ? 'light' : 'dark',
     trace: 'off',
   },
