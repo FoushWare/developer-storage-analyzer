@@ -4,7 +4,24 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
-## [0.4.0-beta.1] - unreleased
+## [0.4.0-beta.2] - unreleased
+
+Fixes pages stuck on "Loading…" in 0.4.0-beta.1 and makes clear what a scan covered. Published with the npm `beta` dist-tag once approved; `latest` stays 0.3.0.
+
+### Fixed
+
+- **Pages stuck on "Loading…" with several dashboard tabs open** (#109). Every tab kept its own live-update connection, and browsers allow 6 connections to one host, so with 6 tabs the pages loaded on demand since 0.4.0 waited forever. All tabs of a browser now share one connection (one tab holds it, a hidden tab gives it up), pages are fetched in the background after the first screen, and a page that fails or takes over 10 seconds shows Retry and Reload instead of an endless "Loading…" or a blank screen. Retry downloads the page again even though browsers keep refusing a page address that failed once.
+- **Old scan details coming back** (#112): every scan gets a fresh progress panel; events from another or a finished scan are ignored. The previous results stay visible, read-only and dimmed, until the new ones replace them.
+- **Media & files said "No large media files found" when media was never scanned** (#111): it now says it has not been scanned yet, lists the folders, and offers the scan.
+
+### Added
+
+- **Scan summary** after every scan (#110): what was scanned (projects by technology, and each storage group with its items and size), what was scanned but empty, and what was not scanned and why, including media and personal files, with **Scan media & personal files too**.
+- **Rescan menu** (#110): Developer only, Media & personal, Full scan, or the Scan page for other folders and options.
+- **Include media in the automatic scan** (#110): an explicit opt-in on the summary and in Settings, off by default. Only the media scanner joins, over your media locations; personal files are never selected for you and only go to the Trash.
+- Scan progress shows the scan's steps (done, in progress, not started) and what this scan found so far; page skeletons while loading (#113).
+
+## [0.4.0-beta.1] - 2026-12-14
 
 Storage UX redesign and media management (milestone "Storage UX Redesign & Media Management"). Published with the npm `beta` dist-tag once approved; `latest` stays 0.3.0. Design notes, acceptance criteria and measurements: `docs/product/storage-ux-redesign.md`.
 

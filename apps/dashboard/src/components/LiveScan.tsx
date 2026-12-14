@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import { useDisplayPath } from '../privacy';
 import { bytes, CATEGORY_LABELS, duration } from '../format';
 import { ProgressBar } from './ui';
+import { stepStates } from '../liveScan';
 import { t, useT, type MessageKey } from '../i18n';
 
 const PHASE_KEYS: Record<string, MessageKey> = {
@@ -21,8 +22,9 @@ export const PHASES: Record<string, string> = new Proxy({} as Record<string, str
 });
 
 /**
- * Live scan progress: phase, scanner, elapsed time, running totals and the items found
- * so far. There is no percentage because the amount of work is unknown in advance.
+ * Live scan progress: what this scan covers, its steps, elapsed time, running totals and
+ * the items found so far. Every scan starts from an empty panel (#112). There is no
+ * percentage because the amount of work is unknown in advance.
  */
 export function LiveScanPanel({ compact = false }: { compact?: boolean }) {
   const { live, cancelScan } = useStore();
@@ -30,80 +32,136 @@ export function LiveScanPanel({ compact = false }: { compact?: boolean }) {
   const [now, setNow] = useState(Date.now());
   const [cancelling, setCancelling] = useState(false);
   useT(); // re-render on language change
+  const scanId = live?.scanId ?? null;
   useEffect(() => {
-    if (!live) return;
+    if (!scanId) return;
     const t = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(t);
-  }, [live]);
-  useEffect(() => {
-    if (!live) setCancelling(false);
-  }, [live]);
+  }, [scanId]);
+  // A new scan starts with a usable Cancel button.
+  useEffect(() => setCancelling(false), [scanId]);
   if (!live) return null;
   const elapsed = Math.max(live.elapsedMs, now - live.startedAt);
   const cats = Object.entries(live.byCategory)
     .map(([k, v]) => ({ cat: k as Category, ...v! }))
     .sort((a, b) => b.bytes - a.bytes);
   const max = Math.max(1, ...cats.map((c) => c.bytes));
+  const steps = stepStates(live);
+  const stepLabel = {
+    done: t('live.stepDone'),
+    current: t('live.stepCurrent'),
+    todo: t('live.stepTodo'),
+  };
   return (
-    <div className="flex flex-col gap-3" aria-live="polite" data-testid="live-scan">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <ProgressBar indeterminate />
+    <div
+      className="flex flex-col gap-3"
+      aria-live="polite"
+      data-testid="live-scan"
+      data-scan-id={live.scanId}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <div className="font-semibold" data-testid="live-title">
+            {t(`live.title.${live.kind}` as MessageKey)}
+          </div>
+          <div className="muted text-xs">{t('live.readOnlyNote')}</div>
+        </div>
+        <button
+          className="btn btn-danger"
+          disabled={cancelling || live.status === 'finishing'}
+          onClick={async () => {
+            setCancelling(true);
+            await cancelScan();
+          }}
+        >
+          {cancelling ? t('live.cancelling') : t('live.cancel')}
+        </button>
       </div>
-      <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-5">
-        <div>
-          <dt className="muted text-xs uppercase">{t('live.phase')}</dt>
-          <dd>{(live.phase && PHASES[live.phase]) || t('phase.starting')}</dd>
+      <ProgressBar indeterminate />
+      <div className="grid gap-4 md:grid-cols-2">
+        <ol
+          className="flex flex-col gap-1 text-sm"
+          aria-label={t('live.steps')}
+          data-testid="live-steps"
+        >
+          {steps.map((s) => (
+            <li
+              key={s.phase}
+              data-state={s.state}
+              className={`flex items-center gap-2 ${s.state === 'current' ? 'font-semibold' : ''}`}
+              style={s.state === 'todo' ? { opacity: 0.6 } : undefined}
+            >
+              <span
+                aria-hidden="true"
+                className="inline-block w-4 text-center"
+                style={{
+                  color:
+                    s.state === 'done'
+                      ? 'var(--good)'
+                      : s.state === 'current'
+                        ? 'var(--accent)'
+                        : 'var(--ink-2)',
+                }}
+              >
+                {s.state === 'done' ? '✓' : s.state === 'current' ? '●' : '○'}
+              </span>
+              <span>{PHASES[s.phase]}</span>
+              <span className="sr-only">({stepLabel[s.state]})</span>
+            </li>
+          ))}
+        </ol>
+        <div className="flex flex-col gap-2">
+          <div className="muted text-xs uppercase">{t('live.thisScan')}</div>
+          <div className="tabular text-2xl font-semibold" data-testid="live-found">
+            {bytes(live.bytesFound)}
+          </div>
+          <dl className="grid grid-cols-2 gap-2 text-sm">
+            <div>
+              <dt className="muted text-xs">{t('live.elapsed')}</dt>
+              <dd className="tabular">{duration(elapsed)}</dd>
+            </div>
+            <div>
+              <dt className="muted text-xs">{t('live.foldersItems')}</dt>
+              <dd className="tabular">
+                {live.directoriesVisited.toLocaleString()} · {live.candidatesFound}
+              </dd>
+            </div>
+          </dl>
+          {cats.length > 0 && (
+            <ul className="flex flex-col gap-1.5" aria-label={t('live.byCategory')}>
+              {cats.slice(0, compact ? 5 : 8).map((c) => (
+                <li
+                  key={c.cat}
+                  className="grid grid-cols-[130px_1fr_90px] items-center gap-2 text-sm"
+                >
+                  <span className="truncate">{CATEGORY_LABELS[c.cat] ?? c.cat}</span>
+                  <span className="h-2 rounded" style={{ background: 'var(--surface-2)' }}>
+                    <span
+                      className="block h-2 rounded"
+                      style={{
+                        width: `${(c.bytes / max) * 100}%`,
+                        minWidth: c.bytes ? 4 : 0,
+                        background: 'var(--series-1)',
+                      }}
+                    />
+                  </span>
+                  <span className="tabular text-end">
+                    {bytes(c.bytes)} <span className="muted">({c.count})</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-        <div>
-          <dt className="muted text-xs uppercase">{t('live.currentScanner')}</dt>
-          <dd>{live.currentScanner ?? '—'}</dd>
-        </div>
-        <div>
-          <dt className="muted text-xs uppercase">{t('live.elapsed')}</dt>
-          <dd className="tabular">{duration(elapsed)}</dd>
-        </div>
-        <div>
-          <dt className="muted text-xs uppercase">{t('live.foldersItems')}</dt>
-          <dd className="tabular">
-            {live.directoriesVisited.toLocaleString()} · {live.candidatesFound}
-          </dd>
-        </div>
-        <div>
-          <dt className="muted text-xs uppercase">{t('live.foundSoFar')}</dt>
-          <dd className="tabular font-semibold">{bytes(live.bytesFound)}</dd>
-        </div>
-      </dl>
-      <p className="muted text-xs">{t('live.readOnlyNote')}</p>
+      </div>
       {live.currentPath && !compact && (
         <p className="muted truncate text-xs" title={dp(live.currentPath)}>
           {dp(live.currentPath)}
         </p>
       )}
-      {cats.length > 0 && (
-        <ul className="flex flex-col gap-1.5" aria-label={t('live.byCategory')}>
-          {cats.slice(0, compact ? 5 : 10).map((c) => (
-            <li key={c.cat} className="grid grid-cols-[150px_1fr_90px] items-center gap-2 text-sm">
-              <span className="truncate">{CATEGORY_LABELS[c.cat] ?? c.cat}</span>
-              <span className="h-2 rounded" style={{ background: 'var(--surface-2)' }}>
-                <span
-                  className="block h-2 rounded"
-                  style={{
-                    width: `${(c.bytes / max) * 100}%`,
-                    minWidth: c.bytes ? 4 : 0,
-                    background: 'var(--series-1)',
-                  }}
-                />
-              </span>
-              <span className="tabular text-end">
-                {bytes(c.bytes)} <span className="muted">({c.count})</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
       {live.recent.length > 0 && !compact && (
-        <div>
-          <h3 className="text-sm font-semibold">{t('live.recent')}</h3>
+        <details>
+          <summary className="cursor-pointer text-sm">{t('live.recent')}</summary>
           <ul className="muted text-sm">
             {live.recent.map((r, i) => (
               <li key={i}>
@@ -111,7 +169,7 @@ export function LiveScanPanel({ compact = false }: { compact?: boolean }) {
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       )}
       {live.warnings.length > 0 && (
         <details>
@@ -127,19 +185,7 @@ export function LiveScanPanel({ compact = false }: { compact?: boolean }) {
           </ul>
         </details>
       )}
-      <div>
-        <button
-          className="btn btn-danger"
-          disabled={cancelling || live.status === 'finishing'}
-          onClick={async () => {
-            setCancelling(true);
-            await cancelScan();
-          }}
-        >
-          {cancelling ? t('live.cancelling') : t('live.cancel')}
-        </button>
-        <span className="muted ms-2 text-xs">{t('live.cancelNote')}</span>
-      </div>
+      <p className="muted text-xs">{t('live.cancelNote')}</p>
     </div>
   );
 }

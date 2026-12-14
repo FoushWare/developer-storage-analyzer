@@ -128,7 +128,7 @@ Risk is a judgement about regeneration cost, not a promise. Nothing here is "alw
 
 ### 1. Scan automatically when the dashboard opens
 
-`dsa dashboard` starts one read-only scan of your project folders and the standard developer cache locations. Progress is shown as activity, not an invented percentage, and you can cancel and keep a partial result. Personal-file scanners never run automatically.
+`dsa dashboard` starts one read-only scan of your project folders and the standard developer cache locations. Progress is shown as activity, not an invented percentage, and you can cancel and keep a partial result. Personal-file scanners never run automatically, unless you turn on **Include media in the automatic scan** (off by default). After each scan, a summary says what was scanned, what was scanned but empty, and what was not scanned, with a button to scan media too.
 
 ![Overview page during the automatic scan: phase “Measuring sizes”, the current scanner, elapsed time, 581.6 KB found so far, per-category bars for package manager caches, Homebrew, Rust and Cargo, Python and AI tools, a “Recently found” list and a Cancel scan button.](docs/images/readme/01-auto-scan.webp)
 

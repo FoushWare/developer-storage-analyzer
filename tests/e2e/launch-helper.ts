@@ -12,9 +12,13 @@ export interface Dashboard {
 }
 
 /** A separate fixture dashboard with default settings (scan on launch on). */
-export async function startDashboard(args: string[] = []): Promise<Dashboard> {
+export async function startDashboard(
+  args: string[] = [],
+  prepare?: (fx: Fixture) => Promise<void>,
+): Promise<Dashboard> {
   const fx = await createFixture();
   await populateStandardFixture(fx);
+  await prepare?.(fx);
   const cli = path.resolve('dist/package/dist/cli.js');
   const child: ChildProcess = spawn(
     process.execPath,

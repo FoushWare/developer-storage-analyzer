@@ -84,6 +84,40 @@ describe('scan on launch', () => {
     expect(personal?.candidateCount ?? 0).toBe(0);
   });
 
+  it('lists media only when the user opted in, and never selects personal files (#110)', async () => {
+    await write(path.join(fx.home, 'Downloads', 'big.dmg'), 12_000_000); // installers: 10 MB floor
+    await app.updateSettings({ enabledScanners: ['device-backups', 'browser-caches'] });
+    expect((await app.getSettings()).autoScanIncludeMedia).toBe(false); // off by default
+    await app.updateSettings({ autoScanIncludeMedia: true });
+    const s = await app.autoScan();
+    expect(s.personalScannersIncluded).toBe(true);
+    await waitDone();
+    expect((await app.autoScan()).personalScannersIncluded).toBe(true); // joined tabs say so too
+    const scan = (await app.getLastScan())!;
+    expect(scan.mode).toBe('full');
+    const media = scan.candidates.filter((c) => c.personalData);
+    expect(media.some((c) => c.path?.endsWith('big.dmg'))).toBe(true);
+    // Personal files are never recommended (so never preselected); Trash-only is in media.test.ts.
+    for (const c of media) expect(c.recommendation?.recommended ?? false).toBe(false);
+    // Only the media scanner joins the launch scan: other opt-in scanners stay out.
+    for (const id of ['device-backups', 'browser-caches'])
+      expect(scan.scanners.find((x) => x.id === id)?.status ?? 'disabled').not.toBe('ok');
+    expect(scan.candidates.some((c) => c.category === 'node')).toBe(true);
+  });
+
+  it('a full rescan with the launch scope adds the media locations (#110)', async () => {
+    await write(path.join(fx.home, 'Downloads', 'big.dmg'), 12_000_000); // installers: 10 MB floor
+    const roots = await app.launchRoots();
+    const { done } = await app.startScan({}, { launch: { roots, media: true } });
+    const scan = await done;
+    expect(scan.mode).toBe('full');
+    expect(scan.roots).toEqual(roots);
+    expect(scan.candidates.some((c) => c.path?.endsWith('big.dmg') && c.personalData)).toBe(true);
+    const dev = await (await app.startScan({}, { launch: { roots } })).done;
+    expect(dev.mode).toBe('developer');
+    expect(dev.candidates.some((c) => c.personalData)).toBe(false);
+  });
+
   it('never starts cleanup and never runs native tools to clean', async () => {
     await app.autoScan();
     await waitDone();

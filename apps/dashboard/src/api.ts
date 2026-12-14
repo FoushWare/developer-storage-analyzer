@@ -19,6 +19,7 @@ import type {
   DiskUsage,
   BrowseResult,
   MeasureResult,
+  ScanEvent,
 } from '@dsa/contracts';
 
 export interface SessionInfo {
@@ -89,7 +90,9 @@ export const api = {
   cancelScan: () => request<{ cancelled: boolean }>('POST', '/api/scans/cancel', {}),
   /** The scan still in progress (null once it has finished, even while it is saving). */
   activeScan: () =>
-    request<{ active: { scanId: string; startedAt: string } | null }>('GET', '/api/scans/active'),
+    request<{
+      active: { scanId: string; startedAt: string; events?: ScanEvent[] } | null;
+    }>('GET', '/api/scans/active'),
   latestScan: async () => {
     try {
       return await request<ScanResult>('GET', '/api/scans/latest');

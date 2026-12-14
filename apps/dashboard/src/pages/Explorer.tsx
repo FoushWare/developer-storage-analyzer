@@ -3,6 +3,7 @@ import { CandidateDetails } from '../components/CandidateDetails';
 import { useMemo, useState } from 'react';
 import type { Candidate, RiskLevel } from '@dsa/contracts';
 import { useStore } from '../store';
+import { LiveScanPanel } from '../components/LiveScan';
 import { useDisplayPath } from '../privacy';
 import { DEVELOPER_CATEGORIES, bytes, CATEGORY_LABELS, RISKS, sizeLabel } from '../format';
 import { Empty, RiskBadge, Section } from '../components/ui';
@@ -70,7 +71,7 @@ function CandidatesView({
   go: (p: string) => void;
   onDetails: (c: Candidate) => void;
 }) {
-  const { scan, selection, toggle, setSelection, originOf } = useStore();
+  const { scan, selection, toggle, setSelection, originOf, live } = useStore();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
   const [risk, setRisk] = useState('');
@@ -125,6 +126,13 @@ function CandidatesView({
       .sort((a, b) => total(b.items) - total(a.items));
   }, [rows, group, t]);
 
+  if (!scan && live)
+    return (
+      <section className="card flex flex-col gap-3 p-4" aria-label={t('page.scanRunning')}>
+        <p className="muted text-sm">{t('page.scanRunning')}</p>
+        <LiveScanPanel compact />
+      </section>
+    );
   if (!scan)
     return (
       <Empty
