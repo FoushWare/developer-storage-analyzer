@@ -142,6 +142,14 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 - **Release prep (merge approved 2026-12-14):** version 0.4.0-beta.1, `publishConfig.tag = beta`, CHANGELOG section, [release notes](release/v0.4.0-beta.1-notes.md). No code change after the Mac-tested commit.
 - **Gates:** publish, tag and milestone close still need the maintainer's separate approval. `latest` stays 0.3.0.
 
+## Loading fix and scan UX: 0.4.0-beta.2 (label `release:0.4.0-beta.2`)
+
+- **Baseline:** `master` `a347749` (0.4.0-beta.1, published). Branch `claude/project-thread-c6w8qn`.
+- **Root cause of #109** (reproduced on the published tarball): one never-ending EventSource per tab + the browser's 6-connections-per-host limit; with 6 tabs, lazy page chunks (new in 0.4.0) waited forever. Tests missed it because every E2E and Mac run used one tab per browser context.
+- **Scope:** #109 shared live-update connection (Web Locks + BroadcastChannel, hidden tabs release it), background page warm-up, page boundary with Retry/Reload; #110 scan summary, Rescan menu, opt-in `autoScanIncludeMedia`; #111 Media "not scanned yet"; #112 per-scan progress state; #113 skeletons and error states.
+- **New tests:** `tests/e2e/multi-tab.spec.ts` (8 tabs, one stream, every page in every tab; fails on 0.4.0-beta.1), `tests/e2e/scan-ux.spec.ts`, `tests/unit/live-scan.test.ts`, `tests/unit/scan-coverage.test.ts`, media opt-in in `tests/integration/auto-scan.test.ts`.
+- **Gates:** merge, publish and tag need the maintainer's separate approvals. `latest` stays 0.3.0.
+
 ## Decisions log
 
 | Date       | Decision                                                                              | Reason                                                                    |
