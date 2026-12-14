@@ -35,6 +35,8 @@ dsa --version
 dsa                                     # opens the dashboard
 ```
 
+To try the 0.4.0 beta (storage map, review dialog, Media & files page), add `@beta`: `npx developer-storage-analyzer@beta`.
+
 To build and run an unreleased version from source, see [Run locally from source](docs/local-run.md).
 
 ## Quick start

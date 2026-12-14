@@ -4,7 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // @ts-expect-error plain ES module script without type declarations
-import { checkReleasePackage, MAX_IMAGE_BYTES } from '../../scripts/check-release-package.mjs';
+import * as gate from '../../scripts/check-release-package.mjs';
+
+const { checkReleasePackage, MAX_DASHBOARD_CHUNKS, MAX_IMAGE_BYTES } = gate;
 
 /** The release workflow's gate on the exact tarball it publishes (#58). */
 
@@ -161,5 +163,19 @@ describe('release package check', () => {
   it('requires exactly one dashboard script and stylesheet', async () => {
     await fs.rm(path.join(pkg, 'dist/dashboard/assets/index-AbC123.css'));
     expect((await check()).failures.join()).toMatch(/one dashboard \.js and one \.css/);
+  });
+
+  it('accepts lazy-loaded page chunks but no other asset types', async () => {
+    await put('dist/dashboard/assets/Media-Xy_9-a.js', 'export{}');
+    await put('dist/dashboard/assets/RechartsWrapper-Q1w2e3.js', 'export{}');
+    expect((await check()).failures).toEqual([]);
+    await put('dist/dashboard/assets/Media-Xy_9-a.css', 'a{}');
+    expect((await check()).failures.join()).toMatch(/unexpected file.*Media-Xy_9-a\.css/);
+  });
+
+  it('caps the number of dashboard chunks', async () => {
+    for (let i = 0; i <= MAX_DASHBOARD_CHUNKS; i++)
+      await put(`dist/dashboard/assets/Page${i}-h${i}.js`, 'export{}');
+    expect((await check()).failures.join()).toMatch(/too many dashboard chunks/);
   });
 });

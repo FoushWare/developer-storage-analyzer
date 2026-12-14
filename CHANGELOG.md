@@ -4,7 +4,9 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
-Storage UX redesign and media management (milestone "Storage UX Redesign & Media Management", planned as 0.4.0-beta.1). Design notes, acceptance criteria and measurements: `docs/product/storage-ux-redesign.md`.
+## [0.4.0-beta.1] - unreleased
+
+Storage UX redesign and media management (milestone "Storage UX Redesign & Media Management"). Published with the npm `beta` dist-tag once approved; `latest` stays 0.3.0. Design notes, acceptance criteria and measurements: `docs/product/storage-ux-redesign.md`.
 
 ### Added
 

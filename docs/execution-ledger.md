@@ -138,8 +138,9 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 | #103 #106 | `test(e2e): review dialog, media page, storage map…`      | E2E rewritten for the dialog; duplicate search in Downloads |
 | #107      | `docs: storage UX redesign…`                              | Docs, measurements, screenshots                             |
 
-- **Verification so far:** Linux only (unit, integration, Playwright E2E with a darwin override). Not yet run on the maintainer's Mac.
-- **Gates:** no merge, publish, tag or milestone close without the maintainer's explicit approval.
+- **Mac acceptance 2026-12-14:** commit `18e514a` on the maintainer's M2 (8 GB, macOS 26.6.2): unit 364/364, E2E 39/39, pack 16/16, acceptance read-only 67 / isolation 73 / Trash sandbox 74 passed with 0 failures. Tarball SHA-256 `cd3d46f7…ab47`, identical to Linux. First-screen JS+CSS 970,113 → 466,206 B (−51.9%). Recommendation APPROVED. Evidence on #101–#107 and PR #108.
+- **Release prep (merge approved 2026-12-14):** version 0.4.0-beta.1, `publishConfig.tag = beta`, CHANGELOG section, [release notes](release/v0.4.0-beta.1-notes.md). No code change after the Mac-tested commit.
+- **Gates:** publish, tag and milestone close still need the maintainer's separate approval. `latest` stays 0.3.0.
 
 ## Decisions log
 
