@@ -33,10 +33,36 @@ const LOADERS = {
 type LazyPage = keyof typeof LOADERS;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const LAZY = {} as Record<LazyPage, LazyExoticComponent<ComponentType<any>>>;
+let retries = 0;
+/**
+ * Load a page. Browsers remember a failed module download for the page's lifetime and
+ * reject every later import of that address without asking the server again, so a
+ * retry imports the same file under a new address (?retry=N). Shared code keeps its
+ * own address, so the store and other singletons stay shared.
+ */
+async function loadPage(p: LazyPage, retry: number) {
+  try {
+    return await LOADERS[p]();
+  } catch (error) {
+    const url = /https?:\/\/\S+?\.js\b/.exec(String((error as Error)?.message ?? ''))?.[0];
+    if (!retry || !url || new URL(url).origin !== location.origin) throw error;
+    const m = (await import(/* @vite-ignore */ `${url}?retry=${retry}`)) as Record<string, unknown>;
+    const name = {
+      explorer: 'Explorer',
+      projects: 'Projects',
+      media: 'Media',
+      history: 'HistoryPage',
+      applications: 'Applications',
+      duplicates: 'Duplicates',
+      settings: 'SettingsPage',
+    }[p];
+    return { default: m[name] as ComponentType };
+  }
+}
 /** (Re)create a lazy page. React keeps a failed import for good, so Retry needs a new one. */
-const makeLazy = (p: LazyPage) =>
+const makeLazy = (p: LazyPage, retry = 0) =>
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (LAZY[p] = lazy(LOADERS[p] as () => Promise<{ default: ComponentType<any> }>));
+  (LAZY[p] = lazy(() => loadPage(p, retry) as Promise<{ default: ComponentType<any> }>));
 for (const p of Object.keys(LOADERS) as LazyPage[]) makeLazy(p);
 const isLazy = (p: string): p is LazyPage => p in LOADERS;
 
@@ -85,7 +111,7 @@ export function App() {
   const pageTitle = t(PAGES.find(([k]) => k === page)?.[1] ?? 'nav.overview');
   const [attempt, setAttempt] = useState(0);
   const retry = () => {
-    if (isLazy(page)) makeLazy(page);
+    if (isLazy(page)) makeLazy(page, ++retries);
     setAttempt((a) => a + 1);
   };
 

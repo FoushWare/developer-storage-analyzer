@@ -171,7 +171,13 @@ test('a page that fails to load shows Retry instead of a blank or endless Loadin
   await expect(problem).toContainText('This page could not be shown');
   // The rest of the dashboard keeps working.
   await expect(page.getByRole('link', { name: 'Overview' })).toBeVisible();
-  await ctx.unroute(/\/assets\/Explorer-[^/]+\.js$/);
+  // Browsers remember a failed module download and refuse that address from then on,
+  // without asking the server again (#113). Keep the old address failing, as they do,
+  // so only a Retry that fetches the code afresh can bring the page back.
+  const retried: string[] = [];
+  page.on('requestfinished', (r) => {
+    if (/\/assets\/Explorer-[^/]+\.js\?retry=\d+$/.test(r.url())) retried.push(r.url());
+  });
   await problem.getByRole('button', { name: 'Retry' }).click();
   await expect(page.getByRole('heading', { name: 'Explorer', level: 1 })).toBeVisible();
   try {
@@ -179,6 +185,7 @@ test('a page that fails to load shows Retry instead of a blank or endless Loadin
       timeout: 15_000,
     });
     await expect(page.getByTestId('page-problem')).toHaveCount(0);
+    expect(retried).toHaveLength(1);
   } catch (error) {
     // Say what the page shows instead, so a failure in CI can be traced.
     console.log(`page after Retry:\n${await page.locator('body').innerText()}\n${logs.join('\n')}`);
@@ -198,5 +205,44 @@ test('a page that takes too long offers Retry and Reload after 10 seconds', asyn
   await expect(problem).toContainText('taking longer than usual', { timeout: 15_000 });
   await expect(problem.getByRole('button', { name: 'Retry' })).toBeVisible();
   await expect(problem.getByRole('button', { name: 'Reload dashboard' })).toBeVisible();
+  await ctx.close();
+});
+
+test('Explorer and Projects show the running scan, not "No scan results", before the first result', async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({
+    baseURL: d.base,
+    storageState: d.storageState,
+    viewport: { width: 1360, height: 900 },
+  });
+  const page = await ctx.newPage();
+  // A first scan that is still running: nothing saved yet, the server reports it active.
+  const active = { scanId: 'scan_e2e_first', startedAt: new Date().toISOString() };
+  await page.route('**/api/scans/latest', (r) =>
+    r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"none"}' }),
+  );
+  await page.route('**/api/scans/active', (r) =>
+    r.fulfill({ contentType: 'application/json', body: JSON.stringify({ active }) }),
+  );
+  await page.route('**/api/events*', (r) =>
+    r.fulfill({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' },
+      body: `event: hello\ndata: ${JSON.stringify({ activeScan: active })}\n\n`,
+    }),
+  );
+  for (const [hash, heading] of [
+    ['#/explorer', 'Explorer'],
+    ['#/projects', 'Projects'],
+  ]) {
+    await page.goto(`/${hash}`);
+    await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+    await expect(
+      page.getByText('A scan is running. Results appear here when it finishes.'),
+    ).toBeVisible();
+    await expect(page.getByTestId('live-scan')).toBeVisible();
+    await expect(page.getByText('No scan results')).toHaveCount(0);
+  }
   await ctx.close();
 });

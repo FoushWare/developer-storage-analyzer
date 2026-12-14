@@ -1,6 +1,7 @@
 import { RevealButton } from '../components/RevealButton';
 import { useMemo, useState } from 'react';
 import { useStore } from '../store';
+import { LiveScanPanel } from '../components/LiveScan';
 import { useDisplayPath } from '../privacy';
 import { ago, bytes } from '../format';
 import type { Candidate } from '@dsa/contracts';
@@ -9,7 +10,7 @@ import { CandidateDetails } from './Explorer';
 import { useT } from '../i18n';
 
 export function Projects({ go }: { go: (p: string) => void }) {
-  const { scan, selection, setSelection } = useStore();
+  const { scan, selection, setSelection, live } = useStore();
   const [detail, setDetail] = useState<Candidate | null>(null);
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<'reclaimable' | 'name' | 'modified'>('reclaimable');
@@ -30,6 +31,13 @@ export function Projects({ go }: { go: (p: string) => void }) {
           : b.reclaimableBytes - a.reclaimableBytes,
     );
   }, [scan, q, sort]);
+  if (!scan && live)
+    return (
+      <section className="card flex flex-col gap-3 p-4" aria-label={t('page.scanRunning')}>
+        <p className="muted text-sm">{t('page.scanRunning')}</p>
+        <LiveScanPanel compact />
+      </section>
+    );
   if (!scan)
     return (
       <Empty

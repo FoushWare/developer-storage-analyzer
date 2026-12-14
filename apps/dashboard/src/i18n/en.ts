@@ -1025,6 +1025,7 @@ export const en = {
   'page.errorTitle': 'This page could not be shown',
   'page.errorDesc':
     'Something went wrong while loading or showing it. Nothing was changed on disk.',
+  'page.scanRunning': 'A scan is running. Results appear here when it finishes.',
   'page.retry': 'Retry',
   'page.reload': 'Reload dashboard',
   'page.errorDetail': 'Details',
