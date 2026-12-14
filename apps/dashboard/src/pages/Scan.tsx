@@ -4,18 +4,21 @@ import { api } from '../api';
 import { useStore } from '../store';
 import { useDisplayPath } from '../privacy';
 import { DEVELOPER_CATEGORIES, bytes, CATEGORY_LABELS, duration } from '../format';
-import { Notice, Section } from '../components/ui';
+import { Disclosure, Notice } from '../components/ui';
+import { Icon, type IconName } from '../components/Icon';
 import { LiveScanPanel } from '../components/LiveScan';
 import { useT, type MessageKey } from '../i18n';
 import { scanStatusLabel } from '../serverText';
 import { scannerText } from '../i18n/scanners';
 
-const MODES: Array<{ id: ScanMode; title: MessageKey; desc: MessageKey; icon: string }> = [
-  { id: 'developer', title: 'scanMode.developer', desc: 'scanMode.developerDesc', icon: '⌘' },
-  { id: 'media', title: 'scanMode.media', desc: 'scanMode.mediaDesc', icon: '▣' },
-  { id: 'full', title: 'scanMode.full', desc: 'scanMode.fullDesc', icon: '◎' },
+const MODES: Array<{ id: ScanMode; title: MessageKey; desc: MessageKey; icon: IconName }> = [
+  { id: 'developer', title: 'scanMode.developer', desc: 'scanMode.developerDesc', icon: 'projects' },
+  { id: 'media', title: 'scanMode.media', desc: 'scanMode.mediaDesc', icon: 'media' },
+  { id: 'full', title: 'scanMode.full', desc: 'scanMode.fullDesc', icon: 'layers' },
 ];
 const MODE_KEY = 'dsa-scan-mode';
+/** Every developer category the Scan page offers (Other is always part of an unfiltered scan). */
+const PICKABLE = DEVELOPER_CATEGORIES.filter((c) => c !== 'other');
 
 /** The mode asked for by another page (one time), else the last mode used here. */
 function initialMode(): ScanMode {
@@ -25,11 +28,48 @@ function initialMode(): ScanMode {
   return v === 'media' || v === 'full' ? v : 'developer';
 }
 
+function Step({
+  n,
+  title,
+  description,
+  actions,
+  children,
+  testId,
+}: {
+  n: number;
+  title: string;
+  description?: string;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+  testId?: string;
+}) {
+  return (
+    <section className="card p-4 md:p-5" aria-label={title} data-testid={testId}>
+      <div className="mb-3 flex flex-wrap items-start gap-3">
+        <span
+          aria-hidden="true"
+          className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold"
+          style={{ background: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
+        >
+          {n}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="t-section">{title}</h2>
+          {description && <p className="muted mt-0.5 text-sm">{description}</p>}
+        </div>
+        {actions}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function Scan() {
-  const { live, startScan, scan, error, settings } = useStore();
+  const { live, startScan, scan, error, settings, scanners } = useStore();
   const [roots, setRoots] = useState<string[]>([]);
   const [newRoot, setNewRoot] = useState('');
-  const [cats, setCats] = useState<string[]>([]);
+  // Every category starts ticked: what is ticked is exactly what runs (#redesign).
+  const [cats, setCats] = useState<string[]>(() => [...PICKABLE]);
   const [mode, setMode] = useState<ScanMode>(initialMode);
   const [media, setMedia] = useState<string[] | null>(null);
   const dp = useDisplayPath();
@@ -43,151 +83,267 @@ export function Scan() {
   const running = Boolean(live);
   const developer = mode !== 'media';
   const personal = mode !== 'developer';
-  const canStart = (!developer || roots.length > 0) && (!personal || (media?.length ?? 0) > 0);
+  const allCats = cats.length === PICKABLE.length;
+  const canStart =
+    (!developer || (roots.length > 0 && cats.length > 0)) &&
+    (!personal || (media?.length ?? 0) > 0);
+  // How many enabled scanners each category has (disabled ones are configured in Settings).
+  const enabledIn = (c: string) =>
+    scanners.filter(
+      (s) =>
+        s.category === c &&
+        s.supported &&
+        (s.optIn
+          ? (settings?.enabledScanners ?? []).includes(s.id)
+          : !(settings?.disabledScanners ?? []).includes(s.id)),
+    ).length;
+  const disabledScanners = scanners.filter(
+    (s) => !s.optIn && (settings?.disabledScanners ?? []).includes(s.id),
+  );
+  const start = () =>
+    startScan(developer ? roots : [], developer && !allCats ? cats : [], {
+      mode,
+      mediaRoots: personal ? (media ?? []) : undefined,
+    });
+  const blocker = !canStart
+    ? developer && roots.length === 0
+      ? t('scanPage.needFolder')
+      : developer && cats.length === 0
+        ? t('scanPage.needCategory')
+        : t('scanMode.noneChosen')
+    : null;
 
   return (
-    <div className="flex flex-col gap-4">
-      <Section title={t('scanMode.title')} description={t('scanMode.desc')}>
-        <fieldset disabled={running}>
-          <legend className="sr-only">{t('scanMode.title')}</legend>
-          <div className="grid gap-3 md:grid-cols-3" role="radiogroup" data-testid="scan-modes">
-            {MODES.map((m) => (
-              <label
-                key={m.id}
-                className="card flex cursor-pointer flex-col gap-1 p-4 text-sm"
-                data-selected={mode === m.id}
-                style={
-                  mode === m.id
-                    ? { borderColor: 'var(--accent)', boxShadow: '0 0 0 2px var(--accent)' }
-                    : undefined
-                }
-              >
-                <span className="flex items-center gap-2 font-semibold">
-                  <input
-                    type="radio"
-                    name="scan-mode"
-                    value={m.id}
-                    checked={mode === m.id}
-                    onChange={() => setMode(m.id)}
-                  />
-                  <span aria-hidden="true">{m.icon}</span>
-                  {t(m.title)}
-                </span>
-                <span className="muted">{t(m.desc)}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        {personal && <p className="muted mt-3 text-xs">{t('scanMode.personalRules')}</p>}
-      </Section>
-
-      {personal && <MediaLocations disabled={running} onChange={setMedia} />}
-
-      {developer && (
-        <Section title={t('scanPage.locations')} description={t('scanPage.locationsDesc')}>
-          <ul className="flex flex-col gap-2">
-            {roots.map((r) => (
-              <li
-                key={r}
-                className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"
-                style={{ borderColor: 'var(--hair)' }}
-              >
-                <code className="truncate" dir="ltr">
-                  {dp(r)}
-                </code>
-                <button
-                  className="btn"
-                  disabled={running}
-                  onClick={() => setRoots(roots.filter((x) => x !== r))}
-                  aria-label={t('scanPage.removeAria', { path: dp(r) })}
-                >
-                  {t('common.remove')}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <form
-            className="mt-3 flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const v = newRoot.trim();
-              if (v && !roots.includes(v)) setRoots([...roots, v]);
-              setNewRoot('');
-            }}
-          >
-            <label htmlFor="new-root" className="sr-only">
-              {t('scanPage.addLabel')}
-            </label>
-            <input
-              id="new-root"
-              className="input flex-1"
-              dir="ltr"
-              placeholder="~/Projects or /Volumes/Work/code"
-              value={newRoot}
-              onChange={(e) => setNewRoot(e.target.value)}
-              disabled={running}
-            />
-            <button className="btn" type="submit" disabled={running || !newRoot.trim()}>
-              {t('scanPage.addFolder')}
-            </button>
-          </form>
-        </Section>
-      )}
-
-      {developer && (
-        <Section title={t('scanPage.categories')} description={t('scanPage.categoriesDesc')}>
-          <fieldset
-            className="grid grid-cols-2 gap-2 text-sm md:grid-cols-3 lg:grid-cols-5"
-            disabled={running}
-          >
-            <legend className="sr-only">{t('col.category')}</legend>
-            {DEVELOPER_CATEGORIES.filter((c) => c !== 'other').map((c) => (
-              <label key={c} className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={cats.includes(c)}
-                  onChange={(e) =>
-                    setCats(e.target.checked ? [...cats, c] : cats.filter((x) => x !== c))
-                  }
-                />
-                {CATEGORY_LABELS[c]}
-              </label>
-            ))}
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="flex min-w-0 flex-col gap-4">
+        <Step n={1} title={t('scanMode.title')} description={t('scanMode.desc')}>
+          <fieldset disabled={running}>
+            <legend className="sr-only">{t('scanMode.title')}</legend>
+            <div className="grid gap-3 md:grid-cols-3" role="radiogroup" data-testid="scan-modes">
+              {MODES.map((m) => (
+                <label key={m.id} className="option-card text-sm" data-selected={mode === m.id}>
+                  <span className="flex items-center gap-2 font-semibold">
+                    <input
+                      type="radio"
+                      name="scan-mode"
+                      value={m.id}
+                      checked={mode === m.id}
+                      onChange={() => setMode(m.id)}
+                    />
+                    <Icon name={m.icon} size={16} style={{ color: 'var(--accent)' }} />
+                    {t(m.title)}
+                  </span>
+                  <span className="muted text-xs">{t(m.desc)}</span>
+                </label>
+              ))}
+            </div>
           </fieldset>
-        </Section>
-      )}
+          {personal && <p className="muted mt-3 text-xs">{t('scanMode.personalRules')}</p>}
+        </Step>
 
-      {error && <Notice tone="error">{error}</Notice>}
-
-      <Section
-        title={running ? t('scanPage.scanning') : t('scanPage.run')}
-        description={t('scanPage.readOnly')}
-        actions={
-          running ? null : (
-            <button
-              className="btn btn-primary"
-              onClick={() =>
-                startScan(developer ? roots : [], developer ? cats : [], {
-                  mode,
-                  mediaRoots: personal ? (media ?? []) : undefined,
-                })
-              }
-              disabled={!canStart}
-              data-testid="start-scan"
+        {developer && (
+          <Step n={2} title={t('scanPage.locations')} description={t('scanPage.locationsDesc')}>
+            <ul className="flex flex-col gap-1.5">
+              {roots.map((r) => (
+                <li
+                  key={r}
+                  className="panel-quiet flex items-center justify-between gap-2 px-3 py-1.5 text-sm"
+                >
+                  <Icon name="folder" size={15} className="subtle shrink-0" />
+                  <code className="min-w-0 flex-1 truncate" dir="ltr">
+                    {dp(r)}
+                  </code>
+                  <button
+                    className="icon-btn"
+                    disabled={running}
+                    onClick={() => setRoots(roots.filter((x) => x !== r))}
+                    aria-label={t('scanPage.removeAria', { path: dp(r) })}
+                    title={t('common.remove')}
+                  >
+                    <Icon name="x" size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <form
+              className="mt-2 flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const v = newRoot.trim();
+                if (v && !roots.includes(v)) setRoots([...roots, v]);
+                setNewRoot('');
+              }}
             >
-              {t('scanPage.start')}
-            </button>
-          )
-        }
-      >
-        {live ? (
-          <LiveScanPanel />
-        ) : scan ? (
-          <ScanOutcome />
-        ) : (
-          <p className="muted text-sm">{t('scanPage.none')}</p>
+              <label htmlFor="new-root" className="sr-only">
+                {t('scanPage.addLabel')}
+              </label>
+              <input
+                id="new-root"
+                className="input flex-1"
+                dir="ltr"
+                placeholder="~/Projects or /Volumes/Work/code"
+                value={newRoot}
+                onChange={(e) => setNewRoot(e.target.value)}
+                disabled={running}
+              />
+              <button className="btn" type="submit" disabled={running || !newRoot.trim()}>
+                <Icon name="plus" size={14} />
+                {t('scanPage.addFolder')}
+              </button>
+            </form>
+          </Step>
         )}
-      </Section>
+
+        {personal && (
+          <MediaLocations n={developer ? 3 : 2} disabled={running} onChange={setMedia} />
+        )}
+
+        {developer && (
+          <Step
+            n={personal ? 4 : 3}
+            title={t('scanPage.categories')}
+            description={t('scanPage.categoriesCount', {
+              n: cats.length,
+              total: PICKABLE.length,
+            })}
+            testId="scan-categories"
+            actions={
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={running || allCats}
+                  onClick={() => setCats([...PICKABLE])}
+                >
+                  {t('scanPage.selectAll')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={running || cats.length === 0}
+                  onClick={() => setCats([])}
+                >
+                  {t('scanPage.deselectAll')}
+                </button>
+              </div>
+            }
+          >
+            <fieldset
+              className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3"
+              disabled={running}
+            >
+              <legend className="sr-only">{t('col.category')}</legend>
+              {PICKABLE.map((c) => {
+                const n = enabledIn(c);
+                return (
+                  <label key={c} className="check-tile">
+                    <input
+                      type="checkbox"
+                      checked={cats.includes(c)}
+                      onChange={(e) =>
+                        setCats(e.target.checked ? [...cats, c] : cats.filter((x) => x !== c))
+                      }
+                    />
+                    <span className="min-w-0 flex-1 truncate">{CATEGORY_LABELS[c]}</span>
+                    {scanners.length > 0 && n === 0 && (
+                      <span className="subtle text-xs">{t('scanPage.noneEnabled')}</span>
+                    )}
+                  </label>
+                );
+              })}
+            </fieldset>
+            {cats.length === 0 && (
+              <p className="mt-2 text-xs" style={{ color: 'var(--warning-ink)' }} role="status">
+                {t('scanPage.needCategory')}
+              </p>
+            )}
+            <Disclosure summary={t('scanPage.advanced')} className="mt-4" testId="scan-advanced">
+              <p className="muted text-sm">{t('scanPage.advancedDesc')}</p>
+              {disabledScanners.length > 0 ? (
+                <p className="mt-2 text-sm">
+                  {t('scanPage.disabledList', {
+                    list: disabledScanners
+                      .map((s) => scannerText(s).name)
+                      .join(t('common.listSep')),
+                  })}
+                </p>
+              ) : (
+                <p className="mt-2 text-sm">{t('scanPage.allEnabled')}</p>
+              )}
+              <a className="linklike mt-2 inline-flex items-center gap-1 text-sm" href="#/settings">
+                {t('scanPage.configure')}
+                <Icon name="arrowRight" size={13} className="rtl:-scale-x-100" />
+              </a>
+            </Disclosure>
+          </Step>
+        )}
+      </div>
+
+      <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-0">
+        {error && <Notice tone="error">{error}</Notice>}
+        <section
+          className="card flex flex-col gap-3 p-4 md:p-5"
+          aria-label={running ? t('scanPage.scanning') : t('scanPage.run')}
+        >
+          <h2 className="t-section">{running ? t('scanPage.scanning') : t('scanPage.run')}</h2>
+          {live ? (
+            <LiveScanPanel compact />
+          ) : (
+            <>
+              <ul className="flex flex-col gap-1.5 text-sm" data-testid="scan-plan">
+                <li className="flex items-center gap-2">
+                  <Icon name={MODES.find((m) => m.id === mode)!.icon} size={15} className="subtle" />
+                  {t(MODES.find((m) => m.id === mode)!.title)}
+                </li>
+                {developer && (
+                  <li className="flex items-center gap-2">
+                    <Icon name="folder" size={15} className="subtle" />
+                    {t('scanPage.planFolders', { count: roots.length })}
+                  </li>
+                )}
+                {developer && (
+                  <li className="flex items-center gap-2">
+                    <Icon name="list" size={15} className="subtle" />
+                    {allCats
+                      ? t('scanPage.planAllCategories')
+                      : t('scanPage.planCategories', { count: cats.length })}
+                  </li>
+                )}
+                {personal && (
+                  <li className="flex items-center gap-2">
+                    <Icon name="media" size={15} className="subtle" />
+                    {t('scanPage.planMedia', { count: media?.length ?? 0 })}
+                  </li>
+                )}
+              </ul>
+              <button
+                className="btn btn-primary btn-lg w-full"
+                onClick={start}
+                disabled={!canStart}
+                data-testid="start-scan"
+              >
+                <Icon name="scan" size={15} />
+                {t('scanPage.start')}
+              </button>
+              {blocker && (
+                <p className="text-xs" style={{ color: 'var(--warning-ink)' }}>
+                  {blocker}
+                </p>
+              )}
+              <p className="subtle flex items-center gap-1.5 text-xs">
+                <Icon name="lock" size={13} />
+                {t('scanPage.readOnly')}
+              </p>
+            </>
+          )}
+        </section>
+        {!live && (
+          <section className="card p-4 md:p-5" aria-label={t('scanPage.lastScan')}>
+            <h2 className="t-section mb-3">{t('scanPage.lastScan')}</h2>
+            {scan ? <ScanOutcome /> : <p className="muted text-sm">{t('scanPage.none')}</p>}
+          </section>
+        )}
+      </aside>
     </div>
   );
 }
@@ -198,9 +354,11 @@ export function Scan() {
  * Settings so the next scan (and the CLI `--mode media`) uses the same folders.
  */
 function MediaLocations({
+  n,
   disabled,
   onChange,
 }: {
+  n: number;
   disabled: boolean;
   onChange: (roots: string[]) => void;
 }) {
@@ -252,11 +410,12 @@ function MediaLocations({
   };
 
   return (
-    <Section
+    <Step
+      n={n}
       title={t('scanMode.locations')}
       description={t('scanMode.locationsDesc')}
       actions={
-        <button className="btn" onClick={save} disabled={disabled}>
+        <button className="btn btn-sm" onClick={save} disabled={disabled}>
           {saved ? t('scanMode.saved') : t('scanMode.save')}
         </button>
       }
@@ -266,10 +425,7 @@ function MediaLocations({
         <ul className="grid gap-2 md:grid-cols-2" data-testid="media-locations">
           {suggestions.map((p) => (
             <li key={p}>
-              <label
-                className="flex items-center gap-2 rounded-lg border px-3 py-2"
-                style={{ borderColor: 'var(--hair)' }}
-              >
+              <label className="check-tile">
                 <input
                   type="checkbox"
                   checked={chosen.includes(p)}
@@ -309,7 +465,7 @@ function MediaLocations({
         {problem && <Notice tone="warning">{problem}</Notice>}
         {chosen.length === 0 && <p className="muted text-xs">{t('scanMode.noneChosen')}</p>}
       </fieldset>
-    </Section>
+    </Step>
   );
 }
 
@@ -350,6 +506,7 @@ function ScanOutcome() {
           {t('scanPage.errors')} {errors.map((e) => `${e.name}: ${e.message}`).join('; ')}
         </Notice>
       )}
+      <Disclosure summary={t('scanPage.scannerStatus')} testId="scanner-status">
       <table className="data">
         <caption className="sr-only">{t('scanPage.scannerStatus')}</caption>
         <thead>
@@ -371,6 +528,7 @@ function ScanOutcome() {
           ))}
         </tbody>
       </table>
+      </Disclosure>
     </div>
   );
 }

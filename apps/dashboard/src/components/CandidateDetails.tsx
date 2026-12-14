@@ -22,6 +22,8 @@ export function CandidateDetails({
   const t = useT();
   return (
     <Modal
+      variant="drawer"
+      subtitle={c ? CATEGORY_LABELS[c.category] : undefined}
       open={Boolean(c)}
       onClose={() => {
         setMsg(null);

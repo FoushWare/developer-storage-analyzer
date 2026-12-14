@@ -5,8 +5,23 @@ import type { Candidate, RiskLevel } from '@dsa/contracts';
 import { useStore } from '../store';
 import { LiveScanPanel } from '../components/LiveScan';
 import { useDisplayPath } from '../privacy';
-import { DEVELOPER_CATEGORIES, bytes, CATEGORY_LABELS, RISKS, sizeLabel } from '../format';
-import { Empty, RiskBadge, Section } from '../components/ui';
+import {
+  DEVELOPER_CATEGORIES,
+  bytes,
+  CATEGORY_LABELS,
+  familyOf,
+  RISKS,
+  sizeLabel,
+} from '../format';
+import {
+  Empty,
+  PageActions,
+  RiskBadge,
+  SearchField,
+  ToolbarSelect,
+  ViewToggle,
+} from '../components/ui';
+import { Icon } from '../components/Icon';
 import { FileBrowser } from '../components/FileBrowser';
 import { OriginBadge, SelectionControls } from '../components/Recommended';
 import { StorageTreemap } from '../components/StorageTreemap';
@@ -36,6 +51,7 @@ export function Explorer({ go }: { go: (p: string) => void }) {
             aria-controls="panel-explorer"
             onClick={() => pick('candidates')}
           >
+            <Icon name="sparkle" size={14} />
             {t('overview.candidates')}
           </button>
           <button
@@ -45,6 +61,7 @@ export function Explorer({ go }: { go: (p: string) => void }) {
             aria-controls="panel-explorer"
             onClick={() => pick('files')}
           >
+            <Icon name="folder" size={14} />
             {t('explorer.files')}
           </button>
         </div>
@@ -146,259 +163,323 @@ function CandidatesView({
     );
 
   const selectedInView = rows.filter((r) => selection.has(r.id)).length;
+  // Category rail: every developer category that has items, with size and count.
+  const dev = scan.candidates.filter((c) => !c.personalData);
+  const catStats = DEVELOPER_CATEGORIES.map((c) => {
+    const items = dev.filter((x) => x.category === c);
+    return { c, count: items.length, size: total(items) };
+  })
+    .filter((x) => x.count > 0)
+    .sort((a, b) => b.size - a.size);
+  const activeFilters = [risk, minSize, eligibleOnly].filter(Boolean).length;
   return (
-    <div className="flex flex-col gap-4">
-      <Section
-        title={t('explorer.title')}
-        description={t('explorer.count', {
-          n: rows.length,
-          total: scan.candidates.length,
-          size: bytes(total(rows)),
-        })}
-      >
-        <div className="flex flex-wrap items-end gap-3 text-sm">
-          <label className="flex flex-col gap-1">
-            <span className="muted text-xs">{t('common.search')}</span>
-            <input
-              aria-label={t('common.search')}
-              className="input w-56"
-              type="search"
-              placeholder={t('explorer.searchPlaceholder')}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="muted text-xs">{t('col.category')}</span>
-            <select
-              aria-label={t('col.category')}
-              className="input"
-              value={cat}
-              onChange={(e) => setCat(e.target.value)}
-            >
-              <option value="">{t('common.all')}</option>
-              {DEVELOPER_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {CATEGORY_LABELS[c]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="muted text-xs">{t('col.risk')}</span>
-            <select
-              aria-label={t('col.risk')}
-              className="input"
-              value={risk}
-              onChange={(e) => setRisk(e.target.value)}
-            >
-              <option value="">{t('common.all')}</option>
-              {RISKS.map((r) => (
-                <option key={r} value={r}>
-                  {r === 'protected' ? t('risk.protected') : t(`risk.${r}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="muted text-xs">{t('explorer.minSize')}</span>
-            <select
-              aria-label={t('explorer.minSize')}
-              className="input"
-              value={minSize}
-              onChange={(e) => setMinSize(Number(e.target.value))}
-            >
-              {MIN_SIZES.map((s) => (
-                <option key={s} value={s}>
-                  {s ? `≥ ${bytes(s, 0)}` : t('explorer.any')}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="muted text-xs">{t('common.sortBy')}</span>
-            <select
-              aria-label={t('common.sortBy')}
-              className="input"
-              value={sort}
-              onChange={(e) => setSort(e.target.value as SortKey)}
-            >
-              <option value="size">{t('col.size')}</option>
-              <option value="name">{t('projects.sortName')}</option>
-              <option value="risk">{t('col.risk')}</option>
-              <option value="modified">{t('projects.sortModified')}</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="muted text-xs">{t('explorer.groupBy')}</span>
-            <select
-              aria-label={t('explorer.groupBy')}
-              className="input"
-              value={group}
-              onChange={(e) => setGroup(e.target.value as typeof group)}
-            >
-              <option value="none">{t('explorer.none')}</option>
-              <option value="category">{t('col.category')}</option>
-              <option value="project">{t('col.project')}</option>
-            </select>
-          </label>
-          <label className="flex items-center gap-2 pb-2">
-            <input
-              type="checkbox"
-              checked={eligibleOnly}
-              onChange={(e) => setEligibleOnly(e.target.checked)}
-            />{' '}
-            {t('explorer.cleanableOnly')}
-          </label>
-          <div className="seg ms-auto mb-0.5" role="group" aria-label={t('explorer.viewLabel')}>
-            <button aria-pressed={view === 'table'} onClick={() => setView('table')}>
-              {t('explorer.table')}
-            </button>
-            <button aria-pressed={view === 'treemap'} onClick={() => setView('treemap')}>
-              {t('treemap.label')}
-            </button>
-          </div>
-        </div>
-      </Section>
-
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <SelectionControls candidates={scan?.candidates ?? []} />
-        <span className="muted">{t('explorer.selectedInView', { n: selectedInView })}</span>
-        <button
-          className="btn"
-          onClick={() =>
-            setSelection([
-              ...selection,
-              ...rows.filter((r) => r.eligible && r.risk === 'low').map((r) => r.id),
-            ])
-          }
-        >
-          {t('explorer.selectLowRisk')}
-        </button>
-        <button
-          className="btn"
-          onClick={() =>
-            setSelection([...selection].filter((id) => !rows.some((r) => r.id === id)))
-          }
-        >
-          {t('explorer.clearView')}
-        </button>
+    <div className="grid items-start gap-4 lg:grid-cols-[230px_minmax(0,1fr)]">
+      <PageActions>
         <button
           className="btn btn-primary"
           disabled={selection.size === 0}
           onClick={() => go('cleanup')}
         >
           {t('explorer.reviewCleanup', { n: selection.size })}
+          <Icon name="arrowRight" size={14} className="rtl:-scale-x-100" />
         </button>
-      </div>
-
-      {view === 'treemap' ? (
-        <StorageTreemap items={rows} onDetails={setDetail} />
-      ) : rows.length === 0 ? (
-        <Empty title={t('explorer.noMatch')} />
-      ) : (
-        groups.map((g) => (
-          <section
-            key={g.key}
-            className="card relative overflow-x-auto"
-            aria-label={g.label || t('col.items')}
-          >
-            {g.label && (
-              <h3
-                className="border-b px-4 py-2 text-sm font-semibold"
-                style={{ borderColor: 'var(--hair)' }}
+      </PageActions>
+      <nav
+        aria-label={t('explorer.categories')}
+        className="card p-2 lg:sticky lg:top-0"
+        data-testid="category-rail"
+      >
+        <ul className="flex flex-row flex-wrap gap-0.5 lg:flex-col">
+          <li>
+            <button
+              className="rail-item"
+              aria-pressed={cat === ''}
+              onClick={() => setCat('')}
+            >
+              <Icon name="layers" size={15} />
+              <span className="flex-1 truncate">{t('explorer.allCategories')}</span>
+              <span className="subtle tabular text-xs">{bytes(total(dev))}</span>
+            </button>
+          </li>
+          {catStats.map((x) => (
+            <li key={x.c}>
+              <button
+                className="rail-item"
+                aria-pressed={cat === x.c}
+                onClick={() => setCat(cat === x.c ? '' : x.c)}
               >
-                {g.label}{' '}
-                <span className="muted font-normal">
-                  · {t('treemap.items', { count: g.items.length })} · {bytes(total(g.items))}
+                <span
+                  aria-hidden="true"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ background: familyOf(x.c).color }}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{CATEGORY_LABELS[x.c]}</span>
+                  <span className="subtle tabular block text-[11px] font-normal">
+                    {t('explorer.railTitle', { count: x.count, size: bytes(x.size) })}
+                  </span>
                 </span>
-              </h3>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <div className="flex min-w-0 flex-col gap-3">
+        <div className="card flex flex-col gap-3 p-3" role="search">
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchField
+              label={t('common.search')}
+              placeholder={t('explorer.searchPlaceholder')}
+              value={q}
+              onChange={setQ}
+              className="min-w-48 flex-1"
+            />
+            <ToolbarSelect label={t('col.risk')} value={risk} onChange={setRisk} showLabel>
+              <option value="">{t('common.all')}</option>
+              {RISKS.map((r) => (
+                <option key={r} value={r}>
+                  {r === 'protected' ? t('risk.protected') : t(`risk.${r}`)}
+                </option>
+              ))}
+            </ToolbarSelect>
+            <ToolbarSelect
+              label={t('explorer.minSize')}
+              value={minSize}
+              onChange={(v) => setMinSize(Number(v))}
+              showLabel
+            >
+              {MIN_SIZES.map((s) => (
+                <option key={s} value={s}>
+                  {s ? `≥ ${bytes(s, 0)}` : t('explorer.any')}
+                </option>
+              ))}
+            </ToolbarSelect>
+            <ToolbarSelect
+              label={t('common.sortBy')}
+              value={sort}
+              onChange={(v) => setSort(v as SortKey)}
+              showLabel
+            >
+              <option value="size">{t('col.size')}</option>
+              <option value="name">{t('projects.sortName')}</option>
+              <option value="risk">{t('col.risk')}</option>
+              <option value="modified">{t('projects.sortModified')}</option>
+            </ToolbarSelect>
+            <ToolbarSelect
+              label={t('explorer.groupBy')}
+              value={group}
+              onChange={(v) => setGroup(v as typeof group)}
+              showLabel
+            >
+              <option value="none">{t('explorer.none')}</option>
+              <option value="category">{t('col.category')}</option>
+              <option value="project">{t('col.project')}</option>
+            </ToolbarSelect>
+            <label className="chip cursor-pointer py-1 text-xs">
+              <input
+                type="checkbox"
+                checked={eligibleOnly}
+                onChange={(e) => setEligibleOnly(e.target.checked)}
+              />
+              {t('explorer.cleanableOnly')}
+            </label>
+            <div className="ms-auto">
+              <ViewToggle
+                label={t('explorer.viewLabel')}
+                value={view}
+                onChange={setView}
+                options={[
+                  { id: 'table', icon: 'list', label: t('explorer.table') },
+                  { id: 'treemap', icon: 'treemap', label: t('treemap.label') },
+                ]}
+              />
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+            <nav aria-label={t('explorer.breadcrumb')} className="flex items-center gap-1">
+              <button className="linklike" onClick={() => setCat('')}>
+                {t('explorer.allCategories')}
+              </button>
+              {cat && (
+                <>
+                  <Icon name="chevron" size={12} className="subtle rtl:-scale-x-100" />
+                  <span aria-current="location" className="font-medium">
+                    {CATEGORY_LABELS[cat as keyof typeof CATEGORY_LABELS]}
+                  </span>
+                </>
+              )}
+            </nav>
+            <span className="muted tabular">
+              {t('explorer.count', {
+                n: rows.length,
+                total: scan.candidates.length,
+                size: bytes(total(rows)),
+              })}
+            </span>
+            {activeFilters > 0 && (
+              <button
+                className="linklike"
+                onClick={() => {
+                  setRisk('');
+                  setMinSize(0);
+                  setEligibleOnly(false);
+                }}
+              >
+                {t('explorer.resetFilters', { n: activeFilters })}
+              </button>
             )}
-            <table className="data tabular">
-              <thead>
-                <tr>
-                  <th scope="col" className="w-8">
-                    <span className="sr-only">{t('common.select')}</span>
-                  </th>
-                  <th scope="col">{t('col.item')}</th>
-                  <th scope="col">{t('col.onDisk')}</th>
-                  <th scope="col">{t('projects.sortReclaimable')}</th>
-                  <th scope="col">{t('col.risk')}</th>
-                  <th scope="col">{t('col.modified')}</th>
-                  <th scope="col">
-                    <span className="sr-only">{t('common.details')}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {g.items.map((c) => (
-                  <tr
-                    key={c.id}
-                    className={originOf(c.id) === 'recommended' ? 'row-rec' : undefined}
-                  >
-                    <td>
-                      <input
-                        type="checkbox"
-                        aria-label={t('common.selectItem', { name: c.displayName })}
-                        checked={selection.has(c.id)}
-                        disabled={!c.eligible}
-                        onChange={(e) => toggle(c.id, e.target.checked)}
-                        title={c.eligible ? undefined : t('explorer.reportOrProtected')}
-                      />
-                    </td>
-                    <td className="max-w-[420px]">
-                      <div className="font-medium">
-                        {c.displayName}
-                        {c.personalData && (
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <SelectionControls candidates={scan?.candidates ?? []} />
+          <span className="muted text-xs">
+            {t('explorer.selectedInView', { n: selectedInView })}
+          </span>
+          <span className="ms-auto flex flex-wrap gap-1">
+            <button
+              className="btn btn-sm"
+              onClick={() =>
+                setSelection([
+                  ...selection,
+                  ...rows.filter((r) => r.eligible && r.risk === 'low').map((r) => r.id),
+                ])
+              }
+            >
+              {t('explorer.selectLowRisk')}
+            </button>
+            <button
+              className="btn btn-sm"
+              onClick={() =>
+                setSelection([...selection].filter((id) => !rows.some((r) => r.id === id)))
+              }
+            >
+              {t('explorer.clearView')}
+            </button>
+          </span>
+        </div>
+
+        {view === 'treemap' ? (
+          <div className="card p-3">
+            <StorageTreemap items={rows} onDetails={setDetail} />
+          </div>
+        ) : rows.length === 0 ? (
+          <Empty icon="filter" title={t('explorer.noMatch')} />
+        ) : (
+          groups.map((g) => (
+            <section
+              key={g.key}
+              className="card relative overflow-x-auto"
+              aria-label={g.label || t('col.items')}
+            >
+              {g.label && (
+                <h3
+                  className="border-b px-4 py-2 text-sm font-semibold"
+                  style={{ borderColor: 'var(--hair)' }}
+                >
+                  {g.label}{' '}
+                  <span className="muted font-normal">
+                    · {t('treemap.items', { count: g.items.length })} · {bytes(total(g.items))}
+                  </span>
+                </h3>
+              )}
+              <table className="data tabular">
+                <thead>
+                  <tr>
+                    <th scope="col" className="w-8">
+                      <span className="sr-only">{t('common.select')}</span>
+                    </th>
+                    <th scope="col">{t('col.item')}</th>
+                    <th scope="col" className="text-end">
+                      {t('col.onDisk')}
+                    </th>
+                    <th scope="col" className="text-end">
+                      {t('projects.sortReclaimable')}
+                    </th>
+                    <th scope="col">{t('col.risk')}</th>
+                    <th scope="col">{t('col.modified')}</th>
+                    <th scope="col">
+                      <span className="sr-only">{t('common.details')}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {g.items.map((c) => (
+                    <tr
+                      key={c.id}
+                      className={originOf(c.id) === 'recommended' ? 'row-rec' : undefined}
+                    >
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={t('common.selectItem', { name: c.displayName })}
+                          checked={selection.has(c.id)}
+                          disabled={!c.eligible}
+                          onChange={(e) => toggle(c.id, e.target.checked)}
+                          title={c.eligible ? undefined : t('explorer.reportOrProtected')}
+                        />
+                      </td>
+                      <td className="max-w-[420px]">
+                        <div className="flex items-center gap-2 font-medium">
                           <span
-                            className="ms-2 rounded border px-1 text-xs font-normal"
-                            style={{ borderColor: 'var(--hair)' }}
-                          >
-                            {t('explorer.personal')}
+                            aria-hidden="true"
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ background: familyOf(c.category).color }}
+                          />
+                          <span className="truncate">{c.displayName}</span>
+                          {c.personalData && (
+                            <span className="chip font-normal">{t('explorer.personal')}</span>
+                          )}
+                          <span className="font-normal">
+                            <OriginBadge id={c.id} />
+                          </span>
+                        </div>
+                        <div
+                          className="subtle truncate ps-4 text-xs"
+                          title={dp(c.path ?? c.resourceId ?? '')}
+                        >
+                          {c.path ? dp(c.path) : c.resourceId}
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap text-end">{sizeLabel(c)}</td>
+                      <td className="whitespace-nowrap text-end">
+                        {c.eligible ? (
+                          bytes(c.sizes.reclaimableBytes)
+                        ) : (
+                          <span className="subtle" title={t('explorer.reportOrProtected')}>
+                            —
                           </span>
                         )}
-                        <span className="ms-2 align-middle font-normal">
-                          <OriginBadge id={c.id} />
+                      </td>
+                      <td>
+                        <RiskBadge risk={c.risk} />
+                      </td>
+                      <td className="muted whitespace-nowrap text-xs">
+                        {c.modifiedAt
+                          ? new Date(c.modifiedAt).toLocaleDateString(intlLocale(currentLocale()))
+                          : '—'}
+                      </td>
+                      <td>
+                        <span className="flex items-center justify-end gap-1">
+                          <button
+                            className="btn btn-sm"
+                            onClick={() => setDetail(c)}
+                            aria-label={t('common.detailsFor', { name: c.displayName })}
+                          >
+                            {t('common.details')}
+                          </button>
+                          <RevealButton path={c.path} name={c.displayName} compact />
                         </span>
-                      </div>
-                      <div
-                        className="muted truncate text-xs"
-                        title={dp(c.path ?? c.resourceId ?? '')}
-                      >
-                        {c.path ? dp(c.path) : c.resourceId}
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap">{sizeLabel(c)}</td>
-                    <td className="whitespace-nowrap">
-                      {c.eligible ? bytes(c.sizes.reclaimableBytes) : '—'}
-                    </td>
-                    <td>
-                      <RiskBadge risk={c.risk} />
-                    </td>
-                    <td className="muted whitespace-nowrap text-xs">
-                      {c.modifiedAt
-                        ? new Date(c.modifiedAt).toLocaleDateString(intlLocale(currentLocale()))
-                        : '—'}
-                    </td>
-                    <td>
-                      <span className="flex flex-wrap items-center gap-1">
-                        <button
-                          className="btn"
-                          onClick={() => setDetail(c)}
-                          aria-label={t('common.detailsFor', { name: c.displayName })}
-                        >
-                          {t('common.details')}
-                        </button>
-                        <RevealButton path={c.path} name={c.displayName} compact />
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        ))
-      )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ))
+        )}
+      </div>
     </div>
   );
 }

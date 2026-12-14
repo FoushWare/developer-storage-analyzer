@@ -72,6 +72,7 @@ export function MediaDetails({
     <Modal
       open
       wide
+      variant="drawer"
       onClose={onClose}
       title={c.displayName}
       testId="media-details"
