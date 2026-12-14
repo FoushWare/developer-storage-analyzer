@@ -433,18 +433,27 @@ export function StorageSunburst({
                   <button
                     className="flex w-full min-w-0 items-center gap-2 text-start"
                     onClick={() => drill(n)}
-                    aria-label={
-                      n.children?.length
-                        ? t('map.openGroup', { name: n.label })
-                        : t('common.detailsFor', { name: n.label })
-                    }
                   >
                     <span
                       aria-hidden="true"
                       className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm"
                       style={{ background: st === 'protected' ? 'var(--protected)' : n.color }}
                     />
-                    <span className="truncate text-sm font-medium">{n.label}</span>
+                    {(() => {
+                      // Visible label plus screen-reader-only words around it, so the
+                      // accessible name contains the visible text (WCAG 2.5.3).
+                      const [pre = '', post = ''] = t(
+                        n.children?.length ? 'map.openGroup' : 'common.detailsFor',
+                        { name: '\u0001' },
+                      ).split('\u0001');
+                      return (
+                        <>
+                          {pre.trim() && <span className="sr-only">{pre.trim()} </span>}
+                          <span className="truncate text-sm font-medium">{n.label}</span>
+                          {post.trim() && <span className="sr-only"> {post.trim()}</span>}
+                        </>
+                      );
+                    })()}
                     {st !== 'removable' && (
                       <span className="chip muted shrink-0">
                         {st === 'protected'

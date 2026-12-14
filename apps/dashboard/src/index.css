@@ -16,12 +16,13 @@
   --sidebar: #fbfcfe;
   --ink: #141a24;
   --ink-2: #5b6575;
-  --ink-3: #6b7484;
+  --ink-3: #5f6878;
   --hair: #e2e7ef;
   --hair-strong: #cfd6e1;
   --axis: #b9c2cf;
   --accent: #1f6fe0;
   --accent-ink: #1a5cc0;
+  --accent-fill: #1f6fe0;
   --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
   --good: #0a9f2b;
   --good-ink: #08701f;
@@ -65,12 +66,13 @@
   --sidebar: #0d1422;
   --ink: #e8edf5;
   --ink-2: #9aa6b8;
-  --ink-3: #8592a6;
+  --ink-3: #97a3b6;
   --hair: #223048;
   --hair-strong: #2e3e5a;
   --axis: #3a4a64;
   --accent: #3b8cf0;
   --accent-ink: #8cbcf6;
+  --accent-fill: #2563c9;
   --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
   --good: #1fbf4a;
   --good-ink: #5fd77f;
@@ -218,12 +220,12 @@ input[type='radio'] {
     cursor: not-allowed;
   }
   .btn-primary {
-    background: var(--accent);
-    border-color: var(--accent);
+    background: var(--accent-fill);
+    border-color: var(--accent-fill);
     color: #fff;
   }
   .btn-primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 88%, #000);
+    background: color-mix(in srgb, var(--accent-fill) 88%, #000);
   }
   .btn-danger {
     background: var(--critical);

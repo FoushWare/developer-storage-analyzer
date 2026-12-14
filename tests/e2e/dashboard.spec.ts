@@ -364,7 +364,7 @@ test('storage map drills into a family and back, with the list in sync (#101)', 
     .getByTestId('map-list')
     .getByRole('button', { name: /^Open / })
     .first();
-  const name = ((await open.getAttribute('aria-label')) ?? '').replace(/^Open /, '');
+  const name = (await open.locator('span.truncate').innerText()).trim();
   await open.click();
   await expect(crumbs.locator('[aria-current="location"]')).toHaveText(name);
   await expect(map.getByRole('img').first()).toHaveAccessibleName(

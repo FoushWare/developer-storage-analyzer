@@ -54,7 +54,7 @@ export function TechBadge({ tech, size = 28 }: { tech: string; size?: number }) 
         height: size,
         fontSize: size * 0.38,
         background: `color-mix(in srgb, ${color} 20%, transparent)`,
-        color,
+        color: `color-mix(in srgb, ${color} 45%, var(--ink))`,
         border: `1px solid color-mix(in srgb, ${color} 35%, transparent)`,
       }}
       dir="ltr"
