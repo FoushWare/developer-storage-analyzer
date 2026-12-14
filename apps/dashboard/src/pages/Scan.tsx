@@ -88,10 +88,6 @@ export function Scan() {
   const running = Boolean(live);
   const developer = mode !== 'media';
   const personal = mode !== 'developer';
-  const allCats = cats.length === PICKABLE.length;
-  const canStart =
-    (!developer || (roots.length > 0 && cats.length > 0)) &&
-    (!personal || (media?.length ?? 0) > 0);
   // How many enabled scanners each category has (disabled ones are configured in Settings).
   const enabledIn = (c: string) =>
     scanners.filter(
@@ -102,18 +98,26 @@ export function Scan() {
           ? (settings?.enabledScanners ?? []).includes(s.id)
           : !(settings?.disabledScanners ?? []).includes(s.id)),
     ).length;
+  // A category whose scanners are all off in Settings is shown unticked and disabled, never
+  // as selected: ticking it would scan nothing.
+  const available = PICKABLE.filter((c) => scanners.length === 0 || enabledIn(c) > 0);
+  const effective = cats.filter((c) => (available as readonly string[]).includes(c));
+  const allCats = available.every((c) => cats.includes(c));
+  const canStart =
+    (!developer || (roots.length > 0 && effective.length > 0)) &&
+    (!personal || (media?.length ?? 0) > 0);
   const disabledScanners = scanners.filter(
     (s) => !s.optIn && (settings?.disabledScanners ?? []).includes(s.id),
   );
   const start = () =>
-    startScan(developer ? roots : [], developer && !allCats ? cats : [], {
+    startScan(developer ? roots : [], developer && !allCats ? effective : [], {
       mode,
       mediaRoots: personal ? (media ?? []) : undefined,
     });
   const blocker = !canStart
     ? developer && roots.length === 0
       ? t('scanPage.needFolder')
-      : developer && cats.length === 0
+      : developer && effective.length === 0
         ? t('scanPage.needCategory')
         : t('scanMode.noneChosen')
     : null;
@@ -208,8 +212,8 @@ export function Scan() {
             n={personal ? 4 : 3}
             title={t('scanPage.categories')}
             description={t('scanPage.categoriesCount', {
-              n: cats.length,
-              total: PICKABLE.length,
+              n: effective.length,
+              total: available.length,
             })}
             testId="scan-categories"
             actions={
@@ -225,7 +229,7 @@ export function Scan() {
                 <button
                   type="button"
                   className="btn btn-sm"
-                  disabled={running || cats.length === 0}
+                  disabled={running || effective.length === 0}
                   onClick={() => setCats([])}
                 >
                   {t('scanPage.deselectAll')}
@@ -239,25 +243,24 @@ export function Scan() {
             >
               <legend className="sr-only">{t('col.category')}</legend>
               {PICKABLE.map((c) => {
-                const n = enabledIn(c);
+                const off = !available.includes(c);
                 return (
-                  <label key={c} className="check-tile">
+                  <label key={c} className="check-tile" data-off={off || undefined}>
                     <input
                       type="checkbox"
-                      checked={cats.includes(c)}
+                      disabled={off || running}
+                      checked={!off && cats.includes(c)}
                       onChange={(e) =>
                         setCats(e.target.checked ? [...cats, c] : cats.filter((x) => x !== c))
                       }
                     />
                     <span className="min-w-0 flex-1 truncate">{CATEGORY_LABELS[c]}</span>
-                    {scanners.length > 0 && n === 0 && (
-                      <span className="subtle text-xs">{t('scanPage.noneEnabled')}</span>
-                    )}
+                    {off && <span className="subtle text-xs">{t('scanPage.noneEnabled')}</span>}
                   </label>
                 );
               })}
             </fieldset>
-            {cats.length === 0 && (
+            {effective.length === 0 && (
               <p className="mt-2 text-xs" style={{ color: 'var(--warning-ink)' }} role="status">
                 {t('scanPage.needCategory')}
               </p>
@@ -315,7 +318,7 @@ export function Scan() {
                     <Icon name="list" size={15} className="subtle" />
                     {allCats
                       ? t('scanPage.planAllCategories')
-                      : t('scanPage.planCategories', { count: cats.length })}
+                      : t('scanPage.planCategories', { count: effective.length })}
                   </li>
                 )}
                 {personal && (

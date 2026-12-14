@@ -51,6 +51,7 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
     <div className="flex flex-col gap-4">
       <ol
         className="card flex flex-wrap items-center gap-x-2 gap-y-2 p-3"
+        style={{ order: -2 }}
         aria-label={t('cleanup.steps')}
       >
         {(
@@ -279,6 +280,8 @@ export function Cleanup({ go }: { go: (p: string) => void }) {
               : t('cleanup.result', { status: scanStatusLabel(report.status) })
           }
           data-testid="cleanup-result"
+          // The outcome comes right after the steps, so it is the first thing seen.
+          style={{ order: -1 }}
         >
           <div className="flex items-center gap-3">
             <span

@@ -153,6 +153,16 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 - **Footprint (Linux, beta.1 → beta.2):** first-screen JS 466,206 → 493,543 B (+5.9 %); lazy 550,641 → 552,767 B; first page 123 → 102 ms; idle RSS 65.6 → 65.7 MB. Mac: first page median 84 ms, server ready 110 ms.
 - **Gates:** merge, publish and tag need the maintainer's separate approvals. `latest` stays 0.3.0.
 
+## Dashboard experience redesign: 0.4.0-beta.3 (milestone 10 "Dashboard Experience Redesign (0.4.0-beta.3)", label `release:0.4.0-beta.3`)
+
+- **Baseline:** `master` `513904b` (0.4.0-beta.2, published; registry tarball sha256 `38404c52…6de54b`). Branch `claude/project-thread-lyc0sv`, draft PR. Issues #115–#121.
+- **Scope:** dashboard only. Design system, app shell and all ten pages ([plan, criteria, measurements](product/dashboard-redesign.md)). No change to scanners, safety, cleanup, server API or CLI. New dev dependency `@axe-core/playwright` only.
+- **New tests:** `tests/e2e/wcag-accessibility.spec.ts` (axe, WCAG 2.1 A/AA, every page in EN/AR × dark/light; no serious or critical findings). E2E journeys updated for the new controls; new assertion that a category whose scanners are all off is never shown as selected.
+- **Linux:** format, lint, typecheck OK; unit/integration 374 + 3 skipped; E2E 57/57 (incl. 8-tab multi-tab); test:pack 15/15 on the packed tarball; release package check 41 files.
+- **Footprint (Linux, beta.2 → redesign):** first-screen JS+CSS 494,146 → 542,483 B (+9.8 %, gzip +12.1 KB); tarball +18.6 KB; idle RSS 66.3 → 66.4 MB; first page 116 → 122 ms; 10,000-file Media page unchanged (29 ms first card, 20 cards in DOM, 23.1 MB heap).
+- **Evidence:** before/after screenshots of every page (EN/AR × dark/light) and journey videos in `/mnt/project-files/reports/dashboard-redesign-0.4.0-beta.3/` (project files) and on the PR.
+- **Gates:** merge, npm publish, tag and milestone close need the maintainer's explicit approval. `latest` stays 0.3.0. Mac (M2) acceptance only with approval.
+
 ## Decisions log
 
 | Date       | Decision                                                                              | Reason                                                                    |

@@ -39,7 +39,14 @@ for (const theme of ['dark', 'light'] as const)
         await page.waitForTimeout(1200);
         const name = `${String(i + 1).padStart(2, '0')}-${p}-${locale}-${theme}`;
         await page.screenshot({ path: path.join(OUT, `${name}.png`) });
-        if (theme === 'dark' && locale === 'en')
+        if (theme === 'dark' && locale === 'en') {
+          // The app shell scrolls its content pane; let the page grow for a full capture.
+          const style = await page.addStyleTag({
+            content:
+              '.shell{height:auto!important;min-height:100dvh}.content,.content-scroll{overflow:visible!important;height:auto!important}',
+          });
           await page.screenshot({ path: path.join(OUT, `${name}-full.png`), fullPage: true });
+          await style.evaluate((el) => (el as Element).remove());
+        }
       }
     });

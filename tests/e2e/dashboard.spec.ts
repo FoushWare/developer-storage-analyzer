@@ -161,6 +161,14 @@ test('advanced discovery shows evidence scores and protects personal data', asyn
   await page.goto('/#/settings');
   await expect(page.getByText('(opt-in, off by default)')).toHaveCount(3);
   await expect(page.getByRole('checkbox', { name: /Browser caches/ })).not.toBeChecked();
+  // On Scan, a category whose scanners are all off is never shown as selected.
+  await page.goto('/#/scan');
+  const off = page.getByTestId('scan-categories').getByRole('checkbox', { name: /Browser caches/ });
+  await expect(off).toBeDisabled();
+  await expect(off).not.toBeChecked();
+  await expect(
+    page.getByTestId('scan-categories').getByRole('checkbox', { name: /Node\.js dependencies/ }),
+  ).toBeChecked();
 });
 
 test('media & personal files are opt-in, separate, never preselected and Trash-only (#104)', async ({
