@@ -39,6 +39,22 @@ export default async function setup() {
     150_000_000,
   );
   await populateMediaFixture(fx.home);
+  // Synthetic apps for the Applications page (empty bundles with an Info.plist).
+  for (const [name, id, mb] of [
+    ['Figma', 'com.figma.Desktop', 42],
+    ['Postman', 'com.postmanlabs.mac', 31],
+    ['Docker', 'com.docker.docker', 58],
+    ['Sketchbook', 'com.example.sketchbook', 12],
+    ['Old Game', 'com.example.oldgame', 26],
+    ['Notes Helper', 'com.example.noteshelper', 4],
+  ] as const) {
+    const c = path.join(fx.home, 'Applications', `${name}.app`, 'Contents');
+    await write(path.join(c, 'MacOS', name), mb * 1_000_000);
+    await fs.writeFile(
+      path.join(c, 'Info.plist'),
+      `<?xml version="1.0"?><plist><dict><key>CFBundleIdentifier</key><string>${id}</string><key>CFBundleName</key><string>${name}</string></dict></plist>`,
+    );
+  }
 
   const cli = path.resolve('dist/package/dist/cli.js');
   const child = spawn(

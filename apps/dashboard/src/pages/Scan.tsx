@@ -12,7 +12,12 @@ import { scanStatusLabel } from '../serverText';
 import { scannerText } from '../i18n/scanners';
 
 const MODES: Array<{ id: ScanMode; title: MessageKey; desc: MessageKey; icon: IconName }> = [
-  { id: 'developer', title: 'scanMode.developer', desc: 'scanMode.developerDesc', icon: 'projects' },
+  {
+    id: 'developer',
+    title: 'scanMode.developer',
+    desc: 'scanMode.developerDesc',
+    icon: 'projects',
+  },
   { id: 'media', title: 'scanMode.media', desc: 'scanMode.mediaDesc', icon: 'media' },
   { id: 'full', title: 'scanMode.full', desc: 'scanMode.fullDesc', icon: 'layers' },
 ];
@@ -292,7 +297,11 @@ export function Scan() {
             <>
               <ul className="flex flex-col gap-1.5 text-sm" data-testid="scan-plan">
                 <li className="flex items-center gap-2">
-                  <Icon name={MODES.find((m) => m.id === mode)!.icon} size={15} className="subtle" />
+                  <Icon
+                    name={MODES.find((m) => m.id === mode)!.icon}
+                    size={15}
+                    className="subtle"
+                  />
                   {t(MODES.find((m) => m.id === mode)!.title)}
                 </li>
                 {developer && (
@@ -507,27 +516,27 @@ function ScanOutcome() {
         </Notice>
       )}
       <Disclosure summary={t('scanPage.scannerStatus')} testId="scanner-status">
-      <table className="data">
-        <caption className="sr-only">{t('scanPage.scannerStatus')}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{t('col.scanner')}</th>
-            <th scope="col">{t('col.status')}</th>
-            <th scope="col">{t('col.items')}</th>
-            <th scope="col">{t('col.note')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {scan.scanners.map((s) => (
-            <tr key={s.id}>
-              <td>{scannerText({ ...s, description: '', riskPolicy: '' }).name}</td>
-              <td>{scanStatusLabel(s.status)}</td>
-              <td className="tabular">{s.candidateCount}</td>
-              <td className="muted">{s.message ?? ''}</td>
+        <table className="data">
+          <caption className="sr-only">{t('scanPage.scannerStatus')}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('col.scanner')}</th>
+              <th scope="col">{t('col.status')}</th>
+              <th scope="col">{t('col.items')}</th>
+              <th scope="col">{t('col.note')}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {scan.scanners.map((s) => (
+              <tr key={s.id}>
+                <td>{scannerText({ ...s, description: '', riskPolicy: '' }).name}</td>
+                <td>{scanStatusLabel(s.status)}</td>
+                <td className="tabular">{s.candidateCount}</td>
+                <td className="muted">{s.message ?? ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </Disclosure>
     </div>
   );

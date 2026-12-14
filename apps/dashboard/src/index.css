@@ -117,6 +117,11 @@ html[lang='ar'] body {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+/* The page container takes focus after navigation (for screen readers), without a ring. */
+#main:focus,
+#main:focus-visible {
+  outline: none;
+}
 input[type='checkbox'],
 input[type='radio'] {
   accent-color: var(--accent);

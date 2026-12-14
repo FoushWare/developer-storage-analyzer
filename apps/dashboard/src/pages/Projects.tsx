@@ -109,7 +109,9 @@ export function Projects({ go }: { go: (p: string) => void }) {
         </p>
       </div>
       <div
-        className={view === 'grid' ? 'grid gap-3 md:grid-cols-2 2xl:grid-cols-3' : 'flex flex-col gap-2'}
+        className={
+          view === 'grid' ? 'grid gap-3 md:grid-cols-2 2xl:grid-cols-3' : 'flex flex-col gap-2'
+        }
         data-testid="project-list"
         data-view={view}
       >
@@ -124,7 +126,10 @@ export function Projects({ go }: { go: (p: string) => void }) {
             { k: 'build', v: p.buildBytes, c: 'var(--cat-3)', l: t('family.build') },
             { k: 'cache', v: p.cacheBytes, c: 'var(--cat-2)', l: t('projects.caches') },
           ];
-          const sum = Math.max(1, parts.reduce((a, x) => a + x.v, 0));
+          const sum = Math.max(
+            1,
+            parts.reduce((a, x) => a + x.v, 0),
+          );
           return (
             <article
               key={p.id}

@@ -14,6 +14,7 @@ import { Cleanup } from './pages/Cleanup';
 import { Notice, PAGE_ACTIONS_ID } from './components/ui';
 import { Icon, type IconName } from './components/Icon';
 import { bytes } from './format';
+import { allowNavigation } from './navGuard';
 import { SelectionBar } from './components/SelectionBar';
 import { CleanupReview } from './components/CleanupReview';
 import { PageBoundary, PageLoading } from './components/PageState';
@@ -101,8 +102,18 @@ function usePage(): [Page, (p: string) => void] {
     return PAGES.some(([k]) => k === h) ? h : 'overview';
   };
   const [page, setPage] = useState<Page>(read);
+  const current = useRef(page);
+  current.current = page;
   useEffect(() => {
-    const fn = () => setPage(read());
+    const fn = () => {
+      const next = read();
+      if (next !== current.current && !allowNavigation(next)) {
+        // Stay on the page (unsaved changes): put the address back without a new entry.
+        history.replaceState(null, '', `#/${current.current}`);
+        return;
+      }
+      setPage(next);
+    };
     window.addEventListener('hashchange', fn);
     return () => window.removeEventListener('hashchange', fn);
   }, []);

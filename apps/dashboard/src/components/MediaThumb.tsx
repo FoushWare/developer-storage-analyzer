@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { Candidate } from '@dsa/contracts';
 import { previewTypeOf, THUMBNAIL_MAX_BYTES } from '@dsa/contracts/media';
 import { api } from '../api';
-import { MEDIA_ICON } from './mediaLabels';
+import { MEDIA_SVG } from './mediaLabels';
+import { Icon } from './Icon';
 
 /**
  * Lazy, local thumbnails (#105). Made in this browser from the loopback preview stream,
@@ -130,7 +131,7 @@ export function MediaThumb({ c, className }: { c: Candidate; className?: string 
       {src ? (
         <img src={src} alt="" className="h-full w-full object-cover" draggable={false} />
       ) : (
-        <span className="text-2xl">{c.media ? MEDIA_ICON[c.media.kind] : '◇'}</span>
+        <Icon name={c.media ? MEDIA_SVG[c.media.kind] : 'file'} size={28} strokeWidth={1.5} />
       )}
     </div>
   );

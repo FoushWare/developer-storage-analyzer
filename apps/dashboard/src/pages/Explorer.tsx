@@ -191,11 +191,7 @@ function CandidatesView({
       >
         <ul className="flex flex-row flex-wrap gap-0.5 lg:flex-col">
           <li>
-            <button
-              className="rail-item"
-              aria-pressed={cat === ''}
-              onClick={() => setCat('')}
-            >
+            <button className="rail-item" aria-pressed={cat === ''} onClick={() => setCat('')}>
               <Icon name="layers" size={15} />
               <span className="flex-1 truncate">{t('explorer.allCategories')}</span>
               <span className="subtle tabular text-xs">{bytes(total(dev))}</span>

@@ -39,7 +39,10 @@ const TECH: Record<string, [string, string]> = {
 };
 
 export function TechBadge({ tech, size = 28 }: { tech: string; size?: number }) {
-  const [mono, color] = TECH[tech] ?? [tech.slice(0, 2).replace(/^./, (c) => c.toUpperCase()), '#64748b'];
+  const [mono, color] = TECH[tech] ?? [
+    tech.slice(0, 2).replace(/^./, (c) => c.toUpperCase()),
+    '#64748b',
+  ];
   return (
     <span
       role="img"
