@@ -162,6 +162,9 @@ test('a page that fails to load shows Retry instead of a blank or endless Loadin
   const ctx = await browser.newContext({ baseURL: d.base, storageState: d.storageState });
   await ctx.route(/\/assets\/Explorer-[^/]+\.js$/, (r) => r.abort());
   const page = await ctx.newPage();
+  const logs: string[] = [];
+  page.on('console', (m) => logs.push(`${m.type()}: ${m.text().slice(0, 300)}`));
+  page.on('requestfailed', (r) => logs.push(`failed: ${r.url()} ${r.failure()?.errorText}`));
   await page.goto('/#/explorer');
   const problem = page.getByTestId('page-problem');
   await expect(problem).toBeVisible({ timeout: 15_000 });
@@ -171,8 +174,16 @@ test('a page that fails to load shows Retry instead of a blank or endless Loadin
   await ctx.unroute(/\/assets\/Explorer-[^/]+\.js$/);
   await problem.getByRole('button', { name: 'Retry' }).click();
   await expect(page.getByRole('heading', { name: 'Explorer', level: 1 })).toBeVisible();
-  await expect(page.getByTestId('page-problem')).toHaveCount(0, { timeout: 15_000 });
-  await expect(page.getByText('Cleanup candidates').first()).toBeVisible();
+  try {
+    await expect(page.getByRole('tab', { name: 'Cleanup candidates' })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('page-problem')).toHaveCount(0);
+  } catch (error) {
+    // Say what the page shows instead, so a failure in CI can be traced.
+    console.log(`page after Retry:\n${await page.locator('body').innerText()}\n${logs.join('\n')}`);
+    throw error;
+  }
   await ctx.close();
 });
 
