@@ -41,7 +41,7 @@ A name mismatch alone scores at most 35, far below the threshold. Apple (`com.ap
 
 ## Large files, archives and backups (#32)
 
-- **Large files & archives** is an **opt-in** scanner. Turn it on in Settings → Scanners, or run `dsa scan --scanner large-files`. It lists Downloads, Desktop, Documents and Movies up to four levels deep and reports installer images and archives of 100 MB or more, and other files of 500 MB or more (largest 200). Hidden folders, app and media library bundles, `node_modules` and links are skipped.
+- **Media & large files** is an **opt-in** scanner, used by the Media & Personal and Full scan modes (`dsa scan --mode media`, or the Scan page). It lists only the media locations you choose (default Downloads, Desktop, Documents and Movies; never the home folder itself, Library, the Trash or hidden folders) up to ten levels deep: media and documents from 1 MB (configurable in Settings), archives and installers from 10 MB, other files from 100 MB, largest 10,000. Hidden folders, app and media library bundles, `node_modules`, links and hard-linked files are skipped. Results appear on the **Media & files** page, Trash only, never preselected.
 - **Device backups** (`~/Library/Application Support/MobileSync/Backup`) are always protected and report-only. Their contents and device names are never read. Manage them in Finder. Listing them needs Full Disk Access; without it you get one warning explaining that.
 - **Device firmware** (`.ipsw` in `~/Library/iTunes/* Software Updates`) is medium risk and can be moved to the Trash.
 

@@ -4,6 +4,29 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+Storage UX redesign and media management (milestone "Storage UX Redesign & Media Management", planned as 0.4.0-beta.1). Design notes, acceptance criteria and measurements: `docs/product/storage-ux-redesign.md`.
+
+### Added
+
+- **Storage overview** (#101): disk capacity, used and available space next to discovered, reclaimable, selected and recovered space, and a disk bar that keeps "used, not analysed" apart from what the scan found.
+- **Interactive storage map** (#101): a sunburst of families, categories and items with breadcrumbs, a back control, hover details, a synced list and tri-state group checkboxes. Report-only and protected items are hatched or grey; groups never select personal files or high-risk items.
+- **Persistent selection bar** (#102): count, estimate, categories and personal files on every page, with Clear, a list to remove single items, and a notice when a newer scan dropped selected items.
+- **Cleanup review dialog** (#103): one dialog before every cleanup with the plan's items, estimate, categories, method (Move to Trash recommended, and why the space is freed only when the Trash is emptied), risk summary, item list, warnings and a dry run. Permanent deletion needs DELETE typed inside the dialog. Keyboard and screen-reader friendly (focus trap, Escape, focus restore), right to left in Arabic, one submit per click.
+- **Media & files** (#104, #105, #106) replaces the Personal files page: videos, screen recordings, photos, screenshots, audio, documents, archives, installers and disk images, and other large files in the folders you choose; grid and list views; search, size, format, modified, folder, duplicate and selection filters; five sorts; local previews of images, video and audio; Reveal, Open with the default app (never for installers or archives) and Copy path; exact duplicates from the duplicate search.
+- **Scan modes** (#104): Developer, Media & Personal (opt-in, only the chosen media locations) and Full, on the Scan page and as `dsa scan --mode developer|media|full`. Media locations are saved in Settings.
+- Measurement scripts: `scripts/measure-footprint.mjs`, `scripts/measure-media-ui.mjs`, and `scripts/benchmark.mjs --media N`.
+
+### Changed
+
+- The `large-files` scanner is now **Media & large files**: media and documents from 1 MB (configurable), archives and installers from 10 MB, other files from 100 MB, up to 10,000 results, ten levels deep, in the authorised media locations. Without media locations it keeps the 0.3.0 folders.
+- Cleanup no longer has an inline typed confirmation: the Cleanup page opens the review dialog.
+- Pages other than Overview, Scan and Cleanup load on first visit: the first screen downloads about half the JavaScript of 0.3.0.
+- The read-only duplicate search accepts personal media folders such as Downloads or Pictures (still never `/`, Library or system locations).
+
+### Security
+
+- Media previews stream by candidate id only, never by path, after re-checking the file (no links, same real path), with a sandboxing Content-Security-Policy, `nosniff` and byte ranges. Only image, video and audio formats are served; SVG, HTML and PDF never are. Thumbnails are made in the browser and kept in memory only.
+
 ## [0.3.0] - 2026-12-12
 
 First stable release, published under the npm `latest` dist-tag: `npx developer-storage-analyzer` and `npm install -g developer-storage-analyzer` (command `dsa`) need no tag. It contains exactly the features of 0.3.0-beta.1; no new features.
