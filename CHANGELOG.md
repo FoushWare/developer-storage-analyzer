@@ -4,9 +4,9 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
-## [0.5.0-beta.1] - candidate, not published
+## [0.5.0] - 2026-12-15
 
-Comprehensive Storage Discovery & Accuracy (milestone 11, #123–#130). Candidate for the npm `beta` dist-tag; not published. Release notes: `docs/release/v0.5.0-beta.1-notes.md`.
+Comprehensive Storage Discovery & Accuracy (milestone 11, #123–#130), published under the npm `latest` dist-tag. No change to safety rules, risk levels or cleanup. Upgrading from 0.4.0 keeps settings, history and the data folder; the automatic scan becomes the deep storage scan. Release notes: `docs/release/v0.5.0-notes.md`.
 
 ### Added
 

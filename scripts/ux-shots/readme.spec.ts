@@ -20,6 +20,30 @@ async function prepare(page: Page, locale: 'en' | 'ar', theme: 'dark' | 'light')
     { l: locale, th: theme },
   );
 }
+/**
+ * The dashboard as it looks on a Mac: the demo server runs on Linux, so the platform and the
+ * read-only access check (Extended Storage Access off, protected folders not read) are
+ * simulated in the browser. The scan results themselves are the real synthetic ones.
+ */
+async function asMac(page: Page) {
+  await page.route('**/api/session', async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), platform: 'darwin' } });
+  });
+  await page.route('**/api/access', async (route) => {
+    const res = await route.fetch();
+    const real = await res.json();
+    await route.fulfill({
+      json: {
+        ...real,
+        supported: true,
+        access: 'denied',
+        probes: [{ id: 'trash', status: 'denied' }],
+        host: { name: 'Terminal', confidence: 'likely', alternatives: [] },
+      },
+    });
+  });
+}
 async function shot(page: Page, name: string) {
   await page.waitForLoadState('networkidle').catch(() => undefined);
   await page.waitForTimeout(900);
@@ -36,10 +60,18 @@ async function scrollTo(page: Page, testId: string) {
 
 test('english, dark', async ({ page }) => {
   await prepare(page, 'en', 'dark');
+  await asMac(page);
   await page.goto('/#/overview');
   await expect(page.getByTestId('scan-status')).toHaveAttribute('data-state', 'completed');
+  await expect(page.getByTestId('extended-access')).toBeVisible();
+  await page.mouse.move(2, 2);
   await shot(page, 'overview-en');
-  await page.locator('[data-testid="map-list"] button').first().click();
+  await page.getByTestId('extended-access-switch').click();
+  await expect(page.getByTestId('extended-access-dialog')).toBeVisible();
+  await shot(page, 'extended-access-en');
+  await page.getByTestId('xa-continue').click();
+  await page.locator('[data-testid="inventory-map-list"] button').nth(2).click();
+  await page.mouse.move(2, 2);
   await shot(page, 'storage-map-en');
   await page.goto('/#/overview');
   await scrollTo(page, 'media-overview');
@@ -97,21 +129,32 @@ test('english, dark', async ({ page }) => {
 
 test('english, light', async ({ page }) => {
   await prepare(page, 'en', 'light');
+  await asMac(page);
   await page.goto('/#/overview');
   await expect(page.getByTestId('scan-status')).toHaveAttribute('data-state', 'completed');
   await shot(page, 'overview-light-en');
 });
 
-test('arabic, dark and light', async ({ page }) => {
+test('arabic, dark', async ({ page }) => {
   await prepare(page, 'ar', 'dark');
+  await asMac(page);
   await page.goto('/#/overview');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.mouse.move(2, 2);
   await shot(page, 'overview-ar');
   await page.goto('/#/media');
   await expect(page.getByTestId('media-card').first()).toBeVisible();
   await shot(page, 'media-ar');
-  await page.evaluate(() => localStorage.setItem('dsa-theme', 'light'));
+});
+
+test('arabic, light', async ({ page }) => {
+  await prepare(page, 'ar', 'light');
+  await asMac(page);
   await page.goto('/#/explorer');
-  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await shot(page, 'explorer-light-ar');
+  await page.goto('/#/overview');
+  await expect(page.getByTestId('extended-access')).toBeVisible();
+  await page.mouse.move(2, 2);
+  await shot(page, 'overview-light-ar');
 });

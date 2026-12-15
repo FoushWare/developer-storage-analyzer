@@ -13,7 +13,7 @@ The CLI prints a one-time launch link (`http://127.0.0.1:<port>/auth/<token>`). 
 
 ## Scan on launch
 
-When you open the dashboard it starts one **read-only full storage scan**, without visiting the Scan page. `dsa dashboard` prints the scope in the terminal before the browser opens, and the Scan page shows it in the last scan report:
+When you open the dashboard it starts one **read-only deep storage scan**, without visiting the Scan page. `dsa dashboard` prints the scope in the terminal before the browser opens, and the Scan page shows it in the last scan report:
 
 - the folders in **Settings → Scan roots**, or, if you set none, the conventional project folders that exist (`~/Projects`, `~/Developer`, `~/code` and similar). Never the whole home folder: with none of those present only the standard cache locations are checked;
 - the standard developer cache locations (npm, Xcode, Homebrew, …);
@@ -38,7 +38,7 @@ After a scan the dashboard preselects only items the safety package marks **★ 
 
 Source code, credentials, configuration, documents and project roots are protected by the path rules before any of this applies. Each item shows why it was or was not recommended in its details. Recommended selections carry **★ Recommended**; items you add yourself carry **✓ Added by you**. **Select recommended** and **Select none** are on the Overview, Explorer and Cleanup pages. An item you deselect is remembered as **Excluded by you** and stays deselected after reloads and rescans (until you choose it again or press Select recommended). A refresh keeps your selection; a new scan invalidates any plan. Turn preselection off with **Settings → Preselect recommended items after a scan**. Nothing permanent is stored except those exclusions: there is no standing permission to delete. Review, the optional dry run, explicit confirmation and the final path revalidation are unchanged.
 
-The Overview keeps its figures apart: **Available**, **Discovered** (developer and personal), **Media & personal**, **Est. reclaimable**, **Selected** (de-duplicated estimate) and **Recovered (measured)** (measured free-space change). What a cleanup moved to the Trash is reported apart from freed space.
+The Overview shows three figures: **Available** (free space reported by the volume), **Analyzed** (what the scan measured, with its share of used space) and **Potential savings** (an estimate for eligible items, with the recommended part). The disk card above them carries one coverage line: analyzed of used, a **Partial** marker when something could not be read, **Scan details** (the Scan page report: not analyzed storage, Trash, protected items, skipped folders, cloud files and how sizes are counted) and, on macOS, the optional **Extended Storage Access** switch. Selected storage is shown in the cleanup bar, measured recovered space in Cleanup and History. What a cleanup moved to the Trash is reported apart from freed space.
 
 ## Presentation preset (recordings)
 
@@ -48,16 +48,16 @@ The Overview keeps its figures apart: **Available**, **Discovered** (developer a
 
 ## Pages
 
-| Page          | What it does                                                                                                                                                                                                                    |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Overview      | Disk bar (developer, personal, used but not analysed, free), seven storage figures, the storage map sunburst with breadcrumbs and a synced list (tri-state group checkboxes), risk distribution, largest items, recent cleanups |
-| Scan          | Choose a mode (Developer, Media & Personal, Full), roots and categories or media locations, start or cancel a scan, live progress, warnings and per-scanner status                                                              |
-| Explorer      | Two tabs. **Cleanup candidates**: search, filter by category/risk/size, sort, group, storage map, item details, Reveal in Finder (macOS). **Files & folders**: read-only file browser (see below)                               |
-| Projects      | Detected projects with their artifacts, risk, reclaimable size, item details and a "Browse files" shortcut                                                                                                                      |
-| Media & files | Opt-in personal media from the chosen locations: kinds, filters, grid/list, local previews, Reveal, Open, Copy path, exact duplicates; Trash only, never preselected                                                            |
-| Cleanup       | Review the selection, then the review dialog: immutable plan, Trash or permanent deletion (typed DELETE), high-risk acknowledgement, dry run, confirm; per-item results                                                         |
-| History       | Past scans and cleanups, export as JSON (full or redacted), clear history                                                                                                                                                       |
-| Settings      | Scan roots, exclusions, disabled scanners, concurrency, theme, retention, default cleanup mode                                                                                                                                  |
+| Page          | What it does                                                                                                                                                                                                    |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview      | Disk card with the storage bar and the coverage line, three figures, "Where is your storage going?" (all storage or cleanup items) next to Recommended cleanup, media and personal files by type, largest items |
+| Scan          | Choose a mode (Developer, Media & Personal, Full), roots and categories or media locations, start or cancel a scan, live progress, warnings and per-scanner status                                              |
+| Explorer      | Two tabs. **Cleanup candidates**: search, filter by category/risk/size, sort, group, storage map, item details, Reveal in Finder (macOS). **Files & folders**: read-only file browser (see below)               |
+| Projects      | Detected projects with their artifacts, risk, reclaimable size, item details and a "Browse files" shortcut                                                                                                      |
+| Media & files | Opt-in personal media from the chosen locations: kinds, filters, grid/list, local previews, Reveal, Open, Copy path, exact duplicates; Trash only, never preselected                                            |
+| Cleanup       | Review the selection, then the review dialog: immutable plan, Trash or permanent deletion (typed DELETE), high-risk acknowledgement, dry run, confirm; per-item results                                         |
+| History       | Past scans and cleanups, export as JSON (full or redacted), clear history                                                                                                                                       |
+| Settings      | Scan roots, exclusions, disabled scanners, concurrency, theme, retention, default cleanup mode                                                                                                                  |
 
 ![Overview](../screenshots/overview-light.png)
 

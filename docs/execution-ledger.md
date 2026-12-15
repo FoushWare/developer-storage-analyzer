@@ -172,7 +172,7 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 - Root cause and real-Mac reconciliation: `docs/release/storage-discovery-report.md`; design `docs/architecture/storage-accounting.md`.
 - Version 0.5.0-beta.1 candidate (not published). Mac (9b18064, warm cache): deep 18.4–18.8 s, 196–210 MB, 96.44 GB; full disk 32.1 s, 236 MB, 165.88 GB of 231.9 GB used (0.4.0: 11.70 GB).
 - 2026-12-15 simplicity pass (maintainer review): disk card with compact coverage, three KPIs, "Where is your storage going?" map, details on the Scan page, shorter EN/AR copy. Linux: unit 425 + 5 skipped, E2E 63/63, pack 15/15, release check 36 files. Before/after shots in project files (`reports/storage-discovery/simplify`).
-- Next: maintainer UX acceptance on the Mac candidate; merge/release only with approval.
+- 2026-12-15 21:55Z: maintainer approved the 0.5.0 stable release (latest). Version 0.5.0, README rebuilt with 20 new screenshots (EN/AR, dark/light, synthetic), release notes `docs/release/v0.5.0-notes.md`.
 
 ## Decisions log
 

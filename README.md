@@ -6,16 +6,16 @@ Developer Storage Analyzer finds `node_modules`, build outputs, package-manager 
 
 **Scans are read-only.** Nothing is removed until you review a cleanup plan and confirm it, and the default action moves items to the Trash.
 
-![Overview of the dashboard in dark mode after a full storage scan. A status line reads "Full storage scan, just now". The startup disk shows 433.0 GB of 494.0 GB used (88%), split into developer storage found, personal files found, used but not analysed, and free. Six figures follow: Available 61.0 GB, Discovered 1.9 GB, Media and personal 1.2 GB, Estimated reclaimable 650.3 MB, Selected 349.4 MB and Recovered. Below them, a storage map sunburst with its list of families and a Recommended cleanup card offering 9 low-risk items, 349.4 MB.](docs/images/readme/overview-en.webp)
+![Overview in dark mode after a deep storage scan. The startup disk card shows 433.0 GB of 494.0 GB used (88%), a bar split into developer, media, personal files, applications, system and not analysed, and one line: Analyzed 2.0 GB of 433.0 GB used, Partial, Scan details and the Extended Storage Access switch, off. Three figures follow: Available 61.0 GB, Analyzed 2.0 GB and Potential savings 650.3 MB. Below, "Where is your storage going?" shows a sunburst with personal files, developer, media, applications, system and other files, next to Recommended cleanup: 9 low-risk items, 349.4 MB, and a Review 9 selected button.](docs/images/readme/overview-en.webp)
 
-<sub>Every screenshot shows version 0.4.0 on a synthetic demo home folder: the files, apps, sizes and dates are demo data, not real savings.</sub>
+<sub>Every screenshot shows version 0.5.0 on a synthetic demo home folder: the files, apps, sizes and dates are demo data, not real savings.</sub>
 
 ## Install and run
 
 Requires Node.js 22.12 or newer. No sudo.
 
 ```sh
-npx developer-storage-analyzer          # opens the dashboard and starts a read-only full storage scan
+npx developer-storage-analyzer          # opens the dashboard and starts a read-only deep storage scan
 ```
 
 Or install it globally, then use `dsa` (or the full name `developer-storage-analyzer`):
@@ -31,7 +31,8 @@ dsa --version
 ```sh
 dsa dashboard                             # local dashboard on 127.0.0.1 (same as plain `dsa`)
 dsa scan                                  # read-only terminal report of developer storage
-dsa scan --mode full                      # developer storage plus media and personal files
+dsa scan --mode full                      # deep storage scan: everything in your home folder
+dsa scan --mode disk                      # full disk analysis: also apps and shared folders
 dsa scan --path ~/Projects --verbose      # every item with its reason and how to regenerate it
 dsa scan --json --redact > scan.json      # machine-readable, home path replaced with ~
 dsa clean --dry-run                       # build a cleanup plan and check it without changing anything
@@ -44,28 +45,33 @@ Exit codes: `0` ok, `1` error, `2` usage error, `3` unsupported platform, `4` pa
 
 ## What a first run scans
 
-`dsa dashboard` prints what it will scan, opens the browser and starts one read-only **full storage scan**:
+`dsa dashboard` prints what it will scan, opens the browser and starts one read-only **deep storage scan**. It measures every file you can read in your home folder (hidden folders, `~/Library` and the Trash included), each counted once by its blocks on disk, and sorts it into developer storage, media, personal files, applications, system and other. Alongside it, the developer scanners recognise what can be cleaned and the media scanner lists your large personal files.
 
-- **Developer storage:** your project folders (`~/Projects`, `~/Developer`, `~/code` and similar, or the folders you set) and the standard tool and cache locations (npm, pnpm, Xcode, Homebrew, Docker, Gradle and more).
-- **Media and personal files:** large videos, recordings, photos, audio, documents, archives and installers in **Downloads, Desktop, Documents, Movies, Pictures and Music**. Only names and sizes are read. The home folder itself, `~/Library`, the Trash, hidden folders and app libraries (Photos, Music) are never entered.
+The Overview then answers four questions: how much space is left, what is using it, how much could be recovered and how to clean it safely. Everything the scan could not read is shown as **not analyzed**, never hidden in a category.
 
-**Rescan** repeats the full scan, and its menu also offers developer-only and media-only scans. To keep the automatic scan developer-only, turn off **Settings → Personal files → Full storage scan**. Turn off **Scan automatically on launch** to scan only when you ask.
+**Rescan** repeats the deep scan. Its menu also offers a **quick developer scan**, a media-only scan and, as an advanced action, a **full disk analysis** that also measures apps and shared folders on the startup disk. Turn off **Scan automatically on launch** in Settings to scan only when you ask.
 
-![Scan page: three scan modes with Full storage selected and described as the default, a project folder, six ticked media locations (Downloads, Desktop, Documents, Movies, Pictures and Music) and a Run a scan card that says the scan is read-only.](docs/images/readme/full-scan-en.webp)
+![Scan page: four scan modes, Deep storage scan selected and recommended, Quick developer scan, Media and Personal, and Full disk analysis marked Advanced; a project folder, six ticked media locations and a Run a scan card that says the scan is read-only.](docs/images/readme/full-scan-en.webp)
 
 ## A tour of the dashboard
 
-### Storage map
+### Where is your storage going?
 
-Families, categories and items sit on rings sized by space on disk, with the same items in a list beside it. Click a ring to zoom in and the centre to go back. Group checkboxes select only low- and medium-risk developer items. Personal files and high-risk items are always ticked one by one, and hatched slices are report-only.
+The storage map shows everything the scan measured, by group and category, with sizes and percentages. Click a group to zoom in and a category to open its files in **Explorer**. **Cleanup items** switches the map to only what can be reviewed for cleanup. Nothing in the All storage view can be selected.
 
-![Storage map zoomed into Personal files: the sunburst highlights Installers and disk images, 465.0 MB, and the list shows Installers, Other large files, Archives, Documents, Photos, Videos, Audio and Screen recordings with sizes and percentages, none ticked.](docs/images/readme/storage-map-en.webp)
+![Storage map zoomed into Media, 211.6 MB: the ring shows Videos 83.0 MB, Images 71.2 MB, Audio 56.5 MB and Screenshots, each with its percentage and file count, next to Recommended cleanup.](docs/images/readme/storage-map-en.webp)
+
+### Coverage and Extended Storage Access
+
+The disk card says how much of the used space the scan analyzed, and marks the scan **Partial** when something could not be read. **Scan details** lists what was skipped and why, the Trash, protected items and how sizes are counted. On macOS some folders (the Trash, Mail, Messages, Safari) need Full Disk Access. The optional **Extended Storage Access** switch explains this, opens System Settings only when you click it, and shows on only after a read-only check confirms the access. The analyzer works without it and never asks for the permission by itself.
+
+![Extended Storage Access dialog: the access check says macOS does not allow reading the protected locations yet, what the access adds to the scan (the Trash, Mail and Messages attachments, Safari data, other apps' data), that it was started from Terminal so Terminal is the app to allow, four steps in System Settings, and the buttons Continue without access, Recheck access and Open System Settings.](docs/images/readme/extended-access-en.webp)
 
 ### Media and personal files
 
 The Overview breaks your media down by type and lists the largest personal files. Each type opens **Media & files** filtered to it. Personal files are counted apart from developer storage, never preselected and Trash-only.
 
-![Overview section Media and personal files: 23 large files, 1.2 GB, broken down into installers, other large files, archives, documents, photos, videos, audio and screen recordings with bars, next to the five largest personal files. Below, the largest storage consumers, where personal files carry a Trash only label and developer items a risk level.](docs/images/readme/media-breakdown-en.webp)
+![Overview section Media and personal files: 1.2 GB in total and 23 large files to review, broken down into installers, other large files, archives, documents, photos, videos, audio and screen recordings with bars, next to the five largest personal files. Below, the largest items, where personal files carry a Trash only label and developer items a risk level.](docs/images/readme/media-breakdown-en.webp)
 
 **Media & files** shows the files in a grid or a list, with filters for kind, size, format, date, folder and duplicates. Images, video and audio are previewed on your computer only. You can also Reveal a file in Finder, open it with its default app (never installers or archives) or copy its path.
 
@@ -104,9 +110,10 @@ What you tick stays selected across pages, and the bar at the bottom shows the c
 
 The header on every page switches between **English** and **العربية** and between System, Light and Dark. In Arabic the whole dashboard uses a right-to-left layout. Paths, commands and sizes stay left-to-right.
 
-| ![Arabic Overview in right-to-left layout with the sidebar on the right: the disk card, six figures, the recommended cleanup and the storage map.](docs/images/readme/overview-ar.webp) | ![Overview in the light theme: the same disk card, figures, storage map and recommended cleanup on a white background.](docs/images/readme/overview-light-en.webp)                  |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ![Arabic Media and files page in the dark theme: file kinds on the right and file cards with sizes and dates in Arabic.](docs/images/readme/media-ar.webp)                              | ![Arabic Explorer in the light theme: categories on the right and the cleanup candidates table with risk labels and Recommended badges.](docs/images/readme/explorer-light-ar.webp) |
+| ![Arabic Overview in right-to-left layout with the sidebar on the right: the disk card with its coverage line, three figures, the storage map and the recommended cleanup.](docs/images/readme/overview-ar.webp) | ![Arabic Overview in the light theme: the same layout on a white background.](docs/images/readme/overview-light-ar.webp)                                   |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ![Overview in English in the light theme: the disk card, three figures, the storage map and recommended cleanup.](docs/images/readme/overview-light-en.webp)                                                     | ![Arabic Media and files page in the dark theme: file kinds on the right and file cards with sizes and dates in Arabic.](docs/images/readme/media-ar.webp) |
+| ![Arabic Explorer in the light theme: categories on the right and the cleanup candidates table with risk labels and Recommended badges.](docs/images/readme/explorer-light-ar.webp)                              |                                                                                                                                                            |
 
 ## What it analyzes
 
@@ -168,12 +175,13 @@ Risk is a judgement about regeneration cost, not a promise. Nothing here is "alw
 - **macOS:** verified on one Apple M2 (8 GB) with macOS 26.6.2 ([macOS acceptance test](docs/release/macos-acceptance.md)). Intel Macs and other macOS versions are not verified yet.
 - **Linux:** experimental, tested in CI.
 - **Windows:** experimental and read-only. Scans and reports work, cleanup is turned off, and it is tested in CI only ([Windows support](docs/platform/windows.md)).
-- **Permissions:** no sudo, and Full Disk Access is not needed to scan. On first launch macOS may ask once before Desktop, Documents or Downloads can be read. If you decline, the scan continues without that folder and is marked partial. Moving items to the Trash may need Full Disk Access for your terminal on recent macOS. Without it the move fails safely and nothing is deleted.
+- **Permissions:** no sudo, and Full Disk Access is not needed to scan. Without it, protected folders such as the Trash are listed as not analyzed (see Extended Storage Access above). On first launch macOS may ask once before Desktop, Documents or Downloads can be read. If you decline, the scan continues without that folder and is marked partial. Moving items to the Trash may need Full Disk Access for your terminal on recent macOS. Without it the move fails safely and nothing is deleted.
 
 ## Known limitations
 
 - Privacy mode masks paths only. File names, thumbnails, previews and app names stay visible, so check the screen before you share it.
 - Recommended low-risk developer items are preselected after a scan, and the cleanup bar shows on every page while anything is selected. Turn preselection off in Settings.
+- The deep scan covers your home folder; a full disk analysis also covers apps and shared folders on the startup disk. Other volumes, APFS snapshots and purgeable space are not walked, so some used space stays "not analyzed". On an Apple M2 with 8 GB a deep scan took about 20 s and a full disk analysis about 32 s with a warm cache; the first run after a restart is slower.
 - "Last used" for apps comes from Spotlight, and shows Unknown when indexing is off. Apps whose icon is not a PNG-based `.icns` show a letter tile.
 - `docker container prune` (stopped containers can hold data) and `ollama rm` (model weights) are **disabled**. Those items are report-only and show the command for you to run yourself.
 - Runtime and app-leftover results are evidence-based estimates, not certainties.
