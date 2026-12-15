@@ -166,6 +166,13 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 
 - **Stable release 0.4.0 (2026-12-14):** the maintainer accepted the redesigned UX on the Mac and approved releasing it as stable **0.4.0** under `latest` (no further beta). Version `0.4.0`, `publishConfig.tag` `latest`, changelog and [release notes](release/v0.4.0-notes.md) finalized. README rebuilt around 18 new screenshots of the final build (EN/AR, dark/light, synthetic fixture, `SHOTS_PHASE=readme` in `scripts/ux-shots`, simulated Spotlight for the demo apps); all older README images removed. The release workflow now marks a stable GitHub release as Latest explicitly. After this release the project is in **maintenance mode**: bug fixes, security, performance, compatibility and user feedback only.
 
+## Comprehensive storage discovery (milestone 11, label `storage-discovery`)
+
+- Branch `claude/project-thread-ixen8m`, draft PR #131. Issues #123–#130, #65. Not merged, not released.
+- Root cause and real-Mac reconciliation: `docs/release/storage-discovery-report.md`; design `docs/architecture/storage-accounting.md`.
+- Linux: unit 413 + 4 skipped, E2E 58/58, pack 15/15. Mac (read-only, 2026-12-14): discovered 11.70 GB (0.4.0) -> 95.12 GB deep / 164.48 GB full disk of 231.9 GB used.
+- Next: re-measure deep-scan RSS on the Mac after 2cb7d99; maintainer review; release only with approval.
+
 ## Decisions log
 
 | Date       | Decision                                                                              | Reason                                                                    |
