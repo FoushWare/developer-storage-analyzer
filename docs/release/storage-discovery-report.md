@@ -60,9 +60,8 @@ Read-only, isolated data dir, nothing deleted, no permission prompt approved.
 | Wall time                           | 6.2 s        | 6.2 s         | 30.7 s                 | 2,639 s                |
 | Peak RSS                            | 159 MB       | 153 MB        | 479 MB*                | 461 MB*                |
 
-\* Measured before commit 2cb7d99 (chunked entries, 16 parallel folders); on a
-360k-file Linux fixture that commit cut peak RSS from 217 MB to 106–117 MB.
-Not yet re-measured on the Mac.
+\* Measured before the memory fix (2cb7d99). Re-measured on the Mac on 2026-12-15:
+deep scan 176–223 MB, full disk 194–290 MB, 19–52 s (section 5).
 
 Why the full disk run still leaves 67.5 GB unresolved (all measured):
 
@@ -79,24 +78,66 @@ Why the full disk run still leaves 67.5 GB unresolved (all measured):
 The full disk run took 44 min on an 8 GB machine with heavy swapping; the
 independent diagnostic walk took 61 min, so it is filesystem-bound.
 
-## 5. Tests and benchmark (Linux)
+## 5. Performance investigation (Apple M2, 8 GB, 2026-12-15)
 
-Format, lint, typecheck clean. Unit 413 passed + 4 skipped; E2E 58/58;
-pack 15/15. Bench (synthetic): 300k files 5.4–6.5 s, ~130 MB RSS; 360k files
-with a 60k-entry folder 7.6–7.7 s, 106–117 MB (old code 8.8–9.2 s, 217 MB).
+All runs read-only, fresh data folder each, warm filesystem cache, swap steady at
+731–773 MB. "old" = 36c1040 (before the memory fix), "new" = 8e8c973, "candidate" =
+0.5.0-beta.1 (d061d2c; 16 file-system threads by default).
 
-## 6. Known limitations
+| Run                  | Threads | Wall s      | Peak RSS MB | CPU s (user+sys) | Discovered GB | Inventory files       |
+| -------------------- | ------- | ----------- | ----------- | ---------------- | ------------- | --------------------- |
+| Deep, old ×2         | 4       | 37.5 / 33.7 | 342 / 508   | 43.6 / 45.3      | 95.59         | 1,302,753 / 1,302,764 |
+| Deep, new ×2         | 4       | 36.7 / 34.1 | 176 / 178   | 37.0 / 37.3      | 95.59         | 1,302,759 / 1,302,769 |
+| Deep, new            | 16      | 19.1        | 199         | 56.0             | 95.60         | 1,302,774             |
+| Full disk, new       | 16      | 32.6        | 287         | 94.5             | 164.98        | 2,306,964             |
+| Full disk, new       | 4       | 51.6        | 194         | 64.1             | 164.98        | 2,306,970             |
+| Deep, candidate ×2   | 16      | 18.7 / 22.6 | 223 / 209   | 57.0 / 55.9      | 96.44         | 1,315,271 / 1,315,276 |
+| Full disk, candidate | 16      | 34.4        | 290         | 94.6             | 165.87        | 2,320,588             |
+
+File counts grow slightly between runs because new files appear; unscanned counts are
+identical in every run (deep: 51 denied, 2 app-data; full disk: 3 other filesystems,
+269 denied, 2 app-data). The memory fix does not change accuracy.
+
+Bottleneck (timing profile, full disk, 16 threads): 2.57 M `lstat` calls = 772 s of
+summed busy time (94% of filesystem time, avg 0.3 ms); 238 k `readdir` calls = 48 s.
+With 4 threads one 60,907-entry folder took 19.1 s to list (0.3 s with 16 threads).
+The largest areas are project folders with `node_modules`, `/Users/Shared` projects,
+`/opt/homebrew` and `~/Library`. CPU is not the limit: it is metadata latency, so more
+parallel metadata calls help.
+
+The 44-minute run (2026-12-14) was not reproduced: same scope, same ~2.3 M files, 33–52 s
+today. That run started right after a 61-minute diagnostic walk with heavy swapping on
+8 GB; a cold metadata cache plus memory pressure is the likely cause, but it could not be
+confirmed without a reboot or a cache purge (which needs administrator rights, not used).
+
+Evaluated and adopted: chunked entries and capped folder fan-out (memory), 16 libuv
+threads (speed), no `lstat` for entries the listing reports as links, incremental
+running totals. Evaluated and rejected: caching between scans by folder modification
+time (a file growing in place does not change its folder's time, so totals would be
+wrong); skipping large folders (would silently exclude files). Redundant traversal: the
+developer and media scanners run before the inventory and walk parts of home again; they
+take a few seconds of a deep scan, so merging them is left for later.
+
+## 6. Tests
+
+Linux: unit 419 passed + 4 skipped, E2E 58/58, pack 15/15, release package check 36
+files. Mac (d061d2c): unit 422/422, E2E 58/58, pack 16/16, tarball sha256 identical to
+Linux (4f172551…6468), acceptance 65 passed / 0 failed and isolation 71 / 0 (real npm and
+Homebrew caches unchanged), warnings only for Trash without Full Disk Access and port 4874
+in use. Bench (synthetic, Linux): 360k files 7.6–7.7 s, 106–117 MB.
+
+## 7. Known limitations
 
 - Trash and other TCC-protected folders need Full Disk Access for the host app
   (Terminal, iTerm, VS Code, …); the dashboard names the host and links to the
   setting. No elevation is ever requested.
-- Full disk analysis is slow on large, low-memory Macs (44 min measured).
+- Full disk analysis took 44 min once on a cold cache under memory pressure; 33–52 s warm.
 - Other APFS volumes and snapshots are shown as used but not walked.
 - Containers / Group Containers are opt-in (Settings).
 - Category "other" is still large (103 GB of the walk by file type); more rules
   can be added without changing totals.
 
-## 7. Proposed release notes
+## 8. Proposed release notes
 
 - New Deep storage scan (default) inventories your whole home folder and
   shows how much of used space was found, with a coverage meter.
