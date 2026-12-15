@@ -132,10 +132,13 @@ test('Rescan repeats the full storage scan; the menu offers developer and media 
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   await more.click();
   const menu = page.getByRole('menu');
-  // Deep (default), full disk analysis, quick developer, media only, and the Scan page.
+  // Deep (default), quick developer, media only, then full disk analysis under Advanced
+  // (an explicit, slower action), and the Scan page.
   await expect(menu.getByRole('menuitem')).toHaveCount(5);
   await expect(menu.getByRole('menuitem').first()).toContainText('Deep storage scan');
-  await expect(menu.getByRole('menuitem').nth(1)).toContainText('Full disk analysis');
+  await expect(menu.getByRole('menuitem').nth(1)).toContainText('Quick developer scan');
+  await expect(menu.getByText('Advanced', { exact: true })).toBeVisible();
+  await expect(menu.getByRole('menuitem').nth(3)).toContainText('Full disk analysis');
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   await expect(more).toBeFocused();

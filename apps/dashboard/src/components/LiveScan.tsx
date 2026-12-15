@@ -4,7 +4,7 @@ import { useStore } from '../store';
 import { useDisplayPath } from '../privacy';
 import { bytes, CATEGORY_LABELS, duration } from '../format';
 import { ProgressBar } from './ui';
-import { stepStates } from '../liveScan';
+import { stepStates, type LiveScan } from '../liveScan';
 import { t, useT, type MessageKey } from '../i18n';
 
 const PHASE_KEYS: Record<string, MessageKey> = {
@@ -155,6 +155,7 @@ export function LiveScanPanel({ compact = false }: { compact?: boolean }) {
           )}
         </div>
       </div>
+      {live.inventory && <LiveInventory live={live} now={now} compact={compact} />}
       {live.currentPath && !compact && (
         <p className="muted truncate text-xs" title={dp(live.currentPath)}>
           {dp(live.currentPath)}
@@ -188,5 +189,78 @@ export function LiveScanPanel({ compact = false }: { compact?: boolean }) {
       )}
       <p className="muted text-xs">{t('live.cancelNote')}</p>
     </div>
+  );
+}
+
+/**
+ * Incremental results of the storage inventory (deep scan and full disk analysis): what has
+ * been measured so far, how fast, and how many folders could not be read.
+ */
+function LiveInventory({ live, now, compact }: { live: LiveScan; now: number; compact: boolean }) {
+  const inv = live.inventory!;
+  const secs = live.inventoryStartedAt ? (now - live.inventoryStartedAt) / 1000 : 0;
+  const rate = secs >= 2 ? Math.round(inv.files / secs) : null;
+  const cats = Object.entries(inv.byCategory)
+    .filter(([, v]) => (v ?? 0) > 0)
+    .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
+    .slice(0, compact ? 4 : 6);
+  const max = Math.max(1, ...cats.map(([, v]) => v ?? 0));
+  return (
+    <section
+      className="flex flex-col gap-2 rounded-md border p-3"
+      style={{ borderColor: 'var(--hair)' }}
+      data-testid="live-inventory"
+      aria-label={t('live.inv.title')}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="muted text-xs uppercase">{t('live.inv.title')}</span>
+        <span className="tabular text-xl font-semibold" data-testid="live-inventory-bytes">
+          {bytes(inv.allocatedBytes)}
+        </span>
+      </div>
+      <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+        <div>
+          <dt className="muted text-xs">{t('live.inv.files')}</dt>
+          <dd className="tabular">{inv.files.toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt className="muted text-xs">{t('live.inv.folders')}</dt>
+          <dd className="tabular">{inv.directories.toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt className="muted text-xs">{t('live.inv.rate')}</dt>
+          <dd className="tabular">
+            {rate === null ? '…' : t('live.inv.rateValue', { rate: rate.toLocaleString() })}
+          </dd>
+        </div>
+        <div>
+          <dt className="muted text-xs">{t('live.inv.unreadable')}</dt>
+          <dd className="tabular" data-testid="live-inventory-unreadable">
+            {inv.unscanned.toLocaleString()}
+          </dd>
+        </div>
+      </dl>
+      {cats.length > 0 && (
+        <ul className="flex flex-col gap-1.5">
+          {cats.map(([k, v]) => (
+            <li key={k} className="grid grid-cols-[150px_1fr_90px] items-center gap-2 text-sm">
+              <span className="truncate">{t(`scat.${k}` as MessageKey)}</span>
+              <span className="h-2 rounded" style={{ background: 'var(--surface-2)' }}>
+                <span
+                  className="block h-2 rounded"
+                  style={{
+                    width: `${((v ?? 0) / max) * 100}%`,
+                    minWidth: 4,
+                    background: 'var(--accent)',
+                  }}
+                />
+              </span>
+              <span className="tabular text-end">{bytes(v ?? 0)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="muted text-xs">{t('live.inv.note')}</p>
+    </section>
   );
 }

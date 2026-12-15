@@ -25,7 +25,17 @@ const result = await build({
   sourcemap: false,
   legalComments: 'eof',
   banner: {
-    js: '#!/usr/bin/env node\nimport { createRequire as __dsaCreateRequire } from "node:module";\nconst require = __dsaCreateRequire(import.meta.url);',
+    // UV_THREADPOOL_SIZE: file metadata calls (lstat, readdir) run on libuv's thread pool,
+    // 4 threads by default. Measured on an M2 MacBook (8 GB): 16 threads made the deep
+    // storage scan 35 s -> 19 s and full disk analysis 52 s -> 33 s with identical totals
+    // and +20-90 MB peak memory. It must be set before the first asynchronous file call,
+    // so it lives in the banner; a value the user sets is kept.
+    js: [
+      '#!/usr/bin/env node',
+      'if (!process.env.UV_THREADPOOL_SIZE) process.env.UV_THREADPOOL_SIZE = "16";',
+      'import { createRequire as __dsaCreateRequire } from "node:module";',
+      'const require = __dsaCreateRequire(import.meta.url);',
+    ].join('\n'),
   },
   define: { __DSA_VERSION__: JSON.stringify(meta.version) },
   logLevel: 'warning',

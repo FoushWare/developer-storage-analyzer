@@ -24,6 +24,10 @@ export interface LiveScan {
   /** Running totals of items found so far (allocated bytes; unknown sizes not added). */
   bytesFound: number;
   byCategory: Partial<Record<Category, { count: number; bytes: number }>>;
+  /** Storage found so far by the inventory (deep and full disk scans), else null. */
+  inventory: Extract<ScanEvent, { type: 'progress' }>['inventory'] | null;
+  /** When the inventory step started (this page's clock), for the files-per-second figure. */
+  inventoryStartedAt: number | null;
   status: 'running' | 'finishing';
 }
 
@@ -63,6 +67,8 @@ export function newLive(scanId: string, startedAt: number, kind: LiveKind = 'unk
     recent: [],
     bytesFound: 0,
     byCategory: {},
+    inventory: null,
+    inventoryStartedAt: null,
     status: 'running',
   };
 }
@@ -94,6 +100,10 @@ export function reduceLive(
       return {
         ...cur,
         phase: e.phase,
+        inventoryStartedAt:
+          e.phase === 'inventory' && cur.inventoryStartedAt === null
+            ? Date.now()
+            : cur.inventoryStartedAt,
         phasesSeen: cur.phasesSeen.includes(e.phase)
           ? cur.phasesSeen
           : [...cur.phasesSeen, e.phase],
@@ -113,6 +123,7 @@ export function reduceLive(
         candidatesFound: e.candidatesFound,
         currentPath: e.currentPath,
         currentScanner: e.currentScanner ?? cur.currentScanner,
+        inventory: e.inventory ?? cur.inventory,
       };
     case 'warning':
       return cur.warnings.length >= 200 ? cur : { ...cur, warnings: [...cur.warnings, e.warning] };

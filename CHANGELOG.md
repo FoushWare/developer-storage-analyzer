@@ -4,7 +4,9 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
-Comprehensive Storage Discovery & Accuracy (milestone 11, #123–#130). Not released.
+## [0.5.0-beta.1] - candidate, not published
+
+Comprehensive Storage Discovery & Accuracy (milestone 11, #123–#130). Candidate for the npm `beta` dist-tag; not published. Release notes: `docs/release/v0.5.0-beta.1-notes.md`.
 
 ### Added
 
@@ -15,9 +17,13 @@ Comprehensive Storage Discovery & Accuracy (milestone 11, #123–#130). Not rele
 - **Explorer → Storage**: views (all, developer, personal, applications, media & production, protected & report-only), categories, folder tree with breadcrumbs, largest files with filters, Reveal in Finder (#129).
 - Settings: extra locations for the deep scan; opt-in for other apps' data containers.
 - `scripts/diagnostics/storage-gap.mjs` and `deep-scan-summary.mjs`: read-only, aggregate-only diagnostics for storage reconciliation.
+- Live "storage measured so far" while the inventory runs (files, folders, files per second, unreadable folders, top categories).
+- `DSA_INVENTORY_PROFILE=<file>`: local filesystem timing profile; `scripts/diagnostics/profile-summary.mjs` summarises it without personal folder names.
 
 ### Changed
 
+- Performance: entries are processed in bounded chunks and folder fan-out is capped (deep scan peak memory 342–508 MB → 176–178 MB on an 8 GB M2), and the CLI uses 16 file-system threads unless `UV_THREADPOOL_SIZE` is set (deep scan 35 s → 19 s, full disk analysis 52 s → 33 s, same totals).
+- Full disk analysis is an explicit **Advanced** action in the Rescan menu and the Scan page, never the default and never remembered as the next default.
 - "Discovered" is now a measurement of storage for deep and full disk scans; quick developer scans say they are targeted. "Full storage scan" is renamed **Deep storage scan**; "Developer" is **Quick developer scan**.
 
 ### Safety

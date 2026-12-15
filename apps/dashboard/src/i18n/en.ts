@@ -1251,7 +1251,8 @@ export const en = {
   'scanMode.diskDesc':
     'The deep scan plus accessible storage outside your home folder (Applications, shared and system folders) on the startup disk. Read-only, no administrator rights; protected folders are reported, not bypassed.',
   'rescan.disk': 'Full disk analysis',
-  'rescan.diskDesc': 'The deep scan plus accessible storage outside your home folder. Slowest.',
+  'rescan.diskDesc':
+    'The deep scan plus accessible storage outside your home folder. Can take a long time on large disks; you can cancel and keep what was measured.',
   'live.title.disk': 'Full disk analysis: measuring accessible storage…',
   'phase.inventory': 'Measuring all accessible files',
   'status.running.disk': 'Full disk analysis running…',
@@ -1290,8 +1291,25 @@ export const en = {
   'cov.lowDeep': 'Try a full disk analysis',
   'cov.scopeDone':
     'Completed for its scope. This does not mean every byte on the disk was analysed.',
-  'cov.fda':
-    '{count} folders could not be listed. To include them, allow Full Disk Access for {host} in System Settings › Privacy & Security › Full Disk Access, then scan again. Optional: everything else works without it.',
+  'cov.fdaTitle': 'Some folders need Full Disk Access',
+  'cov.fdaWhy': '{count} folders could not be read, so their size is counted as unresolved.',
+  'cov.fdaTrash': 'The Trash cannot be measured without it.',
+  'cov.fdaStep1': 'Open System Settings › Privacy & Security › Full Disk Access.',
+  'cov.fdaStep2': 'Turn on {host}. If it is not listed, add it with the + button.',
+  'cov.fdaStep3': 'Quit and reopen {host}, start the analyzer again, then scan again.',
+  'cov.fdaOpen': 'Open Full Disk Access settings',
+  'cov.fdaOptional':
+    'Optional: the analyzer works without it, never asks for it by itself and never works around it. You can turn it off again at any time.',
+  'live.inv.title': 'Storage measured so far',
+  'live.inv.files': 'Files',
+  'live.inv.folders': 'Folders',
+  'live.inv.rate': 'Speed',
+  'live.inv.rateValue': '{rate} files/s',
+  'live.inv.unreadable': 'Not readable',
+  'live.inv.note':
+    'Measured from file information only (no file is opened). Nothing measured here is selected for cleanup.',
+  'rescan.advanced': 'Advanced',
+  'rescan.diskLast': 'Last full disk analysis took {duration}.',
   'cov.fdaHostUnknown': 'the app you started the analyzer from (for example Terminal)',
   'cov.reason.permission-denied': 'Permission denied',
   'cov.reason.excluded': 'Excluded by you',

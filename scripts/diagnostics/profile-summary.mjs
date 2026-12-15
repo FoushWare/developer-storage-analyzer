@@ -64,17 +64,27 @@ const KNOWN = new Set([
   '.config',
 ]);
 const aliases = new Map();
+const h = home.replace(/\/$/, '');
+const alias = (seg) => {
+  if (KNOWN.has(seg)) return seg;
+  if (!aliases.has(seg)) aliases.set(seg, `<folder ${aliases.size + 1}>`);
+  return aliases.get(seg);
+};
+/** Personal areas: the home folder, /Users/Shared and other users' folders (any volume prefix). */
 const mask = (p0) => {
-  const h = home.replace(/\/$/, '');
-  const shownHome = h.replace(/^\/Users\/[^/]+/, '/Users/<you>');
-  if (p0 !== h && !p0.startsWith(h + '/')) return p0;
-  const rest = p0.slice(h.length).split('/').filter(Boolean);
-  const out = rest.map((seg) => {
-    if (KNOWN.has(seg)) return seg;
-    if (!aliases.has(seg)) aliases.set(seg, `<folder ${aliases.size + 1}>`);
-    return aliases.get(seg);
-  });
-  return [shownHome, ...out].join('/');
+  const idx = p0 === h ? p0.length : p0.indexOf(h + '/');
+  if (idx >= 0 && (idx === 0 || p0.slice(0, idx).startsWith('/System/Volumes/Data'))) {
+    const rest = p0
+      .slice(idx + h.length)
+      .split('/')
+      .filter(Boolean);
+    return ['/Users/<you>', ...rest.map(alias)].join('/');
+  }
+  const m = /^(?:\/System\/Volumes\/Data)?\/Users\/([^/]+)(\/.*)?$/.exec(p0);
+  if (!m) return p0;
+  const [, user, tail = ''] = m;
+  const head = user === 'Shared' ? '/Users/Shared' : '/Users/<other user>';
+  return [head, ...tail.split('/').filter(Boolean).map(alias)].join('/');
 };
 const r1 = (n) => Math.round(n * 10) / 10;
 

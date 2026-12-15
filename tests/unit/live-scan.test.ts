@@ -27,6 +27,46 @@ const candidate = (scanId: string, bytes: number): ScanEvent => ({
 });
 
 describe('live scan progress', () => {
+  it('shows the storage measured so far during the inventory step, and resets per scan', () => {
+    let l = reduceLive(null, started('a', ['node-projects', 'large-files']));
+    l = reduceLive(l, { type: 'phase', scanId: 'a', phase: 'inventory' });
+    expect(l!.inventoryStartedAt).not.toBeNull();
+    const inv = {
+      files: 1200,
+      directories: 80,
+      allocatedBytes: 5_000_000,
+      unscanned: 2,
+      byCategory: { documents: 4_000_000, other: 1_000_000 },
+    };
+    l = reduceLive(l, {
+      type: 'progress',
+      scanId: 'a',
+      elapsedMs: 1000,
+      directoriesVisited: 80,
+      filesVisited: 1200,
+      candidatesFound: 0,
+      currentPath: null,
+      currentScanner: 'Storage inventory',
+      inventory: inv,
+    });
+    expect(l!.inventory).toEqual(inv);
+    // A progress event without inventory figures keeps the last ones.
+    l = reduceLive(l, {
+      type: 'progress',
+      scanId: 'a',
+      elapsedMs: 1100,
+      directoriesVisited: 81,
+      filesVisited: 1200,
+      candidatesFound: 0,
+      currentPath: null,
+      currentScanner: null,
+    });
+    expect(l!.inventory).toEqual(inv);
+    const next = reduceLive(l, started('b'));
+    expect(next!.inventory).toBeNull();
+    expect(next!.inventoryStartedAt).toBeNull();
+  });
+
   it('a new scan starts from an empty panel, whatever the previous scan found', () => {
     let l = reduceLive(null, started('a'));
     l = reduceLive(l, candidate('a', 500));

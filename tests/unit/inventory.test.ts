@@ -173,6 +173,40 @@ describe('storage inventory: accounting safety', () => {
   });
 });
 
+describe('storage inventory: diagnostics and running totals', () => {
+  it('profiles filesystem calls by area without changing the result', async () => {
+    await w('Projects/a/one.bin', 8192);
+    await w('Projects/b/two.bin', 4096);
+    await w('Music/x.mp3', 4096);
+    await fs.symlink(path.join(home, 'Music'), path.join(home, 'link'));
+    const plain = await run();
+    const profile: NonNullable<Parameters<typeof buildInventory>[0]['profile']> = {
+      areaDepth: 1,
+    };
+    const profiled = await run({ profile });
+    expect(profiled.totals).toEqual(plain.totals);
+    expect(profiled.categories).toEqual(plain.categories);
+    // One readdir per folder listed; links are counted from the listing, never lstat'ed.
+    expect(profile.readdir!.count).toBe(profiled.totals.directories);
+    expect(profiled.totals.symlinksNotFollowed).toBe(1);
+    expect(profile.lstat!.count).toBe(profiled.totals.files + profiled.totals.directories - 1);
+    const areas = profile.areas!;
+    expect(areas[path.join(home, 'Projects')]).toMatchObject({ dirs: 3, files: 2 });
+    expect(areas[path.join(home, 'Music')]).toMatchObject({ dirs: 1, files: 1 });
+  });
+
+  it('reports running totals that end at the final totals', async () => {
+    for (let i = 0; i < 30; i++) await w(`d${i}/f.bin`, 4096);
+    const seen: Array<{ allocatedBytes: number; files: number }> = [];
+    const inv = await run({ onTotals: (t) => seen.push(t) });
+    expect(seen.at(-1)).toMatchObject({
+      allocatedBytes: inv.totals.allocatedBytes,
+      files: inv.totals.files,
+      directories: inv.totals.directories,
+    });
+  });
+});
+
 describe('storage inventory: classification', () => {
   it('classifies Trash, media, documents, archives, installers and downloads', async () => {
     await w('.Trash/old.mov', 1000);

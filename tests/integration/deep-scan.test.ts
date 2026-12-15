@@ -111,6 +111,50 @@ describe('deep storage scan', () => {
     expect(inv.unscannedCount.excluded).toBe(1);
   });
 
+  it('discovering a file never makes it a cleanup candidate', async () => {
+    const first = await (await app.startScan({ mode: 'full' })).done;
+    const ids = (r: typeof first) =>
+      r.candidates.map((c) => `${c.scannerId}:${c.path}:${c.selectedByDefault}`).sort();
+    // Lots of new storage that only the inventory can see.
+    for (let i = 0; i < 40; i++) await write(path.join(fx.home, 'Misc/archive', `f${i}.dat`), 5000);
+    await write(path.join(fx.home, '.Trash/another.mov'), 250_000);
+    await write(path.join(fx.home, 'Misc/exports/project.db'), 300_000);
+    const second = await (await app.startScan({ mode: 'full' })).done;
+    expect(second.inventory!.totals.allocatedBytes).toBeGreaterThan(
+      first.inventory!.totals.allocatedBytes,
+    );
+    // Same cleanup candidates (and the same preselection) before and after.
+    expect(ids(second)).toEqual(ids(first));
+    // A cleanup plan accepts only candidates: an inventory path is not one.
+    const invPath = second.inventory!.largestFiles[0]!.path;
+    expect(second.candidates.some((c) => c.path === invPath)).toBe(false);
+    const plan = await app.createPlan({
+      scanId: second.scanId,
+      candidateIds: [invPath],
+      mode: 'trash',
+    });
+    expect(plan.actions).toEqual([]);
+    expect(plan.rejected).toEqual([{ candidateId: invPath, reason: 'Not part of this scan' }]);
+  });
+
+  it('streams running totals while measuring, ending at the final total', async () => {
+    const seen: number[] = [];
+    const r = await (
+      await app.startScan(
+        { mode: 'full' },
+        {
+          onEvent: (e) => {
+            if (e.type === 'progress' && e.inventory) seen.push(e.inventory.allocatedBytes);
+          },
+        },
+      )
+    ).done;
+    expect(seen.length).toBeGreaterThan(0);
+    // Never decreasing, and the last figure is the inventory total.
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    expect(seen.at(-1)).toBe(r.inventory!.totals.allocatedBytes);
+  });
+
   it('a quick developer scan has no inventory and says it is targeted', async () => {
     const r = await (await app.startScan({ mode: 'developer' })).done;
     expect(r.inventory).toBeNull();

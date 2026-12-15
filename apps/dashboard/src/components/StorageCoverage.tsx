@@ -164,14 +164,60 @@ export function StorageCoverage({ scan, go }: { scan: ScanResult; go: (p: string
           )}
           {denied > 0 && session?.platform === 'darwin' && (
             <div className="mt-3" data-testid="coverage-fda">
-              <Notice tone="info">
-                {t('cov.fda', { count: denied, host: host ?? t('cov.fdaHostUnknown') })}
-              </Notice>
+              <FullDiskAccessGuide
+                denied={denied}
+                host={host}
+                trashUnmeasured={a.trashBytes === null}
+              />
             </div>
           )}
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * macOS Full Disk Access guidance: what is missing without it and how to allow it. The
+ * analyzer never asks for the permission itself and never works around it; it stays fully
+ * usable without it.
+ */
+export function FullDiskAccessGuide({
+  denied,
+  host,
+  trashUnmeasured,
+}: {
+  denied: number;
+  host: string | null;
+  trashUnmeasured: boolean;
+}) {
+  const t = useT();
+  const h = host ?? t('cov.fdaHostUnknown');
+  return (
+    <Notice tone="info">
+      <div className="flex flex-col gap-2" data-testid="fda-guide">
+        <p className="font-semibold">{t('cov.fdaTitle')}</p>
+        <p>
+          {t('cov.fdaWhy', { count: denied })}
+          {trashUnmeasured && <> {t('cov.fdaTrash')}</>}
+        </p>
+        <ol className="list-decimal ps-5 text-sm">
+          <li>{t('cov.fdaStep1')}</li>
+          <li>{t('cov.fdaStep2', { host: h })}</li>
+          <li>{t('cov.fdaStep3', { host: h })}</li>
+        </ol>
+        <div className="flex flex-wrap items-center gap-3">
+          <a
+            className="btn btn-sm"
+            href="x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
+            data-testid="fda-open-settings"
+          >
+            {t('cov.fdaOpen')}
+          </a>
+          <span className="muted text-xs">{t('cov.fdaOptional')}</span>
+        </div>
+      </div>
+    </Notice>
   );
 }
 

@@ -16,7 +16,6 @@ import { LaunchScope } from '../components/LaunchScope';
 
 const MODES: Array<{ id: ScanMode; title: MessageKey; desc: MessageKey; icon: IconName }> = [
   { id: 'full', title: 'scanMode.full', desc: 'scanMode.fullDesc', icon: 'layers' },
-  { id: 'disk', title: 'scanMode.disk', desc: 'scanMode.diskDesc', icon: 'disk' },
   {
     id: 'developer',
     title: 'scanMode.developer',
@@ -24,6 +23,8 @@ const MODES: Array<{ id: ScanMode; title: MessageKey; desc: MessageKey; icon: Ic
     icon: 'projects',
   },
   { id: 'media', title: 'scanMode.media', desc: 'scanMode.mediaDesc', icon: 'media' },
+  // Advanced and explicit: never the default, never remembered as the next default.
+  { id: 'disk', title: 'scanMode.disk', desc: 'scanMode.diskDesc', icon: 'disk' },
 ];
 const MODE_KEY = 'dsa-scan-mode';
 const FOCUS_KEY = 'dsa-scan-focus';
@@ -35,7 +36,8 @@ function initialMode(): ScanMode {
   const handoff = sessionStorage.getItem(MODE_KEY);
   sessionStorage.removeItem(MODE_KEY);
   const v = handoff ?? localStorage.getItem(MODE_KEY);
-  return v === 'media' || v === 'developer' || v === 'disk' ? v : 'full';
+  if (v === 'disk') return handoff ? 'disk' : 'full';
+  return v === 'media' || v === 'developer' ? v : 'full';
 }
 
 function Step({
@@ -152,7 +154,11 @@ export function Scan({ go }: { go: (p: string) => void }) {
           <Step n={1} title={t('scanMode.title')} description={t('scanMode.desc')}>
             <fieldset disabled={running}>
               <legend className="sr-only">{t('scanMode.title')}</legend>
-              <div className="grid gap-3 md:grid-cols-3" role="radiogroup" data-testid="scan-modes">
+              <div
+                className="grid gap-3 md:grid-cols-2 xl:grid-cols-4"
+                role="radiogroup"
+                data-testid="scan-modes"
+              >
                 {MODES.map((m) => (
                   <label key={m.id} className="option-card text-sm" data-selected={mode === m.id}>
                     <span className="flex items-center gap-2 font-semibold">
@@ -165,6 +171,11 @@ export function Scan({ go }: { go: (p: string) => void }) {
                       />
                       <Icon name={m.icon} size={16} style={{ color: 'var(--accent)' }} />
                       {t(m.title)}
+                      {m.id === 'disk' && (
+                        <span className="chip" data-testid="scan-mode-advanced">
+                          {t('rescan.advanced')}
+                        </span>
+                      )}
                     </span>
                     <span className="muted text-xs">{t(m.desc)}</span>
                   </label>
