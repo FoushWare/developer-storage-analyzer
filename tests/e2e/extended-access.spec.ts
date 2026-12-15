@@ -21,6 +21,11 @@ test.beforeAll(async () => {
 test.afterAll(async () => d?.close());
 
 type Access = 'granted' | 'partial' | 'denied';
+/** Closes a test page; mocked routes still fetching are dropped instead of failing the test. */
+async function done(page: Page) {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.context().close();
+}
 async function open(browser: Browser, access: { value: Access }, url = '/'): Promise<Page> {
   const ctx = await browser.newContext({
     baseURL: d.base,
@@ -72,7 +77,7 @@ test('the Overview shows a compact status and a switch, never a permission panel
     await expect(cov.getByTestId(id)).toBeVisible();
   // The details (unattributed storage, Trash, skipped folders) are on the Scan page.
   await expect(page.getByTestId('coverage-unresolved')).toHaveCount(0);
-  await page.context().close();
+  await done(page);
 });
 
 test('turning it on opens an optional setup; on only after the access check confirms', async ({
@@ -121,7 +126,7 @@ test('turning it on opens an optional setup; on only after the access check conf
     return (await r.json()).extendedStorageAccess;
   });
   expect(saved).toBe(true);
-  await page.context().close();
+  await done(page);
 });
 
 test('access lost (partial or revoked) never shows as fully on; turning off explains macOS', async ({
@@ -149,14 +154,14 @@ test('access lost (partial or revoked) never shows as fully on; turning off expl
     return (await r.json()).extendedStorageAccess;
   });
   expect(saved).toBe(false);
-  await p2.context().close();
+  await done(p2);
 });
 
 test('the Scan page keeps the detailed guidance', async ({ browser }) => {
   const page = await open(browser, { value: 'denied' }, '/#/scan');
   await expect(page.getByTestId('coverage-permissions')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('fda-guide')).toBeVisible();
-  await page.context().close();
+  await done(page);
 });
 
 test('deep scan figures agree: KPI, coverage card and storage map show one total', async ({
@@ -174,5 +179,5 @@ test('deep scan figures agree: KPI, coverage card and storage map show one total
   await expect(page.getByTestId('storage-map')).toBeVisible();
   await expect(page.getByTestId('inventory-map')).toHaveCount(0);
   await page.getByRole('button', { name: 'All storage' }).click();
-  await page.context().close();
+  await done(page);
 });
