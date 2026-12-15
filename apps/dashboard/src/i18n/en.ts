@@ -1300,6 +1300,7 @@ export const en = {
   'cov.fdaOpen': 'Open Full Disk Access settings',
   'cov.fdaOptional':
     'Optional: the analyzer works without it, never asks for it by itself and never works around it. You can turn it off again at any time.',
+  'live.itemsSoFar': 'Items to review found so far',
   'live.inv.title': 'Storage measured so far',
   'live.inv.files': 'Files',
   'live.inv.folders': 'Folders',

@@ -112,7 +112,9 @@ export function LiveScanPanel({ compact = false }: { compact?: boolean }) {
           ))}
         </ol>
         <div className="flex flex-col gap-2">
-          <div className="muted text-xs uppercase">{t('live.thisScan')}</div>
+          <div className="muted text-xs uppercase">
+            {t(live.inventory ? 'live.itemsSoFar' : 'live.thisScan')}
+          </div>
           <div className="tabular text-2xl font-semibold" data-testid="live-found">
             {bytes(live.bytesFound)}
           </div>
@@ -243,7 +245,10 @@ function LiveInventory({ live, now, compact }: { live: LiveScan; now: number; co
       {cats.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {cats.map(([k, v]) => (
-            <li key={k} className="grid grid-cols-[150px_1fr_90px] items-center gap-2 text-sm">
+            <li
+              key={k}
+              className="grid grid-cols-[minmax(0,190px)_1fr_90px] items-center gap-2 text-sm"
+            >
               <span className="truncate">{t(`scat.${k}` as MessageKey)}</span>
               <span className="h-2 rounded" style={{ background: 'var(--surface-2)' }}>
                 <span

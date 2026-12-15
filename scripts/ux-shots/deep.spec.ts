@@ -56,3 +56,117 @@ for (const theme of ['dark', 'light'] as const)
       await page.waitForTimeout(300);
       await shot('08-scan-coverage-details');
     });
+
+/**
+ * 0.5.0-beta.1 experience: Full Disk Access guide, Advanced full disk analysis, the scan
+ * modes and the live "measured so far" panel. Platform, unreadable folders and the running
+ * scan are simulated in the browser (synthetic figures, no real paths).
+ */
+for (const theme of ['dark', 'light'] as const)
+  for (const locale of ['en', 'ar'] as const)
+    test(`experience ${locale} ${theme}`, async ({ page }) => {
+      await page.addInitScript(
+        ({ l, th }: { l: string; th: string }) => {
+          localStorage.setItem('dsa-locale', l);
+          localStorage.setItem('dsa-theme', th);
+        },
+        { l: String(locale), th: String(theme) },
+      );
+      await fs.mkdir(OUT, { recursive: true });
+      const shot = (n: string) =>
+        page.screenshot({ path: path.join(OUT, `${n}-${locale}-${theme}.png`) });
+      await page.route('**/api/session', async (route) => {
+        const res = await route.fetch();
+        const body = await res.json();
+        await route.fulfill({ response: res, json: { ...body, platform: 'darwin' } });
+      });
+      await page.route('**/api/scans/latest', async (route) => {
+        const res = await route.fetch();
+        const body = await res.json();
+        if (body?.inventory) {
+          const home = String(body.inventory.roots[0]?.path ?? '');
+          body.inventory.unscannedCount = {
+            ...body.inventory.unscannedCount,
+            'permission-denied': 51,
+          };
+          body.inventory.unscanned = [
+            { path: `${home}/.Trash`, reason: 'permission-denied' },
+            ...body.inventory.unscanned,
+          ];
+          body.inventory.permissionHost = 'Terminal';
+        }
+        await route.fulfill({ response: res, json: body });
+      });
+      await page.goto('/#/overview');
+      await expect(page.getByTestId('fda-guide')).toBeVisible({ timeout: 20_000 });
+      await page.waitForTimeout(500);
+      await page.getByTestId('storage-coverage').screenshot({
+        path: path.join(OUT, `09-coverage-fda-${locale}-${theme}.png`),
+      });
+      await page.locator('[aria-haspopup="menu"]').first().click();
+      await expect(page.getByTestId('rescan-menu')).toBeVisible();
+      await page.waitForTimeout(300);
+      await shot('10-rescan-menu-advanced');
+      await page.keyboard.press('Escape');
+      await page.goto('/#/scan');
+      await expect(page.getByTestId('scan-modes')).toBeVisible();
+      await page.waitForTimeout(300);
+      await shot('11-scan-modes');
+
+      // A running full disk analysis, simulated: the live panel with storage measured so far.
+      const startedAt = new Date(Date.now() - 95_000).toISOString();
+      const scanId = 'scan_demo_live';
+      const ev = (e: Record<string, unknown>) => ({ scanId, ...e });
+      const events = [
+        ev({
+          type: 'scan-started',
+          startedAt,
+          roots: [],
+          scanners: ['node-projects', 'package-caches', 'large-files'],
+        }),
+        ...[
+          'preparing',
+          'known-locations',
+          'projects',
+          'native-tools',
+          'sizing',
+          'classifying',
+        ].map((phase) => ev({ type: 'phase', phase })),
+        ev({ type: 'phase', phase: 'inventory' }),
+        ev({
+          type: 'progress',
+          elapsedMs: 95_000,
+          directoriesVisited: 61_240,
+          filesVisited: 612_800,
+          candidatesFound: 214,
+          currentPath: null,
+          currentScanner: 'Storage inventory',
+          inventory: {
+            files: 412_600,
+            directories: 38_900,
+            allocatedBytes: 48_300_000_000,
+            unscanned: 37,
+            byCategory: {
+              'developer-projects': 12_400_000_000,
+              dependencies: 9_800_000_000,
+              'app-support': 7_100_000_000,
+              'production-media': 6_200_000_000,
+              installers: 4_900_000_000,
+              images: 3_300_000_000,
+              other: 4_600_000_000,
+            },
+          },
+        }),
+      ];
+      await page.route('**/api/events**', (route) => route.abort());
+      await page.route('**/api/scans/active', (route) =>
+        route.fulfill({ json: { active: { scanId, startedAt, events } } }),
+      );
+      await page.goto('/#/overview');
+      await page.reload();
+      await expect(page.getByTestId('live-inventory')).toBeVisible({ timeout: 20_000 });
+      await page.waitForTimeout(6000);
+      await page.getByTestId('live-scan').screenshot({
+        path: path.join(OUT, `12-live-inventory-${locale}-${theme}.png`),
+      });
+    });

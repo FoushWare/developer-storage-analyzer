@@ -169,7 +169,12 @@ export function Scan({ go }: { go: (p: string) => void }) {
                         checked={mode === m.id}
                         onChange={() => setMode(m.id)}
                       />
-                      <Icon name={m.icon} size={16} style={{ color: 'var(--accent)' }} />
+                      <Icon
+                        name={m.icon}
+                        size={16}
+                        className="shrink-0"
+                        style={{ color: 'var(--accent)' }}
+                      />
                       {t(m.title)}
                       {m.id === 'disk' && (
                         <span className="chip" data-testid="scan-mode-advanced">
