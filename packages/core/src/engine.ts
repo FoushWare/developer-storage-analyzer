@@ -64,6 +64,7 @@ export interface ScanOptions {
     | 'roots'
     | 'exclusions'
     | 'protectedFolders'
+    | 'extendedAccessFolders'
     | 'displayPath'
     | 'keepFolderBytes'
     | 'permissionHost'

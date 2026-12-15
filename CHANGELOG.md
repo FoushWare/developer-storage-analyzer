@@ -18,11 +18,17 @@ Comprehensive Storage Discovery & Accuracy (milestone 11, #123–#130). Candidat
 - Settings: extra locations for the deep scan; opt-in for other apps' data containers.
 - `scripts/diagnostics/storage-gap.mjs` and `deep-scan-summary.mjs`: read-only, aggregate-only diagnostics for storage reconciliation.
 - Live "storage measured so far" while the inventory runs (files, folders, files per second, unreadable folders, top categories).
+- **Extended Storage Access** (macOS, optional): a switch in the coverage card, Scan page and Settings. Off by default: locations macOS protects with Full Disk Access (Trash, Mail, Messages, Safari, …) are not tried and are reported as needing extended access. Turning it on opens a short setup (why, what it allows, which app to allow, restart note); System Settings opens only on a click; the switch shows "on" only after a read-only access check (`GET /api/access`, opens protected folders without listing them) confirms it. Turning it off restricts later scans and explains that the macOS permission is removed in System Settings.
+- Host app detection for the permission: Terminal, iTerm, VS Code and editors built on it (Cursor, Windsurf), Warp, Ghostty, WezTerm, JetBrains IDEs, Claude; disagreeing signals are reported as uncertain with generic guidance.
+- Storage map shows **All storage** (the inventory, same total as the KPI and coverage card) by default for deep scans, with **Cleanup items** as a separate view.
 - `DSA_INVENTORY_PROFILE=<file>`: local filesystem timing profile; `scripts/diagnostics/profile-summary.mjs` summarises it without personal folder names.
 
 ### Changed
 
 - Performance: entries are processed in bounded chunks and folder fan-out is capped (deep scan peak memory 342–508 MB → 176–178 MB on an 8 GB M2), and the CLI uses 16 file-system threads unless `UV_THREADPOOL_SIZE` is set (deep scan 35 s → 19 s, full disk analysis 52 s → 33 s, same totals).
+- Overview: no permission instruction panel or second warning panel; a compact "Limited access to some folders" line and the Extended Storage Access switch. Detailed guidance stays on the Scan page.
+- Figures that count cleanup items name that scope: the Media & personal KPI shows everything measured plus the large files to review; Media & files, Applications and the scan summary say what they list versus what the deep scan measured.
+- Arabic messages with a count no longer fall back to English.
 - Full disk analysis is an explicit **Advanced** action in the Rescan menu and the Scan page, never the default and never remembered as the next default.
 - "Discovered" is now a measurement of storage for deep and full disk scans; quick developer scans say they are targeted. "Full storage scan" is renamed **Deep storage scan**; "Developer" is **Quick developer scan**.
 

@@ -154,6 +154,7 @@ function AppDetails({ a }: { a: InstalledApplication }) {
 }
 
 export function Applications() {
+  const { scan } = useStore();
   const [inv, setInv] = useState<ApplicationInventory | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -265,6 +266,19 @@ export function Applications() {
         <Icon name="shield" size={14} className="mt-0.5 shrink-0" />
         {t('apps.notice')}
       </p>
+      {scan?.inventory && (
+        // Two different measurements, named: this page lists installed apps (sizes of the
+        // apps themselves); the deep scan measured application bundles and app data.
+        <p className="strip text-sm" data-testid="apps-scope">
+          <Icon name="info" size={14} />
+          {t('apps.scope', {
+            listed: bytes(total),
+            count: inv.apps.length,
+            apps: bytes(scan.inventory.categories.applications?.allocatedBytes ?? 0),
+            data: bytes(scan.inventory.categories['app-support']?.allocatedBytes ?? 0),
+          })}
+        </p>
+      )}
       {report && (
         <Notice tone={report.results.some((r) => r.status === 'failed') ? 'warning' : 'success'}>
           <div data-testid="app-removal-report">

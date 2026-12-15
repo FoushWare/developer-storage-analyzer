@@ -37,6 +37,11 @@ export interface InventoryOptions {
    * access other apps' data (reported as app-data-protected).
    */
   protectedFolders?: string[];
+  /**
+   * Folders macOS protects with Full Disk Access, skipped while Extended Storage Access is
+   * off (reported as needs-extended-access, never tried, so no denial is provoked).
+   */
+  extendedAccessFolders?: string[];
   signal?: AbortSignal;
   concurrency?: number;
   /** Keep folders at or above this many allocated bytes (default 50 MB). */
@@ -126,6 +131,7 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
   const limiter = new Limiter(opts.concurrency ?? 32);
   const exclusions = opts.exclusions ?? [];
   const protectedFolders = opts.protectedFolders ?? [];
+  const extendedOnly = opts.extendedAccessFolders ?? [];
 
   const totals = acc();
   let directories = 0;
@@ -209,6 +215,11 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
     }
     if (protectedFolders.includes(dir)) {
       skip(dir, 'app-data-protected');
+      here.incomplete = true;
+      return here;
+    }
+    if (extendedOnly.includes(dir)) {
+      skip(dir, 'needs-extended-access');
       here.incomplete = true;
       return here;
     }

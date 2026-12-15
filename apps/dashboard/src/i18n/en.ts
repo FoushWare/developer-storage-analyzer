@@ -1311,6 +1311,102 @@ export const en = {
     'Measured from file information only (no file is opened). Nothing measured here is selected for cleanup.',
   'rescan.advanced': 'Advanced',
   'rescan.diskLast': 'Last full disk analysis took {duration}.',
+  'common.close': 'Close',
+  'cov.reason.needs-extended-access': 'Needs Extended Storage Access (off)',
+  'cov.lowShort': 'Most of the used storage is outside what this scan measured.',
+  'cov.limitedAccess': 'Limited access to some folders ({count} not analysed).',
+  'xa.title': 'Extended Storage Access',
+  'xa.desc': 'Optional access to additional storage locations',
+  'xa.state.off': 'Off',
+  'xa.state.pending': 'Waiting for macOS permission',
+  'xa.state.on': 'On · access confirmed',
+  'xa.state.partial': 'On · some locations still blocked',
+  'xa.state.unavailable': 'Not available on this system',
+  'xa.details': 'Details',
+  'xa.optional': 'Optional · the analyzer works fully without it',
+  'xa.continueWithout': 'Continue without access',
+  'xa.recheck': 'Recheck access',
+  'xa.checking': 'Checking…',
+  'xa.openSettings': 'Open System Settings',
+  'xa.turnOn': 'Turn on',
+  'xa.rescan': 'Rescan now',
+  'xa.turnOff': 'Turn off',
+  'xa.offTitle': 'Turn off Extended Storage Access?',
+  'xa.offBody':
+    'Later scans skip the locations macOS protects and report them as not analysed. Nothing else changes.',
+  'xa.offMacos':
+    'This does not remove the macOS permission. To remove it, turn off {host} in System Settings › Privacy & Security › Full Disk Access.',
+  'xa.access.granted': 'Access check: macOS allows reading the protected locations.',
+  'xa.access.partial':
+    'Access check: some protected locations are readable, others are still blocked.',
+  'xa.access.denied': 'Access check: macOS does not allow reading the protected locations yet.',
+  'xa.access.unknown':
+    'Access check: none of the protected locations exist here, so there is nothing to check.',
+  'xa.access.unsupported': 'This permission exists only on macOS.',
+  'xa.enabledWaiting':
+    'Extended Storage Access is on, so scans will try these locations once macOS allows it.',
+  'xa.enabledNow': 'Extended Storage Access is on. Rescan to include these locations.',
+  'xa.why':
+    "macOS protects some folders, such as the Trash and other apps' data. Without Full Disk Access, reading them fails, so their size stays unattributed in the coverage figures.",
+  'xa.benefitsTitle': 'What it can add to the scan',
+  'xa.benefitTrash': 'The Trash (its size is currently not measured)',
+  'xa.benefitMail': 'Mail and Messages attachments',
+  'xa.benefitSafari': 'Safari data and caches',
+  'xa.benefitApps': 'Data other apps keep in protected folders',
+  'xa.hostTitle': 'Which app to allow',
+  'xa.hostLikely':
+    'macOS decides by the app that started the analyzer. This one was started from {host}, so allow {host}.',
+  'xa.hostUncertain':
+    'The analyzer seems to have been started from {host}, but it could also be {alt}. Allow the app you used to run the analyzer.',
+  'xa.hostUnknown':
+    'The analyzer could not tell which app started it. Allow the terminal or editor you used to run it (for example Terminal, iTerm or Visual Studio Code).',
+  'xa.hostGeneric': 'the app you started the analyzer from',
+  'xa.step1': 'Open System Settings › Privacy & Security › Full Disk Access.',
+  'xa.step2': 'Turn on {host}. If it is not listed, add it with the + button.',
+  'xa.step3':
+    'macOS applies the change after a restart: quit {host}, open it again and start the analyzer again.',
+  'xa.step4':
+    'Come back here and choose Recheck access. The switch turns on only when the check confirms access.',
+  'xa.noteOptional':
+    'Optional. You can keep scanning without it; protected folders are listed as not analysed.',
+  'xa.noteNoDelete':
+    'Broader access never makes anything eligible for cleanup and nothing is deleted automatically.',
+  'xa.noteNoBypass':
+    'The analyzer never asks macOS for this permission by itself and never works around it. This switch only decides what later scans try.',
+  'imap.byGroup': 'By storage group',
+  'imap.root': 'Everything measured',
+  'imap.desc':
+    'Everything the scan measured, by group and category. The centre is the same discovered total as the coverage card. Click a group to zoom in, a category to explore it. Report-only: nothing here can be selected.',
+  'map.descCleanup':
+    'Cleanup review items only (what the scanners recognised), not all storage. Click a ring to zoom in, the centre to go back. Striped slices are report-only.',
+  'imap.viewLabel': 'Storage map view',
+  'imap.viewAll': 'All storage',
+  'imap.viewCleanup': 'Cleanup items',
+  'imap.outside': 'Cleanup items outside the measured folders',
+  'imap.openCategory': 'Explore {name}',
+  'imap.note':
+    'Measured from file metadata. To clean up, use the Cleanup items view or the Explorer.',
+  'sgroup.developer': 'Developer',
+  'sgroup.media': 'Media',
+  'sgroup.personal': 'Personal files',
+  'sgroup.applications': 'Applications & app data',
+  'sgroup.system': 'System & caches',
+  'sgroup.other': 'Other files & Trash',
+  'kpi.mediaMeasured_one': 'All measured · {count} large file to review ({size})',
+  'kpi.mediaMeasured_other': 'All measured · {count} large files to review ({size})',
+  'overview.mediaMeasured': '{size} of media and personal files measured',
+  'overview.mediaListed_one': 'Listed here: the largest file to review · {size}',
+  'overview.mediaListed_other': 'Listed here: the {count} largest files to review · {size}',
+  'mediaPage.scope_one':
+    'The last deep scan measured {measured} of media and personal files. This page lists the large file you can review: {count} file, {listed}.',
+  'mediaPage.scope_other':
+    'The last deep scan measured {measured} of media and personal files. This page lists the large files you can review: {count} files, {listed}.',
+  'apps.scope_one':
+    'This page lists {count} installed app ({listed}). The last deep scan measured {apps} in application folders and {data} of app data.',
+  'apps.scope_other':
+    'This page lists {count} installed apps ({listed}). The last deep scan measured {apps} in application folders and {data} of app data.',
+  'summary.scopeItems':
+    'The items below are what the scanners recognised for review. All measured storage is in the coverage details.',
   'cov.fdaHostUnknown': 'the app you started the analyzer from (for example Terminal)',
   'cov.reason.permission-denied': 'Permission denied',
   'cov.reason.excluded': 'Excluded by you',
@@ -1340,7 +1436,7 @@ export const en = {
   'figures.keyOtherFiles': 'Other files & Trash · {size}',
   'figures.keyMedia': 'Media · {size}',
   'figures.keyUnresolved': 'Used, not attributed · {size}',
-  'explorer.storage': 'Storage',
+  'explorer.storage': 'All storage',
   'explorer.storageDesc':
     'Everything the last deep scan measured, by folder, category and file. Read-only.',
   'inv.none':

@@ -15,6 +15,7 @@ import {
   riskColor,
   Section,
   Tip,
+  ViewToggle,
 } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { useI18n } from '../i18n';
@@ -28,12 +29,17 @@ import type { Candidate } from '@dsa/contracts';
 import { StorageFigures, StorageKpis } from '../components/StorageFigures';
 import { StorageCoverage } from '../components/StorageCoverage';
 import { StorageSunburst } from '../components/StorageSunburst';
+import { InventoryMap } from '../components/InventoryMap';
 import { CandidateDetails } from '../components/CandidateDetails';
 
 export function Overview({ go }: { go: (page: string) => void }) {
   const { scan, history, live, launch, rescan, selection, recommended } = useStore();
   const { t } = useI18n();
   const [detail, setDetail] = useState<Candidate | null>(null);
+  // Storage map: everything measured (default for deep scans) or cleanup items only.
+  const [mapView, setMapView] = useState<'all' | 'cleanup'>(() =>
+    localStorage.getItem('dsa-map-view') === 'cleanup' ? 'cleanup' : 'all',
+  );
 
   // A new scan closes the details of an item from the previous one (#112).
   const liveId = live?.scanId ?? null;
@@ -122,8 +128,33 @@ export function Overview({ go }: { go: (page: string) => void }) {
         <StorageKpis scan={scan} />
 
         <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <Section title={t('map.title')} description={t('map.desc')}>
-            <StorageSunburst candidates={scan.candidates} onDetails={setDetail} />
+          <Section
+            title={t('map.title')}
+            description={
+              scan.inventory && mapView === 'all' ? t('imap.desc') : t('map.descCleanup')
+            }
+            actions={
+              scan.inventory ? (
+                <ViewToggle<'all' | 'cleanup'>
+                  label={t('imap.viewLabel')}
+                  value={mapView}
+                  onChange={(v) => {
+                    setMapView(v);
+                    localStorage.setItem('dsa-map-view', v);
+                  }}
+                  options={[
+                    { id: 'all', icon: 'layers', label: t('imap.viewAll') },
+                    { id: 'cleanup', icon: 'trash', label: t('imap.viewCleanup') },
+                  ]}
+                />
+              ) : undefined
+            }
+          >
+            {scan.inventory && mapView === 'all' ? (
+              <InventoryMap scan={scan} go={go} />
+            ) : (
+              <StorageSunburst candidates={scan.candidates} onDetails={setDetail} />
+            )}
           </Section>
           <section
             className="card flex flex-col gap-3 p-4 md:p-5"

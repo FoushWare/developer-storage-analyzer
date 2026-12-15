@@ -336,6 +336,7 @@ export const StorageInventory = z.object({
         'app-data-protected',
         'other-filesystem',
         'system-protected',
+        'needs-extended-access',
         'missing',
         'cancelled',
       ]),
@@ -642,8 +643,48 @@ export const Settings = z.object({
    * data from other apps. Denied folders are reported, never estimated.
    */
   inventoryIncludeAppContainers: z.boolean().default(false),
+  /**
+   * Extended Storage Access (macOS): when on, scans also try the locations macOS protects
+   * with Full Disk Access (Trash, Mail, Messages, Safari, …). Off by default: those are
+   * reported as needing extended access and not tried. This setting never grants or
+   * revokes a macOS permission; that is only done by the user in System Settings.
+   */
+  extendedStorageAccess: z.boolean().default(false),
 });
 export type Settings = z.infer<typeof Settings>;
+
+/** The app macOS asks about Full Disk Access for this analyzer process, as far as it can be told. */
+export const PermissionHostInfo = z.object({
+  /** Display name of the host app, or null when it cannot be told. */
+  name: z.string().nullable(),
+  /** likely: one consistent signal · uncertain: signals disagree or are indirect · unknown: none. */
+  confidence: z.enum(['likely', 'uncertain', 'unknown']),
+  /** Other apps that might be the host (when uncertain). */
+  alternatives: z.array(z.string()).default([]),
+});
+export type PermissionHostInfo = z.infer<typeof PermissionHostInfo>;
+
+/**
+ * Result of the read-only access check behind Extended Storage Access. Each probe only
+ * opens a protected folder (never lists or reads files) to see whether macOS allows it.
+ */
+export const StorageAccessStatus = z.object({
+  /** False where the operating system has no such permission (not macOS). */
+  supported: z.boolean(),
+  /** granted: every protected location tried is readable · partial · denied · unknown: nothing to try. */
+  access: z.enum(['granted', 'partial', 'denied', 'unknown', 'unsupported']),
+  probes: z.array(
+    z.object({
+      id: z.string(),
+      status: z.enum(['accessible', 'denied', 'missing']),
+    }),
+  ),
+  /** The Extended Storage Access setting (what later scans try). */
+  enabled: z.boolean(),
+  host: PermissionHostInfo,
+  checkedAt: z.string(),
+});
+export type StorageAccessStatus = z.infer<typeof StorageAccessStatus>;
 
 /**
  * A partial settings update. Fields left out must stay untouched, so the defaults of

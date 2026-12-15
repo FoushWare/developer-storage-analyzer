@@ -30,6 +30,7 @@ import {
   type ScanRequest,
   ScanResult,
   Settings,
+  type StorageAccessStatus,
   type SettingsPatch,
 } from '@dsa/contracts';
 import { createPlan, executePlan, moveToTrash, PLAN_TTL_MS } from '@dsa/cleanup';
@@ -461,6 +462,20 @@ export class App {
             ? path.join('/System/Volumes/Data', home, f)
             : path.join(home, f),
         );
+    // Extended Storage Access off (default): locations macOS protects with Full Disk
+    // Access are not tried and are reported as needing extended access.
+    const onData = roots[0] === '/System/Volumes/Data';
+    const extendedAccessFolders =
+      this.platform.platform === 'darwin' && !settings.extendedStorageAccess
+        ? [
+            ...FULL_DISK_ACCESS_HOME.map((f) =>
+              onData ? path.join('/System/Volumes/Data', home, f) : path.join(home, f),
+            ),
+            ...(onData
+              ? FULL_DISK_ACCESS_SYSTEM.map((f) => path.join('/System/Volumes/Data', f))
+              : []),
+          ]
+        : [];
     const exclusions = settings.exclusions.flatMap((e) => {
       try {
         const abs = this.resolveSettingsPath(e);
@@ -477,11 +492,54 @@ export class App {
       roots: [...roots, ...mapped],
       exclusions,
       protectedFolders,
+      extendedAccessFolders,
       displayPath,
       permissionHost: permissionHost(process.env),
       // Performance diagnostics: DSA_INVENTORY_PROFILE=<file> writes call timings there
       // after the scan (local only).
       profile: process.env.DSA_INVENTORY_PROFILE ? { areaDepth: 3 } : undefined,
+    };
+  }
+
+  /**
+   * Extended Storage Access check (read-only): opens a few folders macOS protects with Full
+   * Disk Access, closes them again without listing them, and reports what is readable.
+   * Nothing is requested from macOS and nothing is changed.
+   */
+  async checkStorageAccess(): Promise<StorageAccessStatus> {
+    const settings = await this.getSettings();
+    const host = permissionHostInfo(process.env);
+    const checkedAt = this.now().toISOString();
+    if (this.platform.platform !== 'darwin')
+      return {
+        supported: false,
+        access: 'unsupported',
+        probes: [],
+        enabled: settings.extendedStorageAccess,
+        host,
+        checkedAt,
+      };
+    const probes: StorageAccessStatus['probes'] = [];
+    for (const [id, rel] of ACCESS_PROBES) {
+      const p = path.join(this.platform.homeDir, rel);
+      let status: 'accessible' | 'denied' | 'missing';
+      try {
+        const dir = await fs.opendir(p);
+        await dir.close();
+        status = 'accessible';
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException).code;
+        status = code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'denied';
+      }
+      probes.push({ id, status });
+    }
+    return {
+      supported: true,
+      access: accessFromProbes(probes),
+      probes,
+      enabled: settings.extendedStorageAccess,
+      host,
+      checkedAt,
     };
   }
 
@@ -1331,32 +1389,107 @@ export { BROWSE_MAX_ENTRIES } from './browse.ts';
  * The app macOS asks about for Full Disk Access: the terminal or editor the analyzer runs
  * in (TERM_PROGRAM), or null when it cannot be told.
  */
-export function permissionHost(env: NodeJS.ProcessEnv): string | null {
-  const known: Record<string, string> = {
-    Apple_Terminal: 'Terminal',
-    'iTerm.app': 'iTerm',
-    vscode: 'Visual Studio Code',
-    WarpTerminal: 'Warp',
-    ghostty: 'Ghostty',
-    WezTerm: 'WezTerm',
-    Hyper: 'Hyper',
-    Tabby: 'Tabby',
-  };
+/**
+ * Home folders macOS protects with Full Disk Access (TCC). Listing them without that
+ * permission fails silently (no prompt). Desktop, Documents and Downloads are not here:
+ * they have their own one-time prompt and are part of every deep scan.
+ */
+export const FULL_DISK_ACCESS_HOME: readonly string[] = [
+  '.Trash',
+  'Library/Mail',
+  'Library/Messages',
+  'Library/Safari',
+  'Library/Cookies',
+  'Library/HomeKit',
+  'Library/IdentityServices',
+  'Library/Suggestions',
+  'Library/PersonalizationPortrait',
+  'Library/Metadata/CoreSpotlight',
+  'Library/Calendars',
+  'Library/Application Support/AddressBook',
+  'Library/Application Support/CallHistoryDB',
+  'Library/Application Support/CallHistoryTransactions',
+  'Library/Application Support/Knowledge',
+  'Library/Application Support/com.apple.TCC',
+];
+/** System locations protected the same way (full disk analysis only). */
+export const FULL_DISK_ACCESS_SYSTEM: readonly string[] = [
+  '/Library/Application Support/com.apple.TCC',
+];
+
+/** Protected locations the access check opens (never listed): id → home-relative path. */
+const ACCESS_PROBES: ReadonlyArray<readonly [string, string]> = [
+  ['trash', '.Trash'],
+  ['mail', 'Library/Mail'],
+  ['messages', 'Library/Messages'],
+  ['safari', 'Library/Safari'],
+  ['tcc', 'Library/Application Support/com.apple.TCC'],
+];
+
+/** Summarise probe results: every existing location readable, some, none, or nothing to try. */
+export function accessFromProbes(
+  probes: ReadonlyArray<{ status: 'accessible' | 'denied' | 'missing' }>,
+): 'granted' | 'partial' | 'denied' | 'unknown' {
+  const tried = probes.filter((p) => p.status !== 'missing');
+  if (!tried.length) return 'unknown';
+  const ok = tried.filter((p) => p.status === 'accessible').length;
+  return ok === tried.length ? 'granted' : ok === 0 ? 'denied' : 'partial';
+}
+
+const TERM_PROGRAMS: Record<string, string> = {
+  Apple_Terminal: 'Terminal',
+  'iTerm.app': 'iTerm',
+  vscode: 'Visual Studio Code',
+  WarpTerminal: 'Warp',
+  ghostty: 'Ghostty',
+  WezTerm: 'WezTerm',
+  Hyper: 'Hyper',
+  Tabby: 'Tabby',
+};
+const BUNDLES: Record<string, string> = {
+  'com.apple.Terminal': 'Terminal',
+  'com.googlecode.iterm2': 'iTerm',
+  'com.microsoft.VSCode': 'Visual Studio Code',
+  'com.microsoft.VSCodeInsiders': 'Visual Studio Code - Insiders',
+  'com.todesktop.230313mzl4w4u92': 'Cursor',
+  'com.exafunction.windsurf': 'Windsurf',
+  'dev.zed.Zed': 'Zed',
+  'dev.warp.Warp-Stable': 'Warp',
+  'com.mitchellh.ghostty': 'Ghostty',
+  'com.github.wez.wezterm': 'WezTerm',
+  'co.zeit.hyper': 'Hyper',
+  'com.jetbrains.intellij': 'IntelliJ IDEA',
+  'com.jetbrains.WebStorm': 'WebStorm',
+  'com.anthropic.claudefordesktop': 'Claude',
+};
+
+/**
+ * The app macOS asks about Full Disk Access for this process: the app that started the
+ * analyzer (Terminal, iTerm, an editor's terminal, Claude, …), never assumed. Two signals:
+ * TERM_PROGRAM (set by terminals) and __CFBundleIdentifier (set by macOS for the app that
+ * launched the shell). One signal, or two that agree: likely. Two that disagree (for example
+ * a terminal multiplexer or an app started from another app): uncertain.
+ */
+export function permissionHostInfo(env: NodeJS.ProcessEnv): {
+  name: string | null;
+  confidence: 'likely' | 'uncertain' | 'unknown';
+  alternatives: string[];
+} {
   const tp = env.TERM_PROGRAM;
-  if (tp && known[tp]) return known[tp];
-  if (env.CURSOR_TRACE_ID) return 'Cursor';
-  if (tp) return tp;
-  // macOS sets the bundle identifier of the app that started the process.
-  const bundles: Record<string, string> = {
-    'com.apple.Terminal': 'Terminal',
-    'com.googlecode.iterm2': 'iTerm',
-    'com.microsoft.VSCode': 'Visual Studio Code',
-    'com.todesktop.230313mzl4w4u92': 'Cursor',
-    'dev.warp.Warp-Stable': 'Warp',
-    'com.mitchellh.ghostty': 'Ghostty',
-    'com.anthropic.claudefordesktop': 'Claude',
-  };
   const id = env.__CFBundleIdentifier;
-  if (id) return bundles[id] ?? id;
-  return null;
+  const fromBundle = id ? (BUNDLES[id] ?? id) : null;
+  let fromTerm = tp ? (TERM_PROGRAMS[tp] ?? (tp === 'tmux' || tp === 'screen' ? null : tp)) : null;
+  // Editors built on VS Code also report TERM_PROGRAM=vscode: the bundle tells which one.
+  if (tp === 'vscode' && fromBundle && fromBundle !== 'Visual Studio Code') fromTerm = fromBundle;
+  if (tp === 'vscode' && !fromBundle && env.CURSOR_TRACE_ID) fromTerm = 'Cursor';
+  if (fromTerm && fromBundle && fromTerm !== fromBundle)
+    return { name: fromBundle, confidence: 'uncertain', alternatives: [fromTerm] };
+  const name = fromBundle ?? fromTerm;
+  if (!name) return { name: null, confidence: 'unknown', alternatives: [] };
+  return { name, confidence: 'likely', alternatives: [] };
+}
+
+/** The host app's name, when it can be told (recorded on scan results). */
+export function permissionHost(env: NodeJS.ProcessEnv): string | null {
+  return permissionHostInfo(env).name;
 }

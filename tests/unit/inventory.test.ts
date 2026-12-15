@@ -312,4 +312,53 @@ describe('Full Disk Access host', () => {
     expect(permissionHost({ __CFBundleIdentifier: 'com.example.app' })).toBe('com.example.app');
     expect(permissionHost({})).toBeNull();
   });
+
+  it('says how sure it is, and never assumes a particular app', async () => {
+    const { permissionHostInfo } = await import('@dsa/app');
+    // Both signals agree: likely.
+    expect(
+      permissionHostInfo({
+        TERM_PROGRAM: 'iTerm.app',
+        __CFBundleIdentifier: 'com.googlecode.iterm2',
+      }),
+    ).toEqual({ name: 'iTerm', confidence: 'likely', alternatives: [] });
+    // VS Code's terminal, and editors built on it, told apart by the bundle.
+    expect(
+      permissionHostInfo({ TERM_PROGRAM: 'vscode', __CFBundleIdentifier: 'com.microsoft.VSCode' })
+        .name,
+    ).toBe('Visual Studio Code');
+    expect(
+      permissionHostInfo({
+        TERM_PROGRAM: 'vscode',
+        __CFBundleIdentifier: 'com.todesktop.230313mzl4w4u92',
+      }),
+    ).toMatchObject({ name: 'Cursor', confidence: 'likely' });
+    // Started by Claude (for example a remote session): Claude, not a terminal.
+    expect(
+      permissionHostInfo({ __CFBundleIdentifier: 'com.anthropic.claudefordesktop' }),
+    ).toMatchObject({ name: 'Claude', confidence: 'likely' });
+    // Signals disagree (Terminal variables inherited into another app): uncertain.
+    expect(
+      permissionHostInfo({
+        TERM_PROGRAM: 'Apple_Terminal',
+        __CFBundleIdentifier: 'com.anthropic.claudefordesktop',
+      }),
+    ).toEqual({ name: 'Claude', confidence: 'uncertain', alternatives: ['Terminal'] });
+    // A multiplexer alone says nothing about the app.
+    expect(permissionHostInfo({ TERM_PROGRAM: 'tmux' })).toEqual({
+      name: null,
+      confidence: 'unknown',
+      alternatives: [],
+    });
+  });
+
+  it('summarises the read-only access check', async () => {
+    const { accessFromProbes } = await import('@dsa/app');
+    const p = (...st: Array<'accessible' | 'denied' | 'missing'>) =>
+      st.map((status) => ({ status }));
+    expect(accessFromProbes(p('accessible', 'missing', 'accessible'))).toBe('granted');
+    expect(accessFromProbes(p('accessible', 'denied'))).toBe('partial');
+    expect(accessFromProbes(p('denied', 'denied', 'missing'))).toBe('denied');
+    expect(accessFromProbes(p('missing', 'missing'))).toBe('unknown');
+  });
 });

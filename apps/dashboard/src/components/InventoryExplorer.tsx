@@ -272,7 +272,12 @@ function LargestFiles({ inv, view }: { inv: StorageInventory; view: View }) {
   const t = useT();
   const dp = useDisplayPath();
   const [q, setQ] = useState('');
-  const [cat, setCat] = useState('');
+  const [cat, setCat] = useState(() => {
+    // A category picked on the Overview storage map (one time).
+    const v = sessionStorage.getItem('dsa-inv-category') ?? '';
+    sessionStorage.removeItem('dsa-inv-category');
+    return v;
+  });
   const [minSize, setMinSize] = useState(0);
   const [age, setAge] = useState(0);
   const [posture, setPosture] = useState('');

@@ -51,7 +51,8 @@ test('the automatic scan is a full storage scan and media is part of the Overvie
   await expect(page.getByTestId('scan-summary')).toHaveCount(0);
   await expect(page.getByTestId('scan-stats')).toHaveCount(0);
   // Media on the Overview without any extra step: KPI, breakdown by type, largest files.
-  await expect(page.getByTestId('kpi-media')).toContainText('2 large files found');
+  // Deep scan: everything measured, and the large files to review named as such.
+  await expect(page.getByTestId('kpi-media')).toContainText('2 large files to review');
   const media = page.getByTestId('media-overview');
   await expect(media.locator('[data-kind="installer"]')).toContainText('Installers');
   await expect(media.locator('[data-kind="video"]')).toContainText('Videos');

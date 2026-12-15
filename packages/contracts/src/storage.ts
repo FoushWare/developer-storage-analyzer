@@ -138,6 +138,7 @@ export type CoverageReason =
   | 'app-data-protected'
   | 'other-filesystem'
   | 'system-protected'
+  | 'needs-extended-access'
   | 'missing'
   | 'cancelled';
 

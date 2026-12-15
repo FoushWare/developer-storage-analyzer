@@ -421,6 +421,48 @@ input[type='radio'] {
     background: var(--surface-3);
   }
 
+  /* Extended Storage Access switch (role="switch"). Pending = dashed outline. */
+  .xa-switch {
+    position: relative;
+    flex-shrink: 0;
+    width: 38px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--surface-3);
+    border: 1px solid var(--hair-strong, var(--hair));
+    transition: background 0.15s;
+  }
+  .xa-switch[data-on='true'] {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .xa-switch[data-pending='true'] {
+    outline: 2px dashed var(--warning, #d29922);
+    outline-offset: 2px;
+  }
+  .xa-switch:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .xa-switch:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .xa-knob {
+    position: absolute;
+    top: 2px;
+    inset-inline-start: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+    transition: inset-inline-start 0.15s;
+  }
+  .xa-switch[data-on='true'] .xa-knob {
+    inset-inline-start: 18px;
+  }
+
   .chip {
     display: inline-flex;
     align-items: center;

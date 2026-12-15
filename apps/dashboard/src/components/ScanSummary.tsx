@@ -56,6 +56,13 @@ export function ScanCoverage({
             ? t('summary.withMedia')
             : t('summary.mediaOnly')}
       </p>
+      {scan.inventory && (
+        // The list below counts cleanup review items; the measured storage is in the
+        // coverage details (same figures as the Overview).
+        <p className="muted text-xs" data-testid="summary-scope">
+          {t('summary.scopeItems')}
+        </p>
+      )}
       <div className="grid gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div>
           <h3 className="muted mb-2 text-xs uppercase">✓ {t('summary.scanned')}</h3>

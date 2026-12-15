@@ -8,6 +8,7 @@ import { t as tr, useT, type MessageKey } from '../i18n';
 import { Icon } from './Icon';
 import { Notice, Tip } from './ui';
 import { openScanReport } from './ScanStatus';
+import { ExtendedAccessControl } from './ExtendedAccess';
 
 const KIND_KEY: Record<string, MessageKey> = {
   developer: 'scanMode.developer',
@@ -30,8 +31,8 @@ export function StorageCoverage({ scan, go }: { scan: ScanResult; go: (p: string
   const a = useMemo(() => storageAccounting({ ...scan, disk: disk ?? scan.disk }), [scan, disk]);
   const kind = scanKind(scan);
   const hideDisk = Boolean(session?.presentation);
-  const denied = a.notAnalysed['permission-denied'] ?? 0;
-  const host = scan.inventory?.permissionHost ?? null;
+  const restricted =
+    (a.notAnalysed['permission-denied'] ?? 0) + (a.notAnalysed['needs-extended-access'] ?? 0);
   const ratio = hideDisk ? null : a.discoveryRatio;
 
   return (
@@ -147,28 +148,35 @@ export function StorageCoverage({ scan, go }: { scan: ScanResult; go: (p: string
             )}
           </p>
           {a.coverage === 'low' && (
-            <div className="mt-3" data-testid="coverage-low">
-              <Notice tone="warning">
-                <p>{t('cov.low')}</p>
-                {kind !== 'disk' && (
-                  <button
-                    className="btn btn-sm mt-2"
-                    disabled={Boolean(live)}
-                    onClick={() => rescan('disk')}
-                  >
-                    {t('cov.lowDeep')}
-                  </button>
-                )}
-              </Notice>
-            </div>
+            <p
+              className="mt-2 flex flex-wrap items-center gap-x-2 text-sm"
+              data-testid="coverage-low"
+            >
+              <Icon name="info" size={14} style={{ color: 'var(--ink-2)' }} />
+              <span>{t('cov.lowShort')}</span>
+              {kind !== 'disk' && (
+                <button
+                  className="linklike"
+                  disabled={Boolean(live)}
+                  onClick={() => rescan('disk')}
+                >
+                  {t('cov.lowDeep')}
+                </button>
+              )}
+            </p>
           )}
-          {denied > 0 && session?.platform === 'darwin' && (
-            <div className="mt-3" data-testid="coverage-fda">
-              <FullDiskAccessGuide
-                denied={denied}
-                host={host}
-                trashUnmeasured={a.trashBytes === null}
-              />
+          {session?.platform === 'darwin' && (
+            <div
+              className="mt-3 flex flex-col gap-1 border-t pt-3"
+              style={{ borderColor: 'var(--hair)' }}
+              data-testid="coverage-access"
+            >
+              {restricted > 0 && (
+                <p className="muted text-xs" data-testid="coverage-limited">
+                  {t('cov.limitedAccess', { count: restricted })}
+                </p>
+              )}
+              <ExtendedAccessControl compact />
             </div>
           )}
         </>
@@ -249,10 +257,14 @@ function Fig({
  */
 export function CoverageDetails({ scan }: { scan: ScanResult }) {
   const t = useT();
+  const { session } = useStore();
   const dp = useDisplayPath();
   const inv = scan.inventory;
   if (!inv) return null;
   const listed = inv.unscanned.slice(0, 40);
+  const restricted =
+    (inv.unscannedCount['permission-denied'] ?? 0) +
+    (inv.unscannedCount['needs-extended-access'] ?? 0);
   const total = Object.values(inv.unscannedCount).reduce((a, b) => a + b, 0);
   return (
     <section className="flex flex-col gap-3" data-testid="coverage-details" aria-labelledby="cd-h">
@@ -317,6 +329,19 @@ export function CoverageDetails({ scan }: { scan: ScanResult }) {
               <li className="muted text-xs">{t('cov.more', { count: total - listed.length })}</li>
             )}
           </ul>
+        </div>
+      )}
+      {session?.platform === 'darwin' && (
+        <div className="flex flex-col gap-2" data-testid="coverage-permissions">
+          <h4 className="muted text-xs uppercase">{t('xa.title')}</h4>
+          <ExtendedAccessControl />
+          {restricted > 0 && (
+            <FullDiskAccessGuide
+              denied={restricted}
+              host={inv.permissionHost ?? null}
+              trashUnmeasured={inv.unscanned.some((u) => /\/\.Trash$/.test(u.path))}
+            />
+          )}
         </div>
       )}
       <div>

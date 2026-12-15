@@ -291,6 +291,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       }
       case 'GET /api/scanners':
         return send(res, 200, app.listScanners(await app.getSettings()));
+      case 'GET /api/access':
+        return send(res, 200, await app.checkStorageAccess());
       case 'GET /api/disk':
         return send(res, 200, await app.platform.diskUsage(app.platform.homeDir));
       case 'GET /api/scans/default-roots':

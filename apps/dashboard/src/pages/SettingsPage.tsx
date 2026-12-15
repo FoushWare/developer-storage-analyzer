@@ -6,6 +6,7 @@ import { api } from '../api';
 import { useStore } from '../store';
 import { tildify } from '../format';
 import { Modal, Notice } from '../components/ui';
+import { ExtendedAccessControl } from '../components/ExtendedAccess';
 import { LanguageSwitch, ltr, useT, type MessageKey } from '../i18n';
 import { scannerText } from '../i18n/scanners';
 
@@ -256,7 +257,8 @@ export function SettingsPage() {
 
   const save = async (confirmRoots: boolean) => {
     try {
-      const { schemaVersion: _s, ...rest } = draft;
+      // Extended Storage Access is saved by its own switch (after the access check).
+      const { schemaVersion: _s, extendedStorageAccess: _x, ...rest } = draft;
       await saveSettings(
         {
           ...rest,
@@ -437,6 +439,16 @@ export function SettingsPage() {
             {t('settings.mediaLocations')}
             <Icon name="arrowRight" size={13} className="rtl:-scale-x-100" />
           </a>
+          {session?.platform === 'darwin' && (
+            <div
+              className="flex flex-col gap-1 border-t pt-3"
+              style={{ borderColor: 'var(--hair)' }}
+              data-testid="settings-extended-access"
+            >
+              <ExtendedAccessControl />
+              <p className="muted text-xs">{t('xa.noteNoBypass')}</p>
+            </div>
+          )}
         </SetSection>
 
         <SetSection id="cleanup" title={t('settings.secCleanup')}>

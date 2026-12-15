@@ -177,7 +177,7 @@ export function StorageFigures({ scan }: { scan: ScanResult }) {
   );
 }
 
-const GROUPS: Array<{ id: StorageGroup; key: MessageKey; color: string }> = [
+export const GROUPS: Array<{ id: StorageGroup; key: MessageKey; color: string }> = [
   { id: 'developer', key: 'figures.keyDeveloper', color: 'var(--accent)' },
   { id: 'media', key: 'figures.keyMedia', color: 'var(--cat-personal)' },
   { id: 'personal', key: 'figures.keyPersonal', color: 'var(--cat-3)' },
@@ -217,6 +217,7 @@ export function StorageKpis({ scan }: { scan: ScanResult }) {
         icon="layers"
         label={t('kpi.discovered')}
         value={bytes(discovered)}
+        testId="kpi-discovered"
         hint={
           acct.inventoried
             ? t('kpi.discoveredFiles', {
@@ -229,16 +230,29 @@ export function StorageKpis({ scan }: { scan: ScanResult }) {
               })
         }
       />
-      <Kpi
-        icon="media"
-        tone="personal"
-        label={t('kpi.media')}
-        value={mediaScanned ? bytes(personal) : '—'}
-        hint={
-          mediaScanned ? t('kpi.mediaHint', { count: personalCount }) : t('kpi.mediaNotScanned')
-        }
-        testId="kpi-media"
-      />
+      {acct.inventoried ? (
+        // Deep scans: every media and personal file measured (same figures as the disk bar
+        // and the storage map); the large files listed for review are named as such.
+        <Kpi
+          icon="media"
+          tone="personal"
+          label={t('kpi.media')}
+          value={bytes(acct.byGroup.media + acct.byGroup.personal)}
+          hint={t('kpi.mediaMeasured', { count: personalCount, size: bytes(personal) })}
+          testId="kpi-media"
+        />
+      ) : (
+        <Kpi
+          icon="media"
+          tone="personal"
+          label={t('kpi.media')}
+          value={mediaScanned ? bytes(personal) : '—'}
+          hint={
+            mediaScanned ? t('kpi.mediaHint', { count: personalCount }) : t('kpi.mediaNotScanned')
+          }
+          testId="kpi-media"
+        />
+      )}
       <Kpi
         icon="sparkle"
         tone="good"

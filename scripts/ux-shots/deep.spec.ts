@@ -97,11 +97,43 @@ for (const theme of ['dark', 'light'] as const)
         }
         await route.fulfill({ response: res, json: body });
       });
+      await page.route('**/api/access', (route) =>
+        route.fulfill({
+          json: {
+            supported: true,
+            access: 'denied',
+            probes: [{ id: 'trash', status: 'denied' }],
+            enabled: false,
+            host: { name: 'Terminal', confidence: 'likely', alternatives: [] },
+            checkedAt: new Date().toISOString(),
+          },
+        }),
+      );
       await page.goto('/#/overview');
-      await expect(page.getByTestId('fda-guide')).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId('extended-access')).toBeVisible({ timeout: 20_000 });
       await page.waitForTimeout(500);
       await page.getByTestId('storage-coverage').screenshot({
-        path: path.join(OUT, `09-coverage-fda-${locale}-${theme}.png`),
+        path: path.join(OUT, `09-coverage-access-${locale}-${theme}.png`),
+      });
+      await page.getByTestId('extended-access-switch').click();
+      await expect(page.getByTestId('extended-access-dialog')).toBeVisible();
+      await page.waitForTimeout(300);
+      await shot('09b-extended-access-dialog');
+      await page.getByTestId('xa-continue').click();
+      await page.getByTestId('inventory-map').scrollIntoViewIfNeeded();
+      await page.mouse.move(2, 2);
+      await page.waitForTimeout(300);
+      await page
+        .locator('section', { has: page.getByTestId('inventory-map') })
+        .first()
+        .screenshot({
+          path: path.join(OUT, `13-storage-map-${locale}-${theme}.png`),
+        });
+      await page.getByTestId('kpis').screenshot({
+        path: path.join(OUT, `14-kpis-${locale}-${theme}.png`),
+      });
+      await page.getByTestId('media-overview').screenshot({
+        path: path.join(OUT, `15-media-overview-${locale}-${theme}.png`),
       });
       await page.locator('[aria-haspopup="menu"]').first().click();
       await expect(page.getByTestId('rescan-menu')).toBeVisible();
@@ -112,6 +144,9 @@ for (const theme of ['dark', 'light'] as const)
       await expect(page.getByTestId('scan-modes')).toBeVisible();
       await page.waitForTimeout(300);
       await shot('11-scan-modes');
+      await page.getByTestId('coverage-permissions').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      await shot('16-scan-permissions');
 
       // A running full disk analysis, simulated: the live panel with storage measured so far.
       const startedAt = new Date(Date.now() - 95_000).toISOString();

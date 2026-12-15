@@ -55,8 +55,13 @@ describe('deep storage scan', () => {
     const inv = r.inventory!;
     expect(inv).toBeTruthy();
     expect(inv.roots[0]!.path).toBe(fx.home);
-    // Small files, Trash, Library and production outputs are all measured.
-    expect(inv.categories.trash?.files).toBe(1);
+    // Small files, Library and production outputs are all measured. The Trash is protected
+    // by macOS: with Extended Storage Access off (default) it is not tried, and says why.
+    expect(inv.categories.trash).toBeUndefined();
+    expect(inv.unscanned).toContainEqual({
+      path: path.join(fx.home, '.Trash'),
+      reason: 'needs-extended-access',
+    });
     expect(inv.categories['app-support']?.files).toBeGreaterThanOrEqual(1);
     expect(inv.categories.documents?.files).toBeGreaterThanOrEqual(120);
     expect(inv.largestFiles.find((f) => f.path.endsWith('final.mp4'))).toMatchObject({
@@ -78,9 +83,26 @@ describe('deep storage scan', () => {
     expect(a.inventoried).toBe(true);
     expect(a.discoveredBytes).toBe(inv.totals.allocatedBytes + a.extraCandidateBytes);
     expect(a.extraCandidateBytes).toBe(0);
-    expect(a.trashBytes).toBeGreaterThan(0);
+    expect(a.trashBytes).toBeNull();
     // Inventory items are report-only: nothing new becomes selectable or preselected.
     expect(r.candidates.filter((c) => c.personalData && c.selectedByDefault)).toEqual([]);
+  });
+
+  it('tries protected locations only with Extended Storage Access on', async () => {
+    await write(path.join(fx.home, 'Library/Mail/V10/msg.emlx'), 20_000);
+    await app.updateSettings({ extendedStorageAccess: true });
+    const r = await (await app.startScan({ mode: 'full' })).done;
+    const inv = r.inventory!;
+    expect(inv.unscanned.some((u) => u.reason === 'needs-extended-access')).toBe(false);
+    expect(inv.categories.trash?.files).toBe(1);
+    expect(storageAccounting(r).trashBytes).toBeGreaterThan(0);
+    // Turning it off again restricts later scans to the standard scope.
+    await app.updateSettings({ extendedStorageAccess: false });
+    const off = await (await app.startScan({ mode: 'full' })).done;
+    expect(off.inventory!.unscannedCount['needs-extended-access']).toBeGreaterThanOrEqual(2);
+    expect(off.inventory!.totals.allocatedBytes).toBeLessThan(inv.totals.allocatedBytes);
+    // Never a cleanup candidate either way.
+    expect(off.candidates.some((c) => c.path?.includes('/Library/Mail'))).toBe(false);
   });
 
   it("includes other apps' containers only when the user opts in", async () => {
