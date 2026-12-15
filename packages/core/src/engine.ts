@@ -27,6 +27,7 @@ import type {
 } from './scanner.ts';
 import { ToolUnavailableError } from './scanner.ts';
 import { InodeLedger, measurePath } from './size.ts';
+import { buildInventory, type InventoryOptions } from './inventory.ts';
 
 export interface ScanOptions {
   registry: ScannerRegistry;
@@ -54,6 +55,19 @@ export interface ScanOptions {
   modeExcluded?: string[];
   /** Scan mode, recorded on the result. */
   mode?: ScanResult['mode'];
+  /**
+   * Storage inventory (deep and full disk scans): every accessible file under these
+   * roots, measured once from metadata. Report-only.
+   */
+  inventory?: Pick<
+    InventoryOptions,
+    | 'roots'
+    | 'exclusions'
+    | 'protectedFolders'
+    | 'displayPath'
+    | 'keepFolderBytes'
+    | 'permissionHost'
+  >;
 }
 
 const MAX_WARNINGS = 500;
@@ -205,6 +219,7 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
 
   const mediaExclusions = (opts.mediaExclusions ?? []).map((e) => normalizeAbsolute(e));
   const raws: RawCandidate[] = [];
+  let inventory: ScanResult['inventory'] = null;
   let projects: DetectedProject[] = [];
   let status: ScanResult['status'] = 'completed';
 
@@ -415,6 +430,27 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
         media: raw.media ?? null,
       };
     }
+    // ---- phase 4: storage inventory (deep and full disk scans)
+    if (opts.inventory?.roots.length) {
+      phase('inventory');
+      currentScanner = 'Storage inventory';
+      inventory = await buildInventory({
+        ...opts.inventory,
+        home: opts.platform.homeDir,
+        trashDir: opts.platform.trashDir,
+        applicationDirs: opts.platform.applicationDirs(),
+        signal,
+        onDirectory: (d) => {
+          directoriesVisited++;
+          currentPath = d;
+          progress();
+        },
+        onFiles: (n) => {
+          filesVisited += n;
+        },
+      });
+      throwIfAborted(signal);
+    }
     phase('done');
   } catch (err) {
     if (isCancelled(err) || signal.aborted) {
@@ -454,7 +490,8 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
     partial:
       status !== 'completed' ||
       [...statuses.values()].some((s) => s.status === 'error') ||
-      warnings.some((w) => w.code === 'permission-denied'),
+      warnings.some((w) => w.code === 'permission-denied') ||
+      (inventory !== null && !inventory.complete),
     roots,
     categories: opts.categories ?? [],
     disk,
@@ -467,6 +504,7 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
     stats: { directoriesVisited, filesVisited },
     mode: opts.mode ?? null,
     mediaRoots: opts.media?.roots ?? [],
+    inventory,
   };
   emit({ type: 'scan-finished', scanId, status, durationMs: result.durationMs });
   return result;

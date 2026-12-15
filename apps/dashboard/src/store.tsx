@@ -487,8 +487,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const { scanId } = await api.startScan(
             mode === 'media'
               ? { mode: 'media' }
-              : mode === 'full'
-                ? { scope: 'launch', mode: 'full' }
+              : mode === 'full' || mode === 'disk'
+                ? { scope: 'launch', mode }
                 : { scope: 'launch' },
           );
           showLive(scanId, mode);

@@ -4,7 +4,7 @@ import { useStore } from '../store';
 import { useT, type MessageKey } from '../i18n';
 import { Icon } from './Icon';
 
-const MODES: ScanMode[] = ['full', 'developer', 'media'];
+const MODES: ScanMode[] = ['full', 'disk', 'developer', 'media'];
 
 /**
  * Rescan: the button repeats the full storage scan (developer storage plus media); the menu

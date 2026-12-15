@@ -307,7 +307,13 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
           body.scope === 'launch' && body.mode !== 'media'
             ? await app.startScan(
                 {},
-                { launch: { roots: await app.launchRoots(), media: body.mode === 'full' } },
+                {
+                  launch: {
+                    roots: await app.launchRoots(),
+                    media: body.mode === 'full' || body.mode === 'disk',
+                    disk: body.mode === 'disk',
+                  },
+                },
               )
             : await app.startScan(body);
         done.catch(() => undefined);

@@ -14,6 +14,7 @@ const PHASE_KEYS: Record<string, MessageKey> = {
   'native-tools': 'phase.nativeTools',
   sizing: 'phase.sizing',
   classifying: 'phase.classifying',
+  inventory: 'phase.inventory',
   done: 'phase.done',
 };
 /** Scan phase names in the active language (read at access time). */

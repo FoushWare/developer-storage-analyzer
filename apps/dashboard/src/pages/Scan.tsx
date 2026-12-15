@@ -11,10 +11,12 @@ import { useT, type MessageKey } from '../i18n';
 import { scanStatusLabel } from '../serverText';
 import { scannerText } from '../i18n/scanners';
 import { ScanCoverage } from '../components/ScanSummary';
+import { CoverageDetails } from '../components/StorageCoverage';
 import { LaunchScope } from '../components/LaunchScope';
 
 const MODES: Array<{ id: ScanMode; title: MessageKey; desc: MessageKey; icon: IconName }> = [
   { id: 'full', title: 'scanMode.full', desc: 'scanMode.fullDesc', icon: 'layers' },
+  { id: 'disk', title: 'scanMode.disk', desc: 'scanMode.diskDesc', icon: 'disk' },
   {
     id: 'developer',
     title: 'scanMode.developer',
@@ -33,7 +35,7 @@ function initialMode(): ScanMode {
   const handoff = sessionStorage.getItem(MODE_KEY);
   sessionStorage.removeItem(MODE_KEY);
   const v = handoff ?? localStorage.getItem(MODE_KEY);
-  return v === 'media' || v === 'developer' ? v : 'full';
+  return v === 'media' || v === 'developer' || v === 'disk' ? v : 'full';
 }
 
 function Step({
@@ -567,6 +569,7 @@ function ScanReport({
         </Notice>
       )}
       <ScanCoverage scan={scan} go={go} onChooseFolders={onChooseFolders} />
+      <CoverageDetails scan={scan} />
       <div className="flex flex-col gap-1.5 border-t pt-3" style={{ borderColor: 'var(--hair)' }}>
         <LaunchScope />
         <p className="muted text-xs" data-testid="scan-stats">

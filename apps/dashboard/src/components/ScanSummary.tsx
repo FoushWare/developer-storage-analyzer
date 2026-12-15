@@ -27,6 +27,7 @@ export function ScanCoverage({
   const dp = useDisplayPath();
   const cov = useMemo(() => scanCoverage(scan), [scan]);
   const kind = scan.mode === 'media' ? 'media' : cov.mediaScanned ? 'full' : 'developer';
+  // (Deep and full disk scans add the storage coverage details below this summary.)
 
   const familyLabel = (id: string) => FAMILIES.find((f) => f.id === id)?.label ?? id;
   const scanned = cov.families.filter((f) => f.state !== 'not-scanned');

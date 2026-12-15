@@ -424,6 +424,64 @@ export class App {
     );
   }
 
+  /**
+   * What the storage inventory walks. Deep scan: the home folder plus extra inventory
+   * roots. Full disk analysis: the startup data volume (on macOS /System/Volumes/Data,
+   * shown with its usual paths such as /Users and /Applications), plus extra roots.
+   * Other apps' data containers are skipped unless the user opted in.
+   */
+  async inventoryScope(
+    settings: Settings,
+    mode: 'full' | 'disk',
+  ): Promise<NonNullable<Parameters<typeof runScan>[0]['inventory']>> {
+    const home = this.platform.homeDir;
+    const extra: string[] = [];
+    for (const r of settings.inventoryRoots) {
+      try {
+        extra.push(this.resolveSettingsPath(r));
+      } catch {
+        /* invalid saved entry: ignored, Settings reports it */
+      }
+    }
+    const isolated = this.platform.isolatedHome;
+    let roots: string[];
+    let displayPath: ((p: string) => string) | undefined;
+    if (mode === 'disk' && !isolated) {
+      if (this.platform.platform === 'darwin') {
+        const data = '/System/Volumes/Data';
+        roots = [data];
+        displayPath = (p) =>
+          p === data ? '/' : p.startsWith(data + '/') ? p.slice(data.length) : p;
+      } else roots = ['/'];
+    } else roots = [home];
+    const protectedFolders = settings.inventoryIncludeAppContainers
+      ? []
+      : ['Library/Containers', 'Library/Group Containers'].map((f) =>
+          roots[0] === '/System/Volumes/Data'
+            ? path.join('/System/Volumes/Data', home, f)
+            : path.join(home, f),
+        );
+    const exclusions = settings.exclusions.flatMap((e) => {
+      try {
+        const abs = this.resolveSettingsPath(e);
+        return roots[0] === '/System/Volumes/Data' ? [abs, path.join(roots[0], abs)] : [abs];
+      } catch {
+        return [];
+      }
+    });
+    const mapped =
+      roots[0] === '/System/Volumes/Data'
+        ? extra.map((r) => (r.startsWith('/Volumes/') ? r : path.join(roots[0]!, r)))
+        : extra;
+    return {
+      roots: [...roots, ...mapped],
+      exclusions,
+      protectedFolders,
+      displayPath,
+      permissionHost: permissionHost(process.env),
+    };
+  }
+
   /** Standard media folders that exist, for the scan-mode picker. */
   async mediaFolderSuggestions(): Promise<string[]> {
     const out: string[] = [];
@@ -557,7 +615,7 @@ export class App {
        * Launch scan: exactly these roots (may be empty: caches only) and no opt-in scanners,
        * except the media scanner over the saved media locations when `media` is set.
        */
-      launch?: { roots: string[]; media?: boolean };
+      launch?: { roots: string[]; media?: boolean; disk?: boolean };
     } = {},
   ): Promise<{ scanId: string; done: Promise<ScanResult> }> {
     if (this.active || this.starting)
@@ -656,11 +714,17 @@ export class App {
     opts: {
       signal?: AbortSignal;
       onEvent?: (e: ScanEvent) => void;
-      launch?: { roots: string[]; media?: boolean };
+      launch?: { roots: string[]; media?: boolean; disk?: boolean };
     },
   ): Promise<{ scanId: string; done: Promise<ScanResult> }> {
     const settings = await this.getSettings();
-    const mode = opts.launch ? (opts.launch.media ? 'full' : 'developer') : (req.mode ?? null);
+    const mode = opts.launch
+      ? opts.launch.disk
+        ? 'disk'
+        : opts.launch.media
+          ? 'full'
+          : 'developer'
+      : (req.mode ?? null);
     // Media & Personal scans list only the media locations: no project discovery.
     const roots =
       mode === 'media'
@@ -673,6 +737,7 @@ export class App {
     const wantsMedia =
       mode === 'media' ||
       mode === 'full' ||
+      mode === 'disk' ||
       (mode === null && settings.enabledScanners.includes('large-files')) ||
       Boolean(req.scanners?.includes('large-files'));
     const media = wantsMedia
@@ -682,14 +747,16 @@ export class App {
         }
       : undefined;
     const enabledScanners = opts.launch
-      ? opts.launch.media
+      ? opts.launch.media || opts.launch.disk
         ? ['large-files']
         : []
       : mode === 'developer'
         ? settings.enabledScanners.filter((id) => !PERSONAL_SCANNERS.includes(id))
-        : mode === 'full'
+        : mode === 'full' || mode === 'disk'
           ? [...new Set([...settings.enabledScanners, 'large-files'])]
           : settings.enabledScanners;
+    const inventory =
+      mode === 'full' || mode === 'disk' ? await this.inventoryScope(settings, mode) : undefined;
     const scannerIds =
       mode === 'media' && !req.scanners?.length
         ? PERSONAL_SCANNERS.filter(
@@ -720,6 +787,7 @@ export class App {
       media,
       mediaExclusions: settings.exclusions,
       mode,
+      inventory,
       concurrency: settings.concurrency,
       signal: controller.signal,
       onEvent: (e) => {
@@ -1020,12 +1088,24 @@ export class App {
     }
   }
 
+  /** Folders and files listed by the latest scan's storage inventory (read-only reveal). */
+  private isStorageInventoryPath(p: string): boolean {
+    const inv = this.lastScan?.inventory;
+    if (!inv) return false;
+    return (
+      inv.directories.some((d) => d.path === p) ||
+      inv.largestFiles.some((f) => f.path === p) ||
+      inv.unscanned.some((u) => u.path === p)
+    );
+  }
+
   /** Reveal in Finder is allowed for scan results, inventoried apps, duplicate results and anything the explorer may list. */
   async isRevealablePath(p: string): Promise<boolean> {
     return (
       (await this.isKnownCandidatePath(p)) ||
       Boolean(this.inventory?.apps.some((a) => a.path === p)) ||
       Boolean(this.duplicates?.groups.some((g) => g.files.some((f) => f.path === p))) ||
+      this.isStorageInventoryPath(p) ||
       isBrowsablePath(p, await this.browseDeps())
     );
   }
@@ -1225,3 +1305,24 @@ export class App {
 }
 
 export { BROWSE_MAX_ENTRIES } from './browse.ts';
+
+/**
+ * The app macOS asks about for Full Disk Access: the terminal or editor the analyzer runs
+ * in (TERM_PROGRAM), or null when it cannot be told.
+ */
+export function permissionHost(env: NodeJS.ProcessEnv): string | null {
+  const known: Record<string, string> = {
+    Apple_Terminal: 'Terminal',
+    'iTerm.app': 'iTerm',
+    vscode: 'Visual Studio Code',
+    WarpTerminal: 'Warp',
+    ghostty: 'Ghostty',
+    WezTerm: 'WezTerm',
+    Hyper: 'Hyper',
+    Tabby: 'Tabby',
+  };
+  const tp = env.TERM_PROGRAM;
+  if (tp && known[tp]) return known[tp];
+  if (env.CURSOR_TRACE_ID) return 'Cursor';
+  return tp ? tp : null;
+}

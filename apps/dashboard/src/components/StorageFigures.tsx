@@ -1,6 +1,7 @@
 import { selectionEstimate } from '@dsa/contracts/selection';
 import { outermostOnly } from '@dsa/contracts/selection';
-import type { ScanResult } from '@dsa/contracts';
+import { storageAccounting, type ScanResult, type StorageGroup } from '@dsa/contracts';
+import type { MessageKey } from '../i18n';
 import { useMemo } from 'react';
 import { scanCoverage } from '../scanCoverage';
 import { useStore } from '../store';
@@ -33,6 +34,19 @@ export function StorageFigures({ scan }: { scan: ScanResult }) {
   const other = d ? Math.max(0, used - devShown - personalShown) : 0;
   const pct = (n: number) => (d && d.totalBytes ? (n / d.totalBytes) * 100 : 0);
   const usedPct = d ? Math.round((d.usedBytes / Math.max(1, d.totalBytes)) * 100) : null;
+  // Deep and full disk scans: the bar shows what was measured by storage group, then the
+  // used space this scan could not attribute (never presented as a category).
+  const acct = useMemo(() => storageAccounting({ ...scan, disk: d ?? scan.disk }), [scan, d]);
+  const groups = acct.inventoried
+    ? GROUPS.map((g) => ({ ...g, size: acct.byGroup[g.id] })).filter((g) => g.size > 0)
+    : null;
+  let left = used;
+  const shown = (groups ?? []).map((g) => {
+    const w = Math.min(g.size, Math.max(0, left));
+    left -= w;
+    return { ...g, w };
+  });
+  const unresolved = d ? Math.max(0, left) : 0;
 
   return (
     <section aria-labelledby="figures-h" data-testid="storage-figures" className="card p-4 md:p-5">
@@ -80,7 +94,41 @@ export function StorageFigures({ scan }: { scan: ScanResult }) {
         )}
       </div>
 
-      {d && (
+      {d && groups && (
+        <>
+          <div
+            className="meter mt-4"
+            style={{ height: 14 }}
+            role="img"
+            aria-label={[
+              ...shown.map((g) => t(g.key, { size: bytes(g.size) })),
+              t('figures.keyUnresolved', { size: bytes(unresolved) }),
+              t('figures.keyFree', { size: bytes(d.freeBytes) }),
+            ].join(', ')}
+            data-testid="disk-bar"
+            data-mode="inventory"
+          >
+            {shown.map((g) => (
+              <span
+                key={g.id}
+                style={{ width: `${pct(g.w)}%`, minWidth: g.size > 0 ? 4 : 0, background: g.color }}
+              />
+            ))}
+            <span className="bar-unanalysed" style={{ width: `${pct(unresolved)}%` }} />
+          </div>
+          <ul className="muted mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-xs">
+            {shown.map((g) => (
+              <Key key={g.id} color={g.color} label={t(g.key, { size: bytes(g.size) })} />
+            ))}
+            <Key unanalysed label={t('figures.keyUnresolved', { size: bytes(unresolved) })} />
+            <Key
+              color="var(--surface-3)"
+              label={t('figures.keyFree', { size: bytes(d.freeBytes) })}
+            />
+          </ul>
+        </>
+      )}
+      {d && !groups && (
         <>
           <div
             className="meter mt-4"
@@ -129,12 +177,25 @@ export function StorageFigures({ scan }: { scan: ScanResult }) {
   );
 }
 
+const GROUPS: Array<{ id: StorageGroup; key: MessageKey; color: string }> = [
+  { id: 'developer', key: 'figures.keyDeveloper', color: 'var(--accent)' },
+  { id: 'media', key: 'figures.keyMedia', color: 'var(--cat-personal)' },
+  { id: 'personal', key: 'figures.keyPersonal', color: 'var(--cat-3)' },
+  { id: 'applications', key: 'figures.keyApps', color: 'var(--cat-2)' },
+  { id: 'system', key: 'figures.keySystem', color: 'var(--cat-6)' },
+  { id: 'other', key: 'figures.keyOtherFiles', color: 'var(--cat-other)' },
+];
+
 /** The figures row under the disk card: what is free, found, reclaimable, selected, recovered. */
 export function StorageKpis({ scan }: { scan: ScanResult }) {
   const { disk, history, selection, session } = useStore();
   const t = useT();
   const items = outermostOnly(scan.candidates);
-  const discovered = items.reduce((a, c) => a + (c.sizes.allocatedBytes ?? 0), 0);
+  const acct = useMemo(() => storageAccounting(scan), [scan]);
+  // Deep scans: everything measured (inventory); targeted scans: the items found.
+  const discovered = acct.inventoried
+    ? acct.discoveredBytes
+    : items.reduce((a, c) => a + (c.sizes.allocatedBytes ?? 0), 0);
   const personal = items
     .filter((c) => c.personalData)
     .reduce((a, c) => a + (c.sizes.allocatedBytes ?? 0), 0);
@@ -156,10 +217,17 @@ export function StorageKpis({ scan }: { scan: ScanResult }) {
         icon="layers"
         label={t('kpi.discovered')}
         value={bytes(discovered)}
-        hint={t('kpi.discoveredSplit', {
-          dev: bytes(discovered - personal),
-          personal: bytes(personal),
-        })}
+        hint={
+          acct.inventoried
+            ? t('kpi.discoveredFiles', {
+                count: (acct.discoveredFiles ?? 0).toLocaleString(),
+                dev: bytes(acct.byGroup.developer),
+              })
+            : t('kpi.discoveredSplit', {
+                dev: bytes(discovered - personal),
+                personal: bytes(personal),
+              })
+        }
       />
       <Kpi
         icon="media"

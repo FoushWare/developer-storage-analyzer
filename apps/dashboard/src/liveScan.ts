@@ -4,7 +4,7 @@ import type { Category, ScanEvent, ScanPhase, ScanWarning } from '@dsa/contracts
 export const PERSONAL_SCANNER_IDS: readonly string[] = ['large-files', 'device-backups'];
 
 /** What a running scan covers, from the scanners it started with. */
-export type LiveKind = 'developer' | 'media' | 'full' | 'unknown';
+export type LiveKind = 'developer' | 'media' | 'full' | 'disk' | 'unknown';
 
 export interface LiveScan {
   scanId: string;
@@ -35,6 +35,7 @@ export const SCAN_STEPS: readonly ScanPhase[] = [
   'native-tools',
   'sizing',
   'classifying',
+  'inventory',
 ];
 
 export function kindOf(scanners: readonly string[]): LiveKind {

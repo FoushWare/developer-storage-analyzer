@@ -16,20 +16,26 @@ import {
 import { Empty, RiskBadge, SearchField, ToolbarSelect, ViewToggle } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { FileBrowser } from '../components/FileBrowser';
+import { InventoryExplorer } from '../components/InventoryExplorer';
 import { OriginBadge, SelectionControls } from '../components/Recommended';
 import { StorageTreemap } from '../components/StorageTreemap';
 import { currentLocale, intlLocale, useT } from '../i18n';
 
 type SortKey = 'size' | 'name' | 'risk' | 'modified';
+type Tab = 'storage' | 'files' | 'candidates';
 const MIN_SIZES = [0, 1e6, 1e7, 1e8, 1e9];
 
 export function Explorer({ go }: { go: (p: string) => void }) {
-  const [tab, setTab] = useState<'files' | 'candidates'>(
-    () => (localStorage.getItem('dsa-explorer-tab') as 'files' | 'candidates') ?? 'candidates',
+  const { scan } = useStore();
+  // The storage inventory opens first when the last scan has one (deep / full disk scans).
+  const [tab, setTab] = useState<Tab>(
+    () =>
+      (localStorage.getItem('dsa-explorer-tab') as Tab | null) ??
+      (scan?.inventory ? 'storage' : 'candidates'),
   );
   const [detail, setDetail] = useState<Candidate | null>(null);
   const t = useT();
-  const pick = (next: 'files' | 'candidates') => {
+  const pick = (next: Tab) => {
     setTab(next);
     localStorage.setItem('dsa-explorer-tab', next);
   };
@@ -37,6 +43,17 @@ export function Explorer({ go }: { go: (p: string) => void }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="seg" role="tablist" aria-label={t('explorer.view')}>
+          <button
+            role="tab"
+            id="tab-storage"
+            aria-selected={tab === 'storage'}
+            aria-controls="panel-explorer"
+            onClick={() => pick('storage')}
+            data-testid="tab-storage"
+          >
+            <Icon name="layers" size={14} />
+            {t('explorer.storage')}
+          </button>
           <button
             role="tab"
             id="tab-candidates"
@@ -59,11 +76,17 @@ export function Explorer({ go }: { go: (p: string) => void }) {
           </button>
         </div>
         <p className="muted text-sm">
-          {tab === 'files' ? t('explorer.filesDesc') : t('explorer.candidatesDesc')}
+          {tab === 'files'
+            ? t('explorer.filesDesc')
+            : tab === 'storage'
+              ? t('explorer.storageDesc')
+              : t('explorer.candidatesDesc')}
         </p>
       </div>
       <div id="panel-explorer" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab === 'files' ? (
+        {tab === 'storage' ? (
+          <InventoryExplorer go={go} />
+        ) : tab === 'files' ? (
           <FileBrowser onDetails={setDetail} />
         ) : (
           <CandidatesView go={go} onDetails={setDetail} />

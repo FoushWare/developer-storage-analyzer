@@ -26,6 +26,7 @@ import { ScanStatus } from '../components/ScanStatus';
 import { MediaOverview } from '../components/MediaOverview';
 import type { Candidate } from '@dsa/contracts';
 import { StorageFigures, StorageKpis } from '../components/StorageFigures';
+import { StorageCoverage } from '../components/StorageCoverage';
 import { StorageSunburst } from '../components/StorageSunburst';
 import { CandidateDetails } from '../components/CandidateDetails';
 
@@ -117,6 +118,7 @@ export function Overview({ go }: { go: (page: string) => void }) {
         aria-busy={Boolean(live)}
       >
         <StorageFigures scan={scan} />
+        <StorageCoverage scan={scan} go={go} />
         <StorageKpis scan={scan} />
 
         <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">

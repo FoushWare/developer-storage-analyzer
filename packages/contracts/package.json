@@ -6,6 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./media": "./src/media.ts",
+    "./storage": "./src/storage.ts",
+    "./accounting": "./src/accounting.ts",
     "./redact": "./src/redact.ts",
     "./selection": "./src/selection.ts",
     "./trends": "./src/trends.ts"
