@@ -118,6 +118,30 @@ wrong); skipping large folders (would silently exclude files). Redundant travers
 developer and media scanners run before the inventory and walk parts of home again; they
 take a few seconds of a deep scan, so merging them is left for later.
 
+## 6a. Dashboard accounting model and permissions (2026-12-15 review)
+
+Found on review: some Overview parts still used cleanup candidates while others used the
+inventory (Mac screenshot: discovered 165.8 GB, disk-bar media 28.1 GB, Media & personal
+KPI 615.5 MB, storage map "Everything found" 11.7 GB).
+
+| Component                               | Source now                                                   | Scope label                              |
+| --------------------------------------- | ------------------------------------------------------------ | ---------------------------------------- |
+| Coverage card, Discovered KPI, disk bar | `storageAccounting()` (inventory + cleanup items outside it) | discovered of used                       |
+| Storage map, default view               | same accounting, by group → category                         | All storage                              |
+| Storage map, second view                | cleanup candidates                                           | Cleanup items                            |
+| Media & personal KPI                    | media + personal groups                                      | "all measured · N large files to review" |
+| Media overview, Media & files           | inventory total + listed large files                         | "measured X · listing N files (Y)"       |
+| Applications                            | installed apps list + inventory app folders / app data       | both named                               |
+| Scan summary                            | cleanup items                                                | "items recognised for review"            |
+| Explorer                                | All storage tab vs Cleanup candidates tab                    | tab names                                |
+
+Permissions: "Claude" was shown because the candidate was started by a Claude remote
+session; macOS attributes Full Disk Access to the app that started the process. Host
+detection now combines `TERM_PROGRAM` and `__CFBundleIdentifier` and reports likely /
+uncertain / unknown. Extended Storage Access (off by default) decides only what scans
+try; a read-only check opens protected folders without listing them, and the switch
+shows "on" only when that check confirms access.
+
 ## 6. Tests
 
 Linux: unit 419 passed + 4 skipped, E2E 58/58, pack 15/15, release package check 36
