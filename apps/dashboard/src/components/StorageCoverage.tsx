@@ -239,7 +239,9 @@ export function CoverageDetails({ scan }: { scan: ScanResult }) {
         <ul className="text-sm" data-testid="coverage-roots">
           {inv.roots.map((r) => (
             <li key={r.path} className="flex flex-wrap gap-x-2">
-              <span className="font-mono text-xs">{dp(r.path)}</span>
+              <span className="font-mono text-xs" dir="ltr">
+                {dp(r.path)}
+              </span>
               <span className="muted">{t(`cov.root.${r.status}` as MessageKey)}</span>
               <span className="tabular">{bytes(r.allocatedBytes)}</span>
             </li>
@@ -259,7 +261,9 @@ export function CoverageDetails({ scan }: { scan: ScanResult }) {
           <ul className="max-h-56 overflow-auto text-sm" data-testid="coverage-unscanned">
             {listed.map((u) => (
               <li key={u.path + u.reason} className="flex flex-wrap gap-x-2">
-                <span className="font-mono text-xs">{dp(u.path)}</span>
+                <span className="font-mono text-xs" dir="ltr">
+                  {dp(u.path)}
+                </span>
                 <span className="muted text-xs">{reasonLabel(u.reason)}</span>
               </li>
             ))}

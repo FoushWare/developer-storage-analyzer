@@ -35,7 +35,7 @@ for (const theme of ['dark', 'light'] as const)
       await page.getByTestId('storage-coverage').screenshot({
         path: path.join(OUT, `03-coverage-${locale}-${theme}.png`),
       });
-      await page.goto('/#/explorer');
+      await page.getByTestId('coverage-explore').click();
       await expect(page.getByTestId('inventory-explorer')).toBeVisible();
       await page.waitForTimeout(500);
       await shot('04-explorer-storage');

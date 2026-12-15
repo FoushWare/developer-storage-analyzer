@@ -180,7 +180,7 @@ function FolderTree({ inv, view }: { inv: StorageInventory; view: View }) {
               onClick={() => setCwd(c)}
               aria-current={c === cwd ? 'location' : undefined}
             >
-              {c === crumbs[0] ? dp(c) : baseName(c)}
+              <bdi dir="ltr">{c === crumbs[0] ? dp(c) : baseName(c)}</bdi>
             </button>
           </span>
         ))}
@@ -211,7 +211,9 @@ function FolderTree({ inv, view }: { inv: StorageInventory; view: View }) {
                     title={dp(d.path)}
                   >
                     <Icon name="folder" size={14} />
-                    <span className="truncate">{cwd ? baseName(d.path) : dp(d.path)}</span>
+                    <span className="truncate" dir="ltr">
+                      {cwd ? baseName(d.path) : dp(d.path)}
+                    </span>
                   </button>
                   {d.incomplete && (
                     <span
@@ -365,8 +367,12 @@ function LargestFiles({ inv, view }: { inv: StorageInventory; view: View }) {
             {files.slice(0, 300).map((f) => (
               <tr key={f.path} data-category={f.category}>
                 <td className="truncate" title={dp(f.path)}>
-                  <span className="block truncate font-medium">{baseName(f.path)}</span>
-                  <span className="subtle block truncate text-xs">{dp(parentOf(f.path))}</span>
+                  <span className="block truncate font-medium" dir="ltr">
+                    {baseName(f.path)}
+                  </span>
+                  <span className="subtle block truncate text-xs" dir="ltr">
+                    {dp(parentOf(f.path))}
+                  </span>
                 </td>
                 <td className="text-end">{bytes(f.allocatedBytes)}</td>
                 <td className="hidden text-xs md:table-cell">
