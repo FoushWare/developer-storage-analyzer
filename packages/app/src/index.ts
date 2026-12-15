@@ -1324,5 +1324,18 @@ export function permissionHost(env: NodeJS.ProcessEnv): string | null {
   const tp = env.TERM_PROGRAM;
   if (tp && known[tp]) return known[tp];
   if (env.CURSOR_TRACE_ID) return 'Cursor';
-  return tp ? tp : null;
+  if (tp) return tp;
+  // macOS sets the bundle identifier of the app that started the process.
+  const bundles: Record<string, string> = {
+    'com.apple.Terminal': 'Terminal',
+    'com.googlecode.iterm2': 'iTerm',
+    'com.microsoft.VSCode': 'Visual Studio Code',
+    'com.todesktop.230313mzl4w4u92': 'Cursor',
+    'dev.warp.Warp-Stable': 'Warp',
+    'com.mitchellh.ghostty': 'Ghostty',
+    'com.anthropic.claudefordesktop': 'Claude',
+  };
+  const id = env.__CFBundleIdentifier;
+  if (id) return bundles[id] ?? id;
+  return null;
 }

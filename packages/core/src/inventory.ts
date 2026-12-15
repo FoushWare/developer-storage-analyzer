@@ -69,7 +69,8 @@ type Unscanned = StorageInventory['unscanned'][number];
 type Reason = Unscanned['reason'];
 
 const MAX_UNSCANNED_LISTED = 1000;
-const MAX_PARALLEL_FOLDERS = 64;
+const MAX_PARALLEL_FOLDERS = 16;
+const ENTRY_CHUNK = 512;
 
 export async function buildInventory(opts: InventoryOptions): Promise<StorageInventory> {
   const t0 = Date.now();
@@ -164,68 +165,68 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
       depth === 0 ? parent : classifier.child(parent, show(dir), name, parentEntries, names);
     const subdirs: string[] = [];
     let fileCount = 0;
-    await Promise.all(
-      entries.map((e) =>
-        limiter.run(async () => {
-          const p = path.join(dir, e.name);
-          let st: Stats;
-          try {
-            st = await fs.lstat(p);
-          } catch {
-            return; // vanished while listing
-          }
-          if (st.isSymbolicLink()) {
-            symlinks++;
-            return;
-          }
-          if (st.isDirectory()) {
-            if (st.dev !== dev) {
-              skip(p, 'other-filesystem');
-              here.incomplete = true;
-            } else subdirs.push(e.name);
-            return;
-          }
-          if (!st.isFile()) return;
-          fileCount++;
-          const alloc = st.blocks >= 0 ? st.blocks * 512 : st.size;
-          if (st.nlink > 1) {
-            const key = `${st.dev}:${st.ino}`;
-            if (seenInodes.has(key)) {
-              hardLinks.files++;
-              hardLinks.allocatedBytes += alloc;
-              return;
-            }
-            seenInodes.add(key);
-          }
-          if (alloc === 0 && st.size > 0) {
-            cloudOnly.files++;
-            cloudOnly.logicalBytes += st.size;
-          }
-          const cat = classifier.file(ctx, e.name);
-          here.files++;
-          here.logicalBytes += st.size;
-          here.allocatedBytes += alloc;
-          here.cats.set(cat, (here.cats.get(cat) ?? 0) + alloc);
-          const c = categories.get(cat) ?? (categories.set(cat, acc()), categories.get(cat)!);
-          c.files++;
-          c.logicalBytes += st.size;
-          c.allocatedBytes += alloc;
-          if (alloc > fileFloor) {
-            const role: ProductionRole | null =
-              cat === 'production-media' ? (ctx.role ?? 'unknown') : null;
-            files.push({
-              path: show(p),
-              allocatedBytes: alloc,
-              logicalBytes: st.size,
-              modifiedAt: Number.isFinite(st.mtimeMs) ? new Date(st.mtimeMs).toISOString() : null,
-              category: cat,
-              productionRole: role,
-            });
-            if (files.length > maxFiles * 2) trimFiles();
-          }
-        }),
-      ),
-    );
+    const visit = async (e: Dirent) => {
+      const p = path.join(dir, e.name);
+      let st: Stats;
+      try {
+        st = await fs.lstat(p);
+      } catch {
+        return; // vanished while listing
+      }
+      if (st.isSymbolicLink()) {
+        symlinks++;
+        return;
+      }
+      if (st.isDirectory()) {
+        if (st.dev !== dev) {
+          skip(p, 'other-filesystem');
+          here.incomplete = true;
+        } else subdirs.push(e.name);
+        return;
+      }
+      if (!st.isFile()) return;
+      fileCount++;
+      const alloc = st.blocks >= 0 ? st.blocks * 512 : st.size;
+      if (st.nlink > 1) {
+        const key = `${st.dev}:${st.ino}`;
+        if (seenInodes.has(key)) {
+          hardLinks.files++;
+          hardLinks.allocatedBytes += alloc;
+          return;
+        }
+        seenInodes.add(key);
+      }
+      if (alloc === 0 && st.size > 0) {
+        cloudOnly.files++;
+        cloudOnly.logicalBytes += st.size;
+      }
+      const cat = classifier.file(ctx, e.name);
+      here.files++;
+      here.logicalBytes += st.size;
+      here.allocatedBytes += alloc;
+      here.cats.set(cat, (here.cats.get(cat) ?? 0) + alloc);
+      const c = categories.get(cat) ?? (categories.set(cat, acc()), categories.get(cat)!);
+      c.files++;
+      c.logicalBytes += st.size;
+      c.allocatedBytes += alloc;
+      if (alloc > fileFloor) {
+        const role: ProductionRole | null =
+          cat === 'production-media' ? (ctx.role ?? 'unknown') : null;
+        files.push({
+          path: show(p),
+          allocatedBytes: alloc,
+          logicalBytes: st.size,
+          modifiedAt: Number.isFinite(st.mtimeMs) ? new Date(st.mtimeMs).toISOString() : null,
+          category: cat,
+          productionRole: role,
+        });
+        if (files.length > maxFiles * 2) trimFiles();
+      }
+    };
+    // Entries in bounded chunks: a folder with 100,000 entries never creates 100,000
+    // pending calls at once (memory stays flat on 8 GB machines).
+    for (let i = 0; i < entries.length; i += ENTRY_CHUNK)
+      await Promise.all(entries.slice(i, i + ENTRY_CHUNK).map((e) => limiter.run(() => visit(e))));
     totals.files += here.files;
     totals.logicalBytes += here.logicalBytes;
     totals.allocatedBytes += here.allocatedBytes;

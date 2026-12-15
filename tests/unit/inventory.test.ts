@@ -269,3 +269,13 @@ describe('storage inventory: classification', () => {
     expect(c.root('/h/Library/Caches/x').category).toBe('temporary');
   });
 });
+
+describe('Full Disk Access host', () => {
+  it('names the terminal or app the analyzer runs in, or null', async () => {
+    const { permissionHost } = await import('@dsa/app');
+    expect(permissionHost({ TERM_PROGRAM: 'Apple_Terminal' })).toBe('Terminal');
+    expect(permissionHost({ __CFBundleIdentifier: 'com.googlecode.iterm2' })).toBe('iTerm');
+    expect(permissionHost({ __CFBundleIdentifier: 'com.example.app' })).toBe('com.example.app');
+    expect(permissionHost({})).toBeNull();
+  });
+});
