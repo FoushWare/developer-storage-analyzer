@@ -1438,4 +1438,5 @@ export const ar = {
     'غالبًا ما تحتوي ~/Library/Containers و Group Containers على بيانات تطبيقات كبيرة (مثل Docker). قد يطلب macOS إذنًا للوصول إلى بيانات التطبيقات الأخرى عند عرضها. معطّل افتراضيًا.',
   'cov.folders': 'المجلدات المزارة',
   'kpi.discoveredFiles': '{count} ملف · {dev} للمطوّر',
+  'cov.explore': 'استكشف التخزين',
 } satisfies Messages;

@@ -48,9 +48,23 @@ export function StorageCoverage({ scan, go }: { scan: ScanResult; go: (p: string
         <span className="chip text-xs" data-testid="coverage-mode">
           {t(KIND_KEY[kind] ?? 'scanMode.full')}
         </span>
-        <button className="linklike ms-auto text-sm" onClick={() => openScanReport(go)}>
-          {t('cov.details')}
-        </button>
+        <span className="ms-auto flex flex-wrap gap-x-4">
+          {a.inventoried && (
+            <button
+              className="linklike text-sm"
+              data-testid="coverage-explore"
+              onClick={() => {
+                localStorage.setItem('dsa-explorer-tab', 'storage');
+                go('explorer');
+              }}
+            >
+              {t('cov.explore')}
+            </button>
+          )}
+          <button className="linklike text-sm" onClick={() => openScanReport(go)}>
+            {t('cov.details')}
+          </button>
+        </span>
       </div>
 
       {!a.inventoried ? (

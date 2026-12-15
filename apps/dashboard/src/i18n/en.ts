@@ -1408,4 +1408,5 @@ export const en = {
     '~/Library/Containers and Group Containers often hold large app data (for example Docker). Listing them may make macOS ask for permission to access data from other apps. Off by default.',
   'cov.folders': 'Folders visited',
   'kpi.discoveredFiles': '{count} files · {dev} developer',
+  'cov.explore': 'Explore storage',
 } as const;

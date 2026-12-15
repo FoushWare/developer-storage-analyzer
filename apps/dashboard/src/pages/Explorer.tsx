@@ -26,12 +26,9 @@ type Tab = 'storage' | 'files' | 'candidates';
 const MIN_SIZES = [0, 1e6, 1e7, 1e8, 1e9];
 
 export function Explorer({ go }: { go: (p: string) => void }) {
-  const { scan } = useStore();
-  // The storage inventory opens first when the last scan has one (deep / full disk scans).
+  // The Storage tab (deep scan inventory) opens from the Overview's "Explore storage".
   const [tab, setTab] = useState<Tab>(
-    () =>
-      (localStorage.getItem('dsa-explorer-tab') as Tab | null) ??
-      (scan?.inventory ? 'storage' : 'candidates'),
+    () => (localStorage.getItem('dsa-explorer-tab') as Tab | null) ?? 'candidates',
   );
   const [detail, setDetail] = useState<Candidate | null>(null);
   const t = useT();

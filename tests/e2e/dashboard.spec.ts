@@ -186,7 +186,7 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   const dmg = path.join(env().home, 'Downloads', 'Installer.dmg');
   // A developer-only scan (still offered on the Scan page and in the Rescan menu).
   await page.goto('/#/scan');
-  await page.getByRole('radio', { name: /^Developer/ }).check();
+  await page.getByRole('radio', { name: /^Quick developer scan/ }).check();
   await page.getByTestId('start-scan').click();
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
   await waitScanIdle(page);
@@ -263,7 +263,7 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByText('Settings saved.')).toBeVisible();
   await page.goto('/#/scan');
-  await page.getByRole('radio', { name: /^Developer/ }).check();
+  await page.getByRole('radio', { name: /^Quick developer scan/ }).check();
   await page.getByTestId('start-scan').click();
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
   await waitScanIdle(page);
@@ -368,7 +368,7 @@ test('media page: kinds, filters, preview, duplicates and selection that persist
 
   // Back to a developer scan for the following tests.
   await page.goto('/#/scan');
-  await page.getByRole('radio', { name: /^Developer/ }).check();
+  await page.getByRole('radio', { name: /^Quick developer scan/ }).check();
   await page.getByTestId('start-scan').click();
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
   await waitScanIdle(page);
