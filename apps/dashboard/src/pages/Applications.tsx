@@ -262,23 +262,24 @@ export function Applications() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="subtle flex items-start gap-1.5 text-xs" role="note">
-        <Icon name="shield" size={14} className="mt-0.5 shrink-0" />
-        {t('apps.notice')}
-      </p>
-      {scan?.inventory && (
-        // Two different measurements, named: this page lists installed apps (sizes of the
-        // apps themselves); the deep scan measured application bundles and app data.
-        <p className="strip text-sm" data-testid="apps-scope">
-          <Icon name="info" size={14} />
-          {t('apps.scope', {
-            listed: bytes(total),
-            count: inv.apps.length,
-            apps: bytes(scan.inventory.categories.applications?.allocatedBytes ?? 0),
-            data: bytes(scan.inventory.categories['app-support']?.allocatedBytes ?? 0),
-          })}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
+        {scan?.inventory && (
+          // Two measurements, named: installed apps (the apps themselves) and what the deep
+          // scan measured in application folders and app data.
+          <p className="muted tabular text-sm" data-testid="apps-scope">
+            {t('apps.scope', {
+              listed: bytes(total),
+              count: inv.apps.length,
+              apps: bytes(scan.inventory.categories.applications?.allocatedBytes ?? 0),
+              data: bytes(scan.inventory.categories['app-support']?.allocatedBytes ?? 0),
+            })}
+          </p>
+        )}
+        <p className="subtle flex items-center gap-1.5" role="note">
+          <Icon name="shield" size={14} className="shrink-0" />
+          {t('apps.notice')}
         </p>
-      )}
+      </div>
       {report && (
         <Notice tone={report.results.some((r) => r.status === 'failed') ? 'warning' : 'success'}>
           <div data-testid="app-removal-report">

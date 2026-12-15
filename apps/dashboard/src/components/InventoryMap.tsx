@@ -10,6 +10,16 @@ import { bytes } from '../format';
 import { useStore } from '../store';
 import { useI18n, type MessageKey } from '../i18n';
 import { GROUPS } from './StorageFigures';
+import { Icon, type IconName } from './Icon';
+
+const GROUP_ICON: Record<StorageGroup, IconName> = {
+  developer: 'projects',
+  media: 'media',
+  personal: 'file',
+  applications: 'applications',
+  system: 'cpu',
+  other: 'folder',
+};
 
 /**
  * Storage map of the comprehensive inventory (deep scan and full disk analysis): rings,
@@ -24,6 +34,7 @@ interface Node {
   files: number | null;
   color: string;
   category?: StorageCategory;
+  icon: IconName;
   children?: Node[];
 }
 
@@ -58,6 +69,7 @@ export function buildInventoryTree(
         bytes: v.allocatedBytes,
         files: v.files,
         color: g.color,
+        icon: GROUP_ICON[g.id],
         category: k as StorageCategory,
       }));
     const inCats = cats.reduce((s, c) => s + c.bytes, 0);
@@ -70,6 +82,7 @@ export function buildInventoryTree(
         bytes: extra,
         files: null,
         color: g.color,
+        icon: GROUP_ICON[g.id],
       });
     cats.sort((x, y) => y.bytes - x.bytes);
     return {
@@ -78,6 +91,7 @@ export function buildInventoryTree(
       bytes: a.byGroup[g.id as StorageGroup],
       files: null,
       color: g.color,
+      icon: GROUP_ICON[g.id],
       children: cats,
     };
   })
@@ -89,6 +103,7 @@ export function buildInventoryTree(
     bytes: a.discoveredBytes,
     files: a.discoveredFiles,
     color: 'var(--ink)',
+    icon: 'layers',
     children: groups,
   };
 }
@@ -143,7 +158,7 @@ export function InventoryMap({ scan, go }: { scan: ScanResult; go: (p: string) =
       <div className="min-w-0">
         <nav aria-label={t('map.breadcrumbs')} className="mb-2 flex items-center gap-1 text-sm">
           {focus === tree ? (
-            <span aria-current="location" className="font-semibold">
+            <span aria-current="location" className="muted text-xs">
               {tree.label}
             </span>
           ) : (
@@ -215,12 +230,11 @@ export function InventoryMap({ scan, go }: { scan: ScanResult; go: (p: string) =
             {bytes(center.bytes)}
           </text>
         </svg>
-        <p className="muted mt-2 text-xs">{t('imap.note')}</p>
       </div>
       <div className="min-w-0">
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <h3 className="text-sm font-semibold">
-            {focus === tree ? t('imap.byGroup') : t('map.listTitle', { name: focus.label })}
+            {focus === tree ? '' : t('map.listTitle', { name: focus.label })}
           </h3>
           <span className="muted tabular text-xs" data-testid="inventory-map-total">
             {bytes(focus.bytes)}
@@ -232,7 +246,7 @@ export function InventoryMap({ scan, go }: { scan: ScanResult; go: (p: string) =
             return (
               <li key={n.id}>
                 <button
-                  className="grid w-full grid-cols-[12px_minmax(0,1fr)_auto] items-center gap-x-2 rounded-lg px-2 py-1.5 text-start hover:bg-[var(--surface-2)]"
+                  className="grid w-full grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-lg px-2 py-1.5 text-start hover:bg-[var(--surface-2)]"
                   style={hover === n.id ? { background: 'var(--surface-2)' } : undefined}
                   onMouseEnter={() => setHover(n.id)}
                   onMouseLeave={() => setHover(null)}
@@ -243,9 +257,14 @@ export function InventoryMap({ scan, go }: { scan: ScanResult; go: (p: string) =
                 >
                   <span
                     aria-hidden="true"
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ background: n.color }}
-                  />
+                    className="grid h-7 w-7 place-items-center rounded-lg"
+                    style={{
+                      background: `color-mix(in srgb, ${n.color} 18%, transparent)`,
+                      color: n.color,
+                    }}
+                  >
+                    <Icon name={n.icon} size={15} />
+                  </span>
                   <span className="min-w-0">
                     <span className="block truncate text-sm">{n.label}</span>
                     <span className="meter mt-1 block" style={{ height: 4 }} aria-hidden="true">

@@ -1,25 +1,20 @@
-import type { RiskLevel } from '@dsa/contracts';
 import { outermostOnly, selectionEstimate } from '@dsa/contracts/selection';
 import { MEDIA_SVG, mediaKindLabel } from '../components/mediaLabels';
-import { RecoveryBreakdown } from '../components/Recovery';
 import { LiveScanPanel } from '../components/LiveScan';
-import { SelectionControls } from '../components/Recommended';
 import { useStore } from '../store';
-import { ago, bytes, familyOf, RISKS, sizeLabel } from '../format';
+import { ago, bytes, familyOf, sizeLabel } from '../format';
 import {
-  Disclosure,
   Empty,
   PageActions,
   PageStatus,
   RiskBadge,
-  riskColor,
   Section,
   Tip,
   ViewToggle,
 } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { useI18n } from '../i18n';
-import { recommendationReason, scanStatusLabel } from '../serverText';
+import { recommendationReason } from '../serverText';
 import { useEffect, useState } from 'react';
 import { RescanMenu } from '../components/RescanMenu';
 import { LaunchScope } from '../components/LaunchScope';
@@ -27,13 +22,12 @@ import { ScanStatus } from '../components/ScanStatus';
 import { MediaOverview } from '../components/MediaOverview';
 import type { Candidate } from '@dsa/contracts';
 import { StorageFigures, StorageKpis } from '../components/StorageFigures';
-import { StorageCoverage } from '../components/StorageCoverage';
 import { StorageSunburst } from '../components/StorageSunburst';
 import { InventoryMap } from '../components/InventoryMap';
 import { CandidateDetails } from '../components/CandidateDetails';
 
 export function Overview({ go }: { go: (page: string) => void }) {
-  const { scan, history, live, launch, rescan, selection, recommended } = useStore();
+  const { scan, live, launch, rescan, selection, recommended, selectRecommended } = useStore();
   const { t } = useI18n();
   const [detail, setDetail] = useState<Candidate | null>(null);
   // Storage map: everything measured (default for deep scans) or cleanup items only.
@@ -95,11 +89,6 @@ export function Overview({ go }: { go: (page: string) => void }) {
 
   const recItems = scan.candidates.filter((c) => recommended.has(c.id));
   const recEst = selectionEstimate(recItems);
-  const risks = RISKS.map((r) => ({
-    risk: r,
-    ...(scan.totals.byRisk[r] ?? { count: 0, allocatedBytes: 0, reclaimableBytes: 0 }),
-  }));
-  const lastCleanup = history?.cleanups.at(-1);
   // Developer storage and personal files together, largest first, each counted once.
   const largest = outermostOnly(scan.candidates)
     .sort((a, b) => (b.sizes.allocatedBytes ?? 0) - (a.sizes.allocatedBytes ?? 0))
@@ -123,16 +112,13 @@ export function Overview({ go }: { go: (page: string) => void }) {
         inert={Boolean(live)}
         aria-busy={Boolean(live)}
       >
-        <StorageFigures scan={scan} />
-        <StorageCoverage scan={scan} go={go} />
+        <StorageFigures scan={scan} go={go} />
         <StorageKpis scan={scan} />
 
-        <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
           <Section
-            title={t('map.title')}
-            description={
-              scan.inventory && mapView === 'all' ? t('imap.desc') : t('map.descCleanup')
-            }
+            title={t('map.where')}
+            titleTip={scan.inventory && mapView === 'all' ? t('imap.desc') : t('map.descCleanup')}
             actions={
               scan.inventory ? (
                 <ViewToggle<'all' | 'cleanup'>
@@ -171,6 +157,7 @@ export function Overview({ go }: { go: (page: string) => void }) {
               <h2 id="rec-h" className="t-section">
                 {t('overview.recommendedTitle')}
               </h2>
+              <Tip text={t('overview.recSafe')} />
             </div>
             {recItems.length > 0 ? (
               <>
@@ -178,16 +165,12 @@ export function Overview({ go }: { go: (page: string) => void }) {
                   <div className="t-figure" style={{ color: 'var(--good-ink)' }}>
                     {bytes(recEst.bytes)}
                   </div>
-                  <p className="text-sm">
+                  <p className="muted text-sm">
                     {t('overview.recLowRisk', { count: recItems.length })}
-                    {recEst.covered
-                      ? ` ${t('overview.nestedOnce', { count: recEst.covered })}`
-                      : ''}
                   </p>
-                  <p className="muted mt-1 text-xs">{t('overview.recSafe')}</p>
                 </div>
                 <ul className="flex flex-col text-sm" aria-label={t('overview.recommendedItems')}>
-                  {recItems.slice(0, 4).map((c) => (
+                  {recItems.slice(0, 5).map((c) => (
                     <li
                       key={c.id}
                       className="flex items-center gap-2 border-t py-1.5"
@@ -211,26 +194,35 @@ export function Overview({ go }: { go: (page: string) => void }) {
                       </span>
                     </li>
                   ))}
+                  {recItems.length > 5 && (
+                    <li className="border-t pt-1.5" style={{ borderColor: 'var(--hair)' }}>
+                      <button className="linklike text-sm" onClick={() => go('explorer')}>
+                        {t('overview.seeAll', { n: recItems.length })}
+                      </button>
+                    </li>
+                  )}
                 </ul>
               </>
             ) : (
               <p className="muted text-sm">{t('overview.nothingRecommended')}</p>
             )}
-            <SelectionControls candidates={scan.candidates} />
-            <button
-              className="btn btn-primary btn-lg w-full"
-              onClick={() => go('cleanup')}
-              disabled={selection.size === 0}
-            >
-              {t('overview.reviewSelected', { n: selection.size })}
-              <Icon name="arrowRight" size={15} className="rtl:-scale-x-100" />
-            </button>
-            {recItems.length > 4 && (
-              <button className="linklike text-center text-sm" onClick={() => go('explorer')}>
-                {t('overview.seeAll', { n: recItems.length })}
-              </button>
-            )}
-            <p className="subtle text-xs">{t('overview.recNever')}</p>
+            <div className="mt-auto flex flex-col gap-2">
+              {selection.size > 0 ? (
+                <button className="btn btn-primary btn-lg w-full" onClick={() => go('cleanup')}>
+                  {t('overview.reviewSelected', { n: selection.size })}
+                  <Icon name="arrowRight" size={15} className="rtl:-scale-x-100" />
+                </button>
+              ) : (
+                <button
+                  className="btn btn-primary btn-lg w-full"
+                  onClick={selectRecommended}
+                  disabled={recommended.size === 0}
+                >
+                  {t('selection.selectRecommended', { n: recommended.size })}
+                </button>
+              )}
+              <p className="subtle text-center text-xs">{t('overview.recNever')}</p>
+            </div>
           </section>
         </div>
 
@@ -298,112 +290,6 @@ export function Overview({ go }: { go: (page: string) => void }) {
             })}
           </ul>
         </section>
-
-        <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
-          <section className="card flex flex-col gap-3 p-4 md:p-5" aria-labelledby="risk-h">
-            <h2 id="risk-h" className="t-section">
-              {t('overview.riskTitle')}
-            </h2>
-            <ul className="flex flex-col gap-3">
-              {risks.map((r) => {
-                const max = Math.max(1, ...risks.map((x) => x.allocatedBytes));
-                return (
-                  <li
-                    key={r.risk}
-                    className="grid grid-cols-[110px_1fr_110px] items-center gap-3 text-sm"
-                  >
-                    <RiskBadge risk={r.risk as RiskLevel} />
-                    <div className="meter" style={{ height: 8 }} aria-hidden="true">
-                      <span
-                        style={{
-                          width: `${(r.allocatedBytes / max) * 100}%`,
-                          background: riskColor(r.risk as RiskLevel),
-                          minWidth: r.allocatedBytes ? 4 : 0,
-                        }}
-                      />
-                    </div>
-                    <span className="tabular text-end">
-                      {bytes(r.allocatedBytes)} <span className="muted">({r.count})</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-            <p className="muted mt-3 text-xs">{t('overview.riskNote')}</p>
-            <div className="border-t" style={{ borderColor: 'var(--hair)' }} />
-            <Disclosure summary={t('overview.howMeasured')}>
-              <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                <div>
-                  <dt className="font-semibold">
-                    {t('measure.logical')}
-                    <Tip text={t('measure.logicalTip')} />
-                  </dt>
-                  <dd className="muted">{t('measure.logicalDesc')}</dd>
-                </div>
-                <div>
-                  <dt className="font-semibold">
-                    {t('measure.allocated')}
-                    <Tip text={t('measure.allocatedTip')} />
-                  </dt>
-                  <dd className="muted">{t('measure.allocatedDesc')}</dd>
-                </div>
-                <div>
-                  <dt className="font-semibold">
-                    {t('measure.reclaimable')}
-                    <Tip text={t('measure.reclaimableTip')} />
-                  </dt>
-                  <dd className="muted">{t('measure.reclaimableDesc')}</dd>
-                </div>
-                <div>
-                  <dt className="font-semibold">
-                    {t('measure.recovery')}
-                    <Tip text={t('measure.recoveryTip')} />
-                  </dt>
-                  <dd className="muted">{t('measure.recoveryDesc')}</dd>
-                </div>
-              </dl>
-            </Disclosure>
-          </section>
-          <section className="card flex flex-col gap-3 p-4 md:p-5" aria-labelledby="act-h">
-            <div className="flex items-center justify-between gap-2">
-              <h2 id="act-h" className="t-section">
-                {t('overview.recentActivity')}
-              </h2>
-              <button className="btn btn-ghost btn-sm" onClick={() => go('history')}>
-                {t('nav.history')}
-                <Icon name="arrowRight" size={13} className="rtl:-scale-x-100" />
-              </button>
-            </div>
-            {lastCleanup ? (
-              <div className="flex flex-col gap-2 text-sm">
-                <div>
-                  <strong>
-                    {lastCleanup.dryRun ? t('cleanup.dryRun') : scanStatusLabel(lastCleanup.status)}
-                  </strong>{' '}
-                  {ago(lastCleanup.finishedAt)} —{' '}
-                  {t('overview.actionsSucceeded', {
-                    ok: lastCleanup.succeeded,
-                    count: lastCleanup.actionCount,
-                  })}
-                  {lastCleanup.failed ? t('overview.failedSuffix', { n: lastCleanup.failed }) : ''}
-                  {lastCleanup.skipped
-                    ? t('overview.skippedSuffix', { n: lastCleanup.skipped })
-                    : ''}
-                  .
-                </div>
-                {!lastCleanup.dryRun && (
-                  <RecoveryBreakdown
-                    compact
-                    breakdown={lastCleanup.breakdown}
-                    measured={lastCleanup.measuredRecoveredBytes}
-                  />
-                )}
-              </div>
-            ) : (
-              <p className="muted text-sm">{t('overview.noCleanups')}</p>
-            )}
-          </section>
-        </div>
       </div>
       <CandidateDetails candidate={detail} onClose={() => setDetail(null)} />
     </div>

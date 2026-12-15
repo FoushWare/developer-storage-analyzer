@@ -326,20 +326,21 @@ export function Media({ go }: { go: (p: string) => void }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="subtle flex items-center gap-1.5 text-xs" role="note">
-        <Icon name="shield" size={14} />
-        {t('mediaPage.notice')}
-      </p>
-      {measuredMedia !== null && (
-        <p className="strip text-sm" data-testid="media-scope">
-          <Icon name="info" size={14} />
-          {t('mediaPage.scope', {
-            measured: bytes(measuredMedia),
-            count: media.length,
-            listed: bytes(media.reduce((s, c) => s + sizeOf(c), 0)),
-          })}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
+        {measuredMedia !== null && (
+          <p className="muted tabular text-sm" data-testid="media-scope">
+            {t('mediaPage.scope', {
+              measured: bytes(measuredMedia),
+              count: media.length,
+              listed: bytes(media.reduce((s, c) => s + sizeOf(c), 0)),
+            })}
+          </p>
+        )}
+        <p className="subtle flex items-center gap-1.5" role="note">
+          <Icon name="shield" size={14} />
+          {t('mediaPage.notice')}
         </p>
-      )}
+      </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-[230px_minmax(0,1fr)]">
         <nav aria-label={t('mediaPage.kinds')} className="card p-2 lg:sticky lg:top-0">

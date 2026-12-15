@@ -6,7 +6,7 @@ import { useDisplayPath } from '../privacy';
 import { scanKind } from '../scanStatus';
 import { t as tr, useT, type MessageKey } from '../i18n';
 import { Icon } from './Icon';
-import { Notice, Tip } from './ui';
+import { Disclosure, Notice, Tip } from './ui';
 import { openScanReport } from './ScanStatus';
 import { ExtendedAccessControl } from './ExtendedAccess';
 
@@ -21,9 +21,10 @@ export const reasonLabel = (r: string) => tr(`cov.reason.${r}` as MessageKey);
 const pct = (r: number) => (r < 0.1 ? Math.round(r * 1000) / 10 : Math.round(r * 100));
 
 /**
- * Scan coverage (Overview): how much of the used storage this scan could measure, what
- * it could not, and why. A completed scan is "completed for its scope", never "the whole
- * disk". Low coverage says so and offers a deeper scan.
+ * Compact coverage strip (bottom of the Overview disk card): how much of the used space
+ * the last scan analysed, whether it was partial, and the way to the details. Everything
+ * else (unattributed storage, Trash, protected items, skipped folders, cloud files, scan
+ * statistics) lives in the Scan page report. A targeted scan never reads as the whole disk.
  */
 export function StorageCoverage({ scan, go }: { scan: ScanResult; go: (p: string) => void }) {
   const t = useT();
@@ -34,154 +35,88 @@ export function StorageCoverage({ scan, go }: { scan: ScanResult; go: (p: string
   const restricted =
     (a.notAnalysed['permission-denied'] ?? 0) + (a.notAnalysed['needs-extended-access'] ?? 0);
   const ratio = hideDisk ? null : a.discoveryRatio;
+  const partial = scan.status !== 'completed' || a.notAnalysedTotal > 0 || a.coverage !== 'broad';
+  const details = (
+    <button className="linklike text-sm" onClick={() => openScanReport(go)}>
+      {t('cov.scanDetails')}
+    </button>
+  );
 
   return (
-    <section
-      className="card p-4 md:p-5"
-      aria-labelledby="cov-h"
+    <div
+      className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3 text-sm"
+      style={{ borderColor: 'var(--hair)' }}
       data-testid="storage-coverage"
       data-coverage={a.coverage}
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 id="cov-h" className="t-section">
-          {t('cov.title')}
-        </h2>
-        <span className="chip text-xs" data-testid="coverage-mode">
-          {t(KIND_KEY[kind] ?? 'scanMode.full')}
-        </span>
-        <span className="ms-auto flex flex-wrap gap-x-4">
-          {a.inventoried && (
-            <button
-              className="linklike text-sm"
-              data-testid="coverage-explore"
-              onClick={() => {
-                localStorage.setItem('dsa-explorer-tab', 'storage');
-                go('explorer');
-              }}
-            >
-              {t('cov.explore')}
-            </button>
-          )}
-          <button className="linklike text-sm" onClick={() => openScanReport(go)}>
-            {t('cov.details')}
-          </button>
-        </span>
-      </div>
-
+      <span className="chip text-xs" data-testid="coverage-mode">
+        {t(KIND_KEY[kind] ?? 'scanMode.full')}
+      </span>
       {!a.inventoried ? (
-        <div className="mt-3">
-          <Notice tone="info">
-            <p>{t('cov.targeted')}</p>
-            <button
-              className="btn btn-sm btn-primary mt-2"
-              disabled={Boolean(live)}
-              onClick={() => rescan('full')}
-              data-testid="coverage-deep-scan"
-            >
-              <Icon name="layers" size={14} />
-              {t('cov.targetedAction')}
-            </button>
-          </Notice>
-        </div>
+        <>
+          <span className="muted">{t('cov.quickOnly')}</span>
+          <button
+            className="btn btn-sm btn-primary"
+            disabled={Boolean(live)}
+            onClick={() => rescan('full')}
+            data-testid="coverage-deep-scan"
+          >
+            <Icon name="layers" size={14} />
+            {t('cov.targetedAction')}
+          </button>
+          {details}
+        </>
       ) : (
         <>
-          <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-2">
-            <div>
-              <div className="muted text-xs">{t('cov.discovered')}</div>
-              <div className="t-figure tabular" data-testid="coverage-discovered">
-                {a.usedBytes !== null && !hideDisk
-                  ? t('cov.discoveredOf', {
-                      discovered: bytes(a.discoveredBytes),
-                      used: bytes(a.usedBytes),
-                    })
-                  : bytes(a.discoveredBytes)}
-              </div>
-            </div>
+          <span className="tabular" data-testid="coverage-discovered">
+            {a.usedBytes !== null && !hideDisk
+              ? t('cov.analyzedOf', {
+                  discovered: bytes(a.discoveredBytes),
+                  used: bytes(a.usedBytes),
+                })
+              : t('cov.analyzed', { discovered: bytes(a.discoveredBytes) })}
             {ratio !== null && (
-              <div className="flex items-center gap-1 text-sm" data-testid="coverage-ratio">
-                <span className="font-semibold">{t('cov.ratio', { pct: pct(ratio) })}</span>
-                <Tip text={t('cov.ratioTip')} />
-              </div>
+              <span className="muted" data-testid="coverage-ratio">
+                {' '}
+                ({pct(ratio)}%)
+              </span>
             )}
-          </div>
-          {ratio !== null && (
-            <div
-              className="meter mt-2"
-              role="img"
-              aria-label={t('cov.ratio', { pct: pct(ratio) })}
-              style={{ height: 8 }}
+          </span>
+          {partial && (
+            <span
+              className="chip text-xs"
+              style={{ color: 'var(--warning-ink)' }}
+              title={t('cov.partialTip')}
+              data-testid="coverage-partial"
             >
-              <span
-                style={{
-                  width: `${ratio * 100}%`,
-                  background: a.coverage === 'low' ? 'var(--warning)' : 'var(--accent)',
-                }}
-              />
-            </div>
+              <Icon name="info" size={12} />
+              {t('cov.partial')}
+            </span>
           )}
-          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm md:grid-cols-4">
-            <Fig
-              label={t('cov.unresolved')}
-              tip={t('cov.unresolvedTip')}
-              value={a.unresolvedBytes !== null && !hideDisk ? bytes(a.unresolvedBytes) : '—'}
-              testId="coverage-unresolved"
-            />
-            <Fig
-              label={t('cov.trash')}
-              value={a.trashBytes !== null ? bytes(a.trashBytes) : t('cov.trashNotMeasured')}
-              testId="coverage-trash"
-            />
-            <Fig label={t('cov.protected')} value={bytes(a.protectedBytes)} />
-            <Fig label={t('cov.reclaimable')} value={bytes(a.reclaimableBytes)} />
-          </dl>
-          <p className="muted mt-3 text-xs">
-            {scan.status === 'completed' && t('cov.scopeDone')}{' '}
-            {a.notAnalysedTotal > 0 && t('cov.notAnalysed', { count: a.notAnalysedTotal })}
-            {a.cloudOnly && a.cloudOnly.files > 0 && (
-              <>
-                {' · '}
-                {t('cov.cloudOnly', {
-                  count: a.cloudOnly.files,
-                  size: bytes(a.cloudOnly.logicalBytes),
-                })}
-              </>
-            )}
-          </p>
-          {a.coverage === 'low' && (
-            <p
-              className="mt-2 flex flex-wrap items-center gap-x-2 text-sm"
+          {a.coverage === 'low' && kind !== 'disk' && (
+            <button
+              className="linklike"
+              disabled={Boolean(live)}
+              onClick={() => rescan('disk')}
               data-testid="coverage-low"
             >
-              <Icon name="info" size={14} style={{ color: 'var(--ink-2)' }} />
-              <span>{t('cov.lowShort')}</span>
-              {kind !== 'disk' && (
-                <button
-                  className="linklike"
-                  disabled={Boolean(live)}
-                  onClick={() => rescan('disk')}
-                >
-                  {t('cov.lowDeep')}
-                </button>
-              )}
-            </p>
+              {t('cov.lowDeep')}
+            </button>
           )}
+          {details}
           {session?.platform === 'darwin' && (
-            <div
-              className="mt-3 flex flex-col gap-1 border-t pt-3"
-              style={{ borderColor: 'var(--hair)' }}
-              data-testid="coverage-access"
-            >
+            <span className="ms-auto flex items-center gap-2" data-testid="coverage-access">
               {restricted > 0 && (
-                <p className="muted text-xs" data-testid="coverage-limited">
+                <span className="sr-only" data-testid="coverage-limited">
                   {t('cov.limitedAccess', { count: restricted })}
-                </p>
+                </span>
               )}
               <ExtendedAccessControl compact />
-            </div>
+            </span>
           )}
         </>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -257,7 +192,7 @@ function Fig({
  */
 export function CoverageDetails({ scan }: { scan: ScanResult }) {
   const t = useT();
-  const { session } = useStore();
+  const { session, disk } = useStore();
   const dp = useDisplayPath();
   const inv = scan.inventory;
   if (!inv) return null;
@@ -266,6 +201,8 @@ export function CoverageDetails({ scan }: { scan: ScanResult }) {
     (inv.unscannedCount['permission-denied'] ?? 0) +
     (inv.unscannedCount['needs-extended-access'] ?? 0);
   const total = Object.values(inv.unscannedCount).reduce((a, b) => a + b, 0);
+  const a = storageAccounting({ ...scan, disk: disk ?? scan.disk });
+  const hideDisk = Boolean(session?.presentation);
   return (
     <section className="flex flex-col gap-3" data-testid="coverage-details" aria-labelledby="cd-h">
       <h3 id="cd-h" className="text-sm font-semibold">
@@ -292,6 +229,26 @@ export function CoverageDetails({ scan }: { scan: ScanResult }) {
           <dd>{inv.complete ? t('cov.root.scanned') : t('cov.root.partial')}</dd>
         </div>
       </dl>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm md:grid-cols-4">
+        <Fig
+          label={t('cov.unresolved')}
+          tip={t('cov.unresolvedTip')}
+          value={a.unresolvedBytes !== null && !hideDisk ? bytes(a.unresolvedBytes) : '—'}
+          testId="coverage-unresolved"
+        />
+        <Fig
+          label={t('cov.trash')}
+          value={a.trashBytes !== null ? bytes(a.trashBytes) : t('cov.trashNotMeasured')}
+          testId="coverage-trash"
+        />
+        <Fig label={t('cov.protected')} value={bytes(a.protectedBytes)} />
+        <Fig label={t('cov.reclaimable')} value={bytes(a.reclaimableBytes)} />
+      </dl>
+      {a.cloudOnly && a.cloudOnly.files > 0 && (
+        <p className="muted text-xs">
+          {t('cov.cloudOnly', { count: a.cloudOnly.files, size: bytes(a.cloudOnly.logicalBytes) })}
+        </p>
+      )}
       <div>
         <h4 className="muted mb-1 text-xs uppercase">{t('cov.roots')}</h4>
         <ul className="text-sm" data-testid="coverage-roots">
@@ -351,5 +308,32 @@ export function CoverageDetails({ scan }: { scan: ScanResult }) {
         </p>
       </div>
     </section>
+  );
+}
+
+/** What the size figures mean (Scan page report; was on the Overview). */
+export function SizeDefinitions() {
+  const t = useT();
+  return (
+    <Disclosure summary={t('overview.howMeasured')} testId="size-definitions">
+      <dl className="grid gap-3 text-sm sm:grid-cols-2">
+        {(
+          [
+            ['measure.logical', 'measure.logicalTip', 'measure.logicalDesc'],
+            ['measure.allocated', 'measure.allocatedTip', 'measure.allocatedDesc'],
+            ['measure.reclaimable', 'measure.reclaimableTip', 'measure.reclaimableDesc'],
+            ['measure.recovery', 'measure.recoveryTip', 'measure.recoveryDesc'],
+          ] as const
+        ).map(([term, tip, desc]) => (
+          <div key={term}>
+            <dt className="font-semibold">
+              {t(term)}
+              <Tip text={t(tip)} />
+            </dt>
+            <dd className="muted">{t(desc)}</dd>
+          </div>
+        ))}
+      </dl>
+    </Disclosure>
   );
 }

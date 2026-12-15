@@ -62,14 +62,16 @@ test('the Overview shows a compact status and a switch, never a permission panel
   const page = await open(browser, { value: 'denied' });
   const cov = page.getByTestId('storage-coverage');
   await expect(cov.getByTestId('coverage-access')).toBeVisible({ timeout: 30_000 });
-  await expect(cov.getByTestId('coverage-limited')).toContainText('Limited access to some folders');
+  await expect(cov.getByTestId('coverage-limited')).toHaveText(/Limited access to some folders/);
   await expect(page.getByTestId('fda-guide')).toHaveCount(0);
   const sw = page.getByTestId('extended-access-switch');
   await expect(sw).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByTestId('extended-access')).toHaveAttribute('data-state', 'off');
   // Coverage figures stay visible.
-  for (const id of ['coverage-discovered', 'coverage-ratio', 'coverage-unresolved'])
+  for (const id of ['coverage-discovered', 'coverage-ratio', 'coverage-partial'])
     await expect(cov.getByTestId(id)).toBeVisible();
+  // The details (unattributed storage, Trash, skipped folders) are on the Scan page.
+  await expect(page.getByTestId('coverage-unresolved')).toHaveCount(0);
   await page.context().close();
 });
 

@@ -60,17 +60,23 @@ export function Section({
   actions,
   children,
   description,
+  titleTip,
 }: {
   title: string;
   actions?: ReactNode;
   children: ReactNode;
   description?: ReactNode;
+  /** Short help shown on demand next to the title instead of a paragraph. */
+  titleTip?: string;
 }) {
   return (
     <section className="card min-w-0 p-4 md:p-5" aria-label={title}>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="t-section">{title}</h2>
+          <h2 className="t-section flex items-center gap-1">
+            {title}
+            {titleTip && <Tip text={titleTip} />}
+          </h2>
           {description && <p className="muted mt-0.5 text-sm">{description}</p>}
         </div>
         {actions}

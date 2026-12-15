@@ -143,8 +143,14 @@ test('cleanup never starts on its own; review and confirmation stay mandatory', 
   browser,
 }) => {
   const page = await open(browser, '/#/overview');
-  await page.getByRole('button', { name: /Select recommended/ }).click();
-  await page.getByRole('button', { name: /Review \d+ selected/ }).click();
+  // Recommended items are preselected (setting); otherwise the card offers to select them.
+  const rec = page.getByTestId('recommended-summary');
+  await expect(
+    rec.getByRole('button', { name: /Select recommended|Review \d+ selected/ }),
+  ).toBeVisible();
+  if (await rec.getByRole('button', { name: /Select recommended/ }).count())
+    await rec.getByRole('button', { name: /Select recommended/ }).click();
+  await rec.getByRole('button', { name: /Review \d+ selected/ }).click();
   await expect(page.getByRole('heading', { name: '1. Review selection' })).toBeVisible();
   await expect(page.getByText('★ Recommended').first()).toBeVisible();
   // Nothing has run: no plan executed, no cleanup in history, files in place.

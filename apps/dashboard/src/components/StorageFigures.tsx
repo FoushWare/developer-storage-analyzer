@@ -3,13 +3,12 @@ import { outermostOnly } from '@dsa/contracts/selection';
 import { storageAccounting, type ScanResult, type StorageGroup } from '@dsa/contracts';
 import type { MessageKey } from '../i18n';
 import { useMemo } from 'react';
-import { scanCoverage } from '../scanCoverage';
 import { useStore } from '../store';
-import { ago, bytes } from '../format';
-import { measuredLabel } from './Recovery';
+import { bytes } from '../format';
 import { useT } from '../i18n';
 import { Icon } from './Icon';
 import { Kpi } from './ui';
+import { StorageCoverage } from './StorageCoverage';
 
 /**
  * Storage overview figures (#101, redesigned). Numbers that are never mixed up:
@@ -18,7 +17,7 @@ import { Kpi } from './ui';
  * The bar shows what the scan discovered inside the used space; the rest of the used
  * space is labelled "not analysed", never presented as analysed storage.
  */
-export function StorageFigures({ scan }: { scan: ScanResult }) {
+export function StorageFigures({ scan, go }: { scan: ScanResult; go: (p: string) => void }) {
   const { disk, session } = useStore();
   const t = useT();
   const hideDisk = Boolean(session?.presentation);
@@ -173,6 +172,7 @@ export function StorageFigures({ scan }: { scan: ScanResult }) {
           </ul>
         </>
       )}
+      <StorageCoverage scan={scan} go={go} />
     </section>
   );
 }
@@ -186,99 +186,59 @@ export const GROUPS: Array<{ id: StorageGroup; key: MessageKey; color: string }>
   { id: 'other', key: 'figures.keyOtherFiles', color: 'var(--cat-other)' },
 ];
 
-/** The figures row under the disk card: what is free, found, reclaimable, selected, recovered. */
+/**
+ * Three figures under the disk card: what is free, what the scan analysed, and what could
+ * be recovered (an estimate). Selected storage lives in the cleanup bar; measured recovered
+ * storage in Cleanup and History; media and personal storage in the storage map.
+ */
 export function StorageKpis({ scan }: { scan: ScanResult }) {
-  const { disk, history, selection, session } = useStore();
+  const { disk, session, recommended } = useStore();
   const t = useT();
+  const d = !session?.presentation && disk ? disk : null;
+  const acct = useMemo(() => storageAccounting({ ...scan, disk: d ?? scan.disk }), [scan, d]);
   const items = outermostOnly(scan.candidates);
-  const acct = useMemo(() => storageAccounting(scan), [scan]);
   // Deep scans: everything measured (inventory); targeted scans: the items found.
-  const discovered = acct.inventoried
+  const analysed = acct.inventoried
     ? acct.discoveredBytes
     : items.reduce((a, c) => a + (c.sizes.allocatedBytes ?? 0), 0);
-  const personal = items
-    .filter((c) => c.personalData)
-    .reduce((a, c) => a + (c.sizes.allocatedBytes ?? 0), 0);
-  const personalCount = items.filter((c) => c.personalData).length;
-  const mediaScanned = useMemo(() => scanCoverage(scan).mediaScanned, [scan]);
-  const selEst = selectionEstimate(scan.candidates.filter((c) => selection.has(c.id)));
-  const lastReal = history?.cleanups.filter((c) => !c.dryRun).at(-1);
-  const d = !session?.presentation && disk ? disk : null;
+  const ratio = d ? acct.discoveryRatio : null;
+  const rec = selectionEstimate(scan.candidates.filter((c) => recommended.has(c.id)));
   return (
-    <div className="kpis-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" data-testid="kpis">
+    <div className="grid gap-3 sm:grid-cols-3" data-testid="kpis">
       <Kpi
         icon="disk"
         tone="neutral"
         label={t('overview.available')}
         value={d ? bytes(d.freeBytes) : '—'}
         hint={d ? t('kpi.ofCapacity', { total: bytes(d.totalBytes) }) : undefined}
+        testId="kpi-available"
       />
       <Kpi
         icon="layers"
-        label={t('kpi.discovered')}
-        value={bytes(discovered)}
+        label={t('kpi.analyzed')}
+        value={bytes(analysed)}
         testId="kpi-discovered"
         hint={
-          acct.inventoried
-            ? t('kpi.discoveredFiles', {
-                count: (acct.discoveredFiles ?? 0).toLocaleString(),
-                dev: bytes(acct.byGroup.developer),
+          ratio !== null
+            ? t('kpi.analyzedOfUsed', {
+                pct: ratio < 0.1 ? Math.round(ratio * 1000) / 10 : Math.round(ratio * 100),
               })
-            : t('kpi.discoveredSplit', {
-                dev: bytes(discovered - personal),
-                personal: bytes(personal),
-              })
+            : acct.inventoried
+              ? t('cov.files', { count: (acct.discoveredFiles ?? 0).toLocaleString() })
+              : t('kpi.analyzedQuick')
         }
       />
-      {acct.inventoried ? (
-        // Deep scans: every media and personal file measured (same figures as the disk bar
-        // and the storage map); the large files listed for review are named as such.
-        <Kpi
-          icon="media"
-          tone="personal"
-          label={t('kpi.media')}
-          value={bytes(acct.byGroup.media + acct.byGroup.personal)}
-          hint={t('kpi.mediaMeasured', { count: personalCount, size: bytes(personal) })}
-          testId="kpi-media"
-        />
-      ) : (
-        <Kpi
-          icon="media"
-          tone="personal"
-          label={t('kpi.media')}
-          value={mediaScanned ? bytes(personal) : '—'}
-          hint={
-            mediaScanned ? t('kpi.mediaHint', { count: personalCount }) : t('kpi.mediaNotScanned')
-          }
-          testId="kpi-media"
-        />
-      )}
       <Kpi
         icon="sparkle"
         tone="good"
-        label={t('kpi.reclaimable')}
+        label={t('kpi.savings')}
         value={bytes(scan.totals.reclaimableBytes)}
-        hint={t('kpi.estimate')}
-        testId="kpi-reclaimable"
-      />
-      <Kpi
-        icon="check"
-        tone="accent"
-        label={t('kpi.selected', { count: selection.size })}
-        value={bytes(selEst.bytes)}
-        hint={t('kpi.notRunYet')}
-        testId="kpi-selected"
-      />
-      <Kpi
-        icon="activity"
-        tone="neutral"
-        label={t('kpi.recovered')}
-        value={lastReal ? measuredLabel(lastReal.measuredRecoveredBytes) : '—'}
         hint={
-          lastReal
-            ? t('overview.movedToTrashHint', { ago: ago(lastReal.finishedAt) })
-            : t('overview.noCleanupYet')
+          rec.bytes > 0
+            ? t('kpi.savingsHint', { size: bytes(rec.bytes) })
+            : t('kpi.savingsEstimate')
         }
+        testId="kpi-reclaimable"
       />
     </div>
   );

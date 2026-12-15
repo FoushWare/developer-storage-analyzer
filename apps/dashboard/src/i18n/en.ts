@@ -271,7 +271,7 @@ export const en = {
   'overview.riskDesc': 'Allocated size by risk level (icon + label, never colour alone)',
   'overview.riskNote':
     'Only low-risk items are ever recommended. Protected items cannot be selected.',
-  'overview.largest': 'Largest storage consumers',
+  'overview.largest': 'Largest items',
   'overview.openExplorer': 'Open explorer',
   'overview.recentActivity': 'Recent cleanup activity',
   'overview.actionsSucceeded_one': '{ok} of {count} action succeeded',
@@ -306,8 +306,7 @@ export const en = {
   'cleanup.dryRun': 'Dry run',
   'common.remove': 'Remove',
   'scanPage.locations': 'Scan locations',
-  'scanPage.locationsDesc':
-    'Folders searched for development projects. Known caches (npm, Xcode, Homebrew, …) are always checked in their standard locations.',
+  'scanPage.locationsDesc': 'Where your code lives. Known tool caches are always checked.',
   'scanPage.removeAria': 'Remove {path}',
   'scanPage.addLabel': 'Add a folder to scan',
   'scanPage.addFolder': 'Add folder',
@@ -351,7 +350,7 @@ export const en = {
   'projects.noneDesc':
     'No folders with project markers (package.json, Cargo.toml, pyproject.toml, …) were found in the scan locations. Add your code folders on the Scan page.',
   'projects.desc':
-    'Generated folders inside each project. Source code, lockfiles, .env files and Git data are never cleanup candidates. Modification dates are shown as signals only — they do not mean a project is abandoned.',
+    'Generated folders inside your projects. Source code, lockfiles, .env and Git data are never touched.',
   'projects.filterPlaceholder': 'name or technology',
   'projects.sortReclaimable': 'Reclaimable',
   'projects.sortName': 'Name',
@@ -508,8 +507,7 @@ export const en = {
   'col.method': 'Method',
   'cleanup.nothingYet': 'Nothing to clean yet',
   'cleanup.step1': '1. Review selection',
-  'cleanup.step1Desc':
-    'Deselect anything you want to keep. Only verified low-risk items are ever preselected (★ Recommended); items you added yourself are marked ✓.',
+  'cleanup.step1Desc': 'Untick anything you want to keep. ★ marks recommended items.',
   'cleanup.nothingSelected': 'Nothing selected. Choose items in the',
   'cleanup.or': 'or',
   'cleanup.view': ' view.',
@@ -627,15 +625,14 @@ export const en = {
   'settings.scanning': 'Scanning and recommendations',
   'settings.scanningDesc': 'Scans are always read-only. Cleanup never starts on its own.',
   'settings.autoScan': 'Scan automatically on launch',
-  'settings.autoScanDesc':
-    'When the dashboard opens, scan the folders above (or ~/Projects, ~/Developer, ~/code and similar if you set none), the standard developer tool and cache locations and, unless you turn it off below, your media locations. Excluded folders and disabled scanners are skipped. Read-only.',
+  'settings.autoScanDesc': 'Run a deep storage scan when the dashboard opens. Read-only.',
   'settings.preselect': 'Preselect recommended items after a scan',
   'settings.preselectDesc':
-    'Only verified low-risk items that tools can regenerate and that go to the Trash. You still review the plan, can dry-run it, and must confirm. Items you deselect stay deselected on later scans.',
+    'Only low-risk items your tools can rebuild. You still review and confirm. Items you untick stay unticked.',
   'settings.privacyDesc': 'For screen sharing, screenshots and recordings.',
   'settings.privacyMode': 'Privacy mode (presentation)',
   'settings.privacyModeDesc':
-    'Masks your home folder, user names and e-mail addresses in every path the dashboard shows. Copy path still copies the real local path. Saved reports can be exported redacted from History. Off by default; file contents, credentials and environment variables are never shown either way.',
+    'Hides your home folder, user name and e-mail addresses in paths on screen. Copy path still copies the real path.',
   'settings.save': 'Save settings',
   'overview.autoScanFailed': 'Automatic scan did not start: {message}',
   'nav.applications': 'Applications',
@@ -742,8 +739,7 @@ export const en = {
   'roots.consentBody':
     'Scanning only reads folder names and sizes, never file contents. Items found there follow the same safety rules as everywhere else: personal files, source code and credentials are never cleanup candidates. Scans can take much longer.',
   'roots.consentAgree': 'I want these folders scanned',
-  'dup.notice':
-    'Finds files with identical content. Files of the same size are read to compare them; nothing is changed, selected or deleted. Links are not followed, hard links to one file count once, and dependency, version-control, credential and private folders are skipped.',
+  'dup.notice': 'Finds files with identical content. Read-only: nothing is selected or deleted.',
   'dup.folders': 'Folders (one per line)',
   'dup.foldersPlaceholder': 'Empty: your scan roots',
   'dup.smallest': 'Smallest file',
@@ -781,7 +777,7 @@ export const en = {
   'apps.loading': 'Looking at your installed apps…',
   'apps.macOnly': 'Applications are listed on macOS only',
   'apps.notice':
-    'Read-only list of apps in /Applications and ~/Applications. "Last used" and "Times opened" come from macOS Spotlight; when macOS has no record it says Unknown. File dates are never used as a guess. Nothing is selected for you: tick an app that says "Can be removed" to review moving it to the Trash.',
+    'Apps in /Applications and ~/Applications. "Unknown" means macOS has no usage record.',
   'apps.moved': 'moved to the Trash (open the Trash and choose Put Back to restore it)',
   'apps.notMoved': 'not moved',
   'apps.freedNote':
@@ -816,9 +812,9 @@ export const en = {
   'apps.running': 'running',
   'apps.noRecord': 'macOS has no usage record for this app',
   'apps.usageLimitedIndexingOff':
-    'Spotlight indexing is off for the startup disk, so macOS keeps no usage record for most apps ({withDate} of {checked} have a date). Here "Unknown" means "no record", not "never used". To get dates, turn indexing back on in System Settings > Spotlight and open your apps again; dates appear as you use them.',
+    'Spotlight indexing is off, so macOS has no usage record for most apps ({withDate} of {checked} have a date).',
   'apps.usageLimitedMostMissing':
-    'macOS Spotlight has no usage record for most apps ({withDate} of {checked} have a date), for example after indexing was turned off or rebuilt. Here "Unknown" means "no record", not "never used".',
+    'macOS has no usage record for most apps ({withDate} of {checked} have a date).',
   'nav.media': 'Media & files',
   'media.kind.video': 'Videos',
   'media.kind.screenRecording': 'Screen recordings',
@@ -832,9 +828,9 @@ export const en = {
   'figures.diskLine': '{used} of {total} used ({pct}%)',
   'figures.barAria':
     'Disk usage: developer storage {dev}, personal files {personal}, not analysed {other}, free {free}',
-  'figures.keyDeveloper': 'Developer storage found · {size}',
-  'figures.keyPersonal': 'Personal files found · {size}',
-  'figures.keyOther': 'Used, not analysed · {size}',
+  'figures.keyDeveloper': 'Developer · {size}',
+  'figures.keyPersonal': 'Personal files · {size}',
+  'figures.keyOther': 'Not analyzed · {size}',
   'figures.keyFree': 'Free · {size}',
   'figures.used': 'Used',
   'map.title': 'Storage map',
@@ -912,29 +908,24 @@ export const en = {
   'review.itemList_other': 'Show all {count} items',
   'review.irreversible': 'Permanent deletion cannot be undone. Type DELETE to enable the button.',
   'scanMode.title': 'What to scan',
-  'scanMode.desc':
-    'Choose a scan mode. Every mode is read-only: nothing is changed while scanning.',
+  'scanMode.desc': 'Scans only read. Nothing is changed.',
   'scanMode.developer': 'Quick developer scan',
   'scanMode.developerDesc':
-    'Fast and targeted: caches, dependencies, build output, toolchains and containers in known locations and your project folders. Not a disk scan.',
+    'Caches, dependencies and build output in your projects and known tool folders.',
   'scanMode.media': 'Media & Personal',
-  'scanMode.mediaDesc':
-    'Large videos, photos, screen recordings, audio, documents, archives and installers, only in the folders you choose below.',
+  'scanMode.mediaDesc': 'Large videos, photos, documents and installers in the folders you choose.',
   'scanMode.full': 'Deep storage scan',
-  'scanMode.fullDesc':
-    'The default: developer storage, media, and every file you can access in your home folder, including hidden folders, Library and the Trash. Each file is counted once.',
-  'scanMode.personalRules':
-    'Personal files are never selected for you, can only go to the Trash, and are only looked for in the folders listed below.',
+  'scanMode.fullDesc': 'Recommended. Everything in your home folder, counted once.',
+  'scanMode.personalRules': 'Personal files are never selected for you and only go to the Trash.',
   'scanMode.locations': 'Media locations',
-  'scanMode.locationsDesc':
-    'Only these folders are scanned for media. The home folder itself, Library, the Trash and hidden folders are never used. External drives can be added.',
+  'scanMode.locationsDesc': 'Folders checked for large media files.',
   'scanMode.save': 'Save as default',
   'scanMode.saved': 'Saved',
   'scanMode.addLabel': 'Add a media folder',
   'scanMode.badFolder': 'This folder cannot be used.',
   'scanMode.noneChosen': 'Choose at least one folder.',
   'mediaPage.notice':
-    'Personal files found in the folders you chose. Nothing is selected for you: tick a file to move it to the Trash. Files are previewed here on this computer only.',
+    'Large files in the folders you chose. Nothing is selected for you; ticked files go to the Trash.',
   'mediaPage.noScan': 'No scan yet',
   'mediaPage.noneFound': 'No large media files found',
   'mediaPage.howTo':
@@ -1114,13 +1105,12 @@ export const en = {
   'kpi.recovered': 'Recovered (measured)',
   'overview.recLowRisk_one': '{count} low-risk item',
   'overview.recLowRisk_other': '{count} low-risk items',
-  'overview.recSafe': 'Safe to remove and regenerated by your tools when needed.',
+  'overview.recSafe': 'Low-risk items your tools rebuild when needed.',
   'overview.viewAll': 'View all',
-  'overview.recNever':
-    'Cleanup never starts on its own: you review the plan, can dry-run it, and confirm.',
+  'overview.recNever': 'Nothing is removed until you review and confirm.',
   'scanPage.needFolder': 'Add at least one folder to scan.',
   'scanPage.needCategory': 'Select at least one category.',
-  'scanPage.categoriesCount': '{n} of {total} selected. Only the ticked categories are scanned.',
+  'scanPage.categoriesCount': '{n} of {total} selected',
   'scanPage.selectAll': 'Select all',
   'scanPage.deselectAll': 'Deselect all',
   'scanPage.noneEnabled': 'off in Settings',
@@ -1197,8 +1187,7 @@ export const en = {
   'settings.keepEditing': 'Keep editing',
   'settings.discardLeave': 'Discard and leave',
   'dup.emptyTitle': 'No duplicate search yet',
-  'dup.emptyBody':
-    'Choose folders above, or use your media locations, pick the smallest file size and press Find duplicates. Files are compared by content; nothing is selected or changed.',
+  'dup.emptyBody': 'Choose folders, pick a minimum size and press Find duplicates.',
   'status.label': 'Scan status',
   'status.none': 'Not scanned yet',
   'status.runningAny': 'Scan running…',
@@ -1248,8 +1237,7 @@ export const en = {
   'kpi.ofCapacity': 'of {total}',
   'overview.trashOnly': 'Trash only',
   'scanMode.disk': 'Full disk analysis',
-  'scanMode.diskDesc':
-    'The deep scan plus accessible storage outside your home folder (Applications, shared and system folders) on the startup disk. Read-only, no administrator rights; protected folders are reported, not bypassed.',
+  'scanMode.diskDesc': 'Also apps and shared folders on the startup disk. Takes longer.',
   'rescan.disk': 'Full disk analysis',
   'rescan.diskDesc':
     'The deep scan plus accessible storage outside your home folder. Can take a long time on large disks; you can cancel and keep what was measured.',
@@ -1285,10 +1273,10 @@ export const en = {
   'cov.details': 'Coverage details',
   'cov.targeted':
     'Targeted scan: it measured known developer and media locations only, not the whole disk.',
-  'cov.targetedAction': 'Run a deep storage scan',
+  'cov.targetedAction': 'Run a deep scan',
   'cov.low':
     'Limited analysis: most of the used storage is outside what this scan could measure. The figures describe what was found, not the whole disk.',
-  'cov.lowDeep': 'Try a full disk analysis',
+  'cov.lowDeep': 'Analyze the whole disk',
   'cov.scopeDone':
     'Completed for its scope. This does not mean every byte on the disk was analysed.',
   'cov.fdaTitle': 'Some folders need Full Disk Access',
@@ -1376,9 +1364,8 @@ export const en = {
   'imap.byGroup': 'By storage group',
   'imap.root': 'Everything measured',
   'imap.desc':
-    'Everything the scan measured, by group and category. The centre is the same discovered total as the coverage card. Click a group to zoom in, a category to explore it. Report-only: nothing here can be selected.',
-  'map.descCleanup':
-    'Cleanup review items only (what the scanners recognised), not all storage. Click a ring to zoom in, the centre to go back. Striped slices are report-only.',
+    'Everything the scan measured. Click a group to zoom in, or a category to see its files. Nothing here can be selected for cleanup.',
+  'map.descCleanup': 'Only the items that can be reviewed for cleanup.',
   'imap.viewLabel': 'Storage map view',
   'imap.viewAll': 'All storage',
   'imap.viewCleanup': 'Cleanup items',
@@ -1394,17 +1381,14 @@ export const en = {
   'sgroup.other': 'Other files & Trash',
   'kpi.mediaMeasured_one': 'All measured · {count} large file to review ({size})',
   'kpi.mediaMeasured_other': 'All measured · {count} large files to review ({size})',
-  'overview.mediaMeasured': '{size} of media and personal files measured',
-  'overview.mediaListed_one': 'Listed here: the largest file to review · {size}',
-  'overview.mediaListed_other': 'Listed here: the {count} largest files to review · {size}',
-  'mediaPage.scope_one':
-    'The last deep scan measured {measured} of media and personal files. This page lists the large file you can review: {count} file, {listed}.',
+  'overview.mediaMeasured': '{size} in total',
+  'overview.mediaListed_one': '{count} large file to review · {size}',
+  'overview.mediaListed_other': '{count} large files to review · {size}',
+  'mediaPage.scope_one': '{measured} measured in total · {count} large file to review ({listed})',
   'mediaPage.scope_other':
-    'The last deep scan measured {measured} of media and personal files. This page lists the large files you can review: {count} files, {listed}.',
-  'apps.scope_one':
-    'This page lists {count} installed app ({listed}). The last deep scan measured {apps} in application folders and {data} of app data.',
-  'apps.scope_other':
-    'This page lists {count} installed apps ({listed}). The last deep scan measured {apps} in application folders and {data} of app data.',
+    '{measured} measured in total · {count} large files to review ({listed})',
+  'apps.scope_one': '{count} app ({listed}) · app folders {apps} · app data {data}',
+  'apps.scope_other': '{count} apps ({listed}) · app folders {apps} · app data {data}',
   'summary.scopeItems':
     'The items below are what the scanners recognised for review. All measured storage is in the coverage details.',
   'cov.fdaHostUnknown': 'the app you started the analyzer from (for example Terminal)',
@@ -1435,7 +1419,7 @@ export const en = {
   'figures.keySystem': 'System & caches · {size}',
   'figures.keyOtherFiles': 'Other files & Trash · {size}',
   'figures.keyMedia': 'Media · {size}',
-  'figures.keyUnresolved': 'Used, not attributed · {size}',
+  'figures.keyUnresolved': 'Not analyzed · {size}',
   'explorer.storage': 'All storage',
   'explorer.storageDesc':
     'Everything the last deep scan measured, by folder, category and file. Read-only.',
@@ -1524,4 +1508,18 @@ export const en = {
   'cov.folders': 'Folders visited',
   'kpi.discoveredFiles': '{count} files · {dev} developer',
   'cov.explore': 'Explore storage',
+  'cov.scanDetails': 'Scan details',
+  'cov.quickOnly': 'Only developer folders were analyzed.',
+  'cov.analyzedOf': 'Analyzed {discovered} of {used} used',
+  'cov.analyzed': 'Analyzed {discovered}',
+  'cov.partial': 'Partial',
+  'cov.partialTip': 'Some storage could not be analyzed. Scan details shows what and why.',
+  'kpi.analyzed': 'Analyzed',
+  'kpi.analyzedOfUsed': '{pct}% of used space',
+  'kpi.analyzedQuick': 'Developer folders only',
+  'kpi.savings': 'Potential savings',
+  'kpi.savingsHint': 'Estimate · {size} recommended',
+  'kpi.savingsEstimate': 'Estimate · nothing removed yet',
+  'map.where': 'Where is your storage going?',
+  'scanPage.chooseCategories': 'Choose categories',
 } as const;

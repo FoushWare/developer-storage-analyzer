@@ -76,16 +76,29 @@ export function ExtendedAccessControl({ compact = false }: { compact?: boolean }
         <span className="xa-knob" aria-hidden="true" />
         <span className="sr-only">{t('xa.title')}</span>
       </button>
-      <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium" aria-hidden="true">
-          {t('xa.title')}
+      {compact ? (
+        <span className="text-sm" title={t('xa.desc')}>
+          <span aria-hidden="true">{t('xa.title')}</span>
+          <span id="xa-desc" className="sr-only">
+            {t('xa.desc')}
+          </span>
+          <span className="muted" data-testid="extended-access-state">
+            {' · '}
+            {t(`xa.state.${state}` as MessageKey)}
+          </span>
+        </span>
+      ) : (
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-medium" aria-hidden="true">
+            {t('xa.title')}
+          </div>
+          <div id="xa-desc" className="muted text-xs">
+            {t('xa.desc')} ·{' '}
+            <span data-testid="extended-access-state">{t(`xa.state.${state}` as MessageKey)}</span>
+          </div>
         </div>
-        <div id="xa-desc" className="muted text-xs">
-          {t('xa.desc')} ·{' '}
-          <span data-testid="extended-access-state">{t(`xa.state.${state}` as MessageKey)}</span>
-        </div>
-      </div>
-      {!unsupported && (
+      )}
+      {!unsupported && !compact && (
         <button
           className="btn btn-ghost btn-sm"
           onClick={() => setSetup(true)}

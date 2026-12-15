@@ -5,7 +5,7 @@ import { LiveScanPanel } from '../components/LiveScan';
 import { useDisplayPath } from '../privacy';
 import { ago, bytes } from '../format';
 import type { Candidate } from '@dsa/contracts';
-import { Empty, RiskBadge, SearchField, ToolbarSelect, ViewToggle } from '../components/ui';
+import { Empty, RiskBadge, SearchField, ToolbarSelect, Tip, ViewToggle } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { primaryTech, TechBadge } from '../components/TechBadge';
 import { CandidateDetails } from './Explorer';
@@ -100,12 +100,9 @@ export function Projects({ go }: { go: (p: string) => void }) {
         />
       </div>
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-        <p className="muted tabular">
+        <p className="muted tabular flex items-center gap-1">
           {t('projects.summary', { count: projects.length, size: bytes(totalReclaim) })}
-        </p>
-        <p className="subtle flex items-center gap-1 text-xs">
-          <Icon name="info" size={13} />
-          {t('projects.neverAbandoned')}
+          <Tip text={t('projects.neverAbandoned')} />
         </p>
       </div>
       <div

@@ -50,10 +50,19 @@ test('the automatic scan is a full storage scan and media is part of the Overvie
   // The full scan report is not on the Overview: only the status line links to it.
   await expect(page.getByTestId('scan-summary')).toHaveCount(0);
   await expect(page.getByTestId('scan-stats')).toHaveCount(0);
-  // Media on the Overview without any extra step: KPI, breakdown by type, largest files.
-  // Deep scan: everything measured, and the large files to review named as such.
-  await expect(page.getByTestId('kpi-media')).toContainText('2 large files to review');
+  // Media on the Overview without any extra step: in the storage map, the breakdown by
+  // type and the largest files. Deep scan: the large files to review named as such.
+  await expect(page.getByTestId('kpis').locator('.kpi')).toHaveCount(3);
+  // Above the fold on a typical desktop window: storage, the map and recommended cleanup.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const id of ['storage-figures', 'kpis', 'inventory-map', 'recommended-summary']) {
+    const box = (await page.getByTestId(id).boundingBox())!;
+    expect(box.y, id).toBeLessThan(900);
+  }
+  await expect(page.getByRole('heading', { name: 'Where is your storage going?' })).toBeVisible();
+  await expect(page.getByTestId('inventory-map-list')).toContainText('Media');
   const media = page.getByTestId('media-overview');
+  await expect(media).toContainText('2 large files to review');
   await expect(media.locator('[data-kind="installer"]')).toContainText('Installers');
   await expect(media.locator('[data-kind="video"]')).toContainText('Videos');
   await expect(media.getByTestId('largest-personal')).toContainText('Installer.dmg');
@@ -107,7 +116,7 @@ test('after a developer-only scan the Overview offers media in one line, and Med
   const entry = page.getByTestId('media-entry');
   await expect(entry).toHaveAttribute('data-media-scanned', 'false');
   await expect(entry.getByRole('button', { name: 'Scan media too' })).toBeVisible();
-  await expect(page.getByTestId('kpi-media')).toContainText('Not part of the last scan');
+  await expect(page.getByTestId('coverage-deep-scan')).toBeVisible();
 
   await page.goto('/#/media');
   await expect(page.getByTestId('media-not-scanned')).toBeVisible();
@@ -295,9 +304,9 @@ test('the deep scan shows coverage, the storage explorer and coverage details', 
   await expect(page.getByTestId('coverage-mode')).toHaveText('Deep storage scan');
   // Discovered is a measurement of storage, never "the whole disk"; the rest is unresolved.
   await expect(page.getByTestId('coverage-discovered')).toContainText(' of ');
-  await expect(page.getByTestId('coverage-unresolved')).toBeVisible();
   await expect(page.getByTestId('disk-bar')).toHaveAttribute('data-mode', 'inventory');
-  await page.getByTestId('coverage-explore').click();
+  await page.goto('/#/explorer');
+  await page.getByRole('tab', { name: 'All storage' }).click();
   const inv = page.getByTestId('inventory-explorer');
   await expect(inv).toBeVisible();
   await expect(inv.getByTestId('inv-categories').locator('li').first()).toBeVisible();
@@ -308,5 +317,7 @@ test('the deep scan shows coverage, the storage explorer and coverage details', 
   await page.goto('/#/scan');
   await expect(page.getByTestId('coverage-details')).toBeVisible();
   await expect(page.getByTestId('coverage-roots')).toContainText('scanned');
+  // The unattributed storage moved from the Overview to the Scan page details.
+  await expect(page.getByTestId('coverage-unresolved')).toBeVisible();
   await page.context().close();
 });

@@ -13,7 +13,7 @@ import {
   RISKS,
   sizeLabel,
 } from '../format';
-import { Empty, RiskBadge, SearchField, ToolbarSelect, ViewToggle } from '../components/ui';
+import { Empty, RiskBadge, SearchField, ToolbarSelect, Tip, ViewToggle } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { FileBrowser } from '../components/FileBrowser';
 import { InventoryExplorer } from '../components/InventoryExplorer';
@@ -72,13 +72,15 @@ export function Explorer({ go }: { go: (p: string) => void }) {
             {t('explorer.files')}
           </button>
         </div>
-        <p className="muted text-sm">
-          {tab === 'files'
-            ? t('explorer.filesDesc')
-            : tab === 'storage'
-              ? t('explorer.storageDesc')
-              : t('explorer.candidatesDesc')}
-        </p>
+        <Tip
+          text={
+            tab === 'files'
+              ? t('explorer.filesDesc')
+              : tab === 'storage'
+                ? t('explorer.storageDesc')
+                : t('explorer.candidatesDesc')
+          }
+        />
       </div>
       <div id="panel-explorer" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === 'storage' ? (
@@ -175,7 +177,6 @@ function CandidatesView({
       />
     );
 
-  const selectedInView = rows.filter((r) => selection.has(r.id)).length;
   // Category rail: every developer category that has items, with size and count.
   const dev = scan.candidates.filter((c) => !c.personalData);
   const catStats = DEVELOPER_CATEGORIES.map((c) => {
@@ -334,9 +335,6 @@ function CandidatesView({
 
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <SelectionControls candidates={scan?.candidates ?? []} />
-          <span className="muted text-xs">
-            {t('explorer.selectedInView', { n: selectedInView })}
-          </span>
           <span className="ms-auto flex flex-wrap gap-1">
             <button
               className="btn btn-sm btn-ghost"

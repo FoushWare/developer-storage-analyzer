@@ -11,7 +11,7 @@ import { useT, type MessageKey } from '../i18n';
 import { scanStatusLabel } from '../serverText';
 import { scannerText } from '../i18n/scanners';
 import { ScanCoverage } from '../components/ScanSummary';
-import { CoverageDetails } from '../components/StorageCoverage';
+import { CoverageDetails, SizeDefinitions } from '../components/StorageCoverage';
 import { LaunchScope } from '../components/LaunchScope';
 
 const MODES: Array<{ id: ScanMode; title: MessageKey; desc: MessageKey; icon: IconName }> = [
@@ -277,29 +277,35 @@ export function Scan({ go }: { go: (p: string) => void }) {
                 </div>
               }
             >
-              <fieldset
-                className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3"
-                disabled={running}
+              <Disclosure
+                summary={t('scanPage.chooseCategories')}
+                defaultOpen={!allCats}
+                testId="scan-categories-list"
               >
-                <legend className="sr-only">{t('col.category')}</legend>
-                {PICKABLE.map((c) => {
-                  const off = !available.includes(c);
-                  return (
-                    <label key={c} className="check-tile" data-off={off || undefined}>
-                      <input
-                        type="checkbox"
-                        disabled={off || running}
-                        checked={!off && cats.includes(c)}
-                        onChange={(e) =>
-                          setCats(e.target.checked ? [...cats, c] : cats.filter((x) => x !== c))
-                        }
-                      />
-                      <span className="min-w-0 flex-1 truncate">{CATEGORY_LABELS[c]}</span>
-                      {off && <span className="subtle text-xs">{t('scanPage.noneEnabled')}</span>}
-                    </label>
-                  );
-                })}
-              </fieldset>
+                <fieldset
+                  className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3"
+                  disabled={running}
+                >
+                  <legend className="sr-only">{t('col.category')}</legend>
+                  {PICKABLE.map((c) => {
+                    const off = !available.includes(c);
+                    return (
+                      <label key={c} className="check-tile" data-off={off || undefined}>
+                        <input
+                          type="checkbox"
+                          disabled={off || running}
+                          checked={!off && cats.includes(c)}
+                          onChange={(e) =>
+                            setCats(e.target.checked ? [...cats, c] : cats.filter((x) => x !== c))
+                          }
+                        />
+                        <span className="min-w-0 flex-1 truncate">{CATEGORY_LABELS[c]}</span>
+                        {off && <span className="subtle text-xs">{t('scanPage.noneEnabled')}</span>}
+                      </label>
+                    );
+                  })}
+                </fieldset>
+              </Disclosure>
               {effective.length === 0 && (
                 <p className="mt-2 text-xs" style={{ color: 'var(--warning-ink)' }} role="status">
                   {t('scanPage.needCategory')}
@@ -586,6 +592,7 @@ function ScanReport({
       )}
       <ScanCoverage scan={scan} go={go} onChooseFolders={onChooseFolders} />
       <CoverageDetails scan={scan} />
+      <SizeDefinitions />
       <div className="flex flex-col gap-1.5 border-t pt-3" style={{ borderColor: 'var(--hair)' }}>
         <LaunchScope />
         <p className="muted text-xs" data-testid="scan-stats">
