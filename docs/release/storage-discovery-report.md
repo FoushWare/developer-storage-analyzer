@@ -142,20 +142,36 @@ uncertain / unknown. Extended Storage Access (off by default) decides only what 
 try; a read-only check opens protected folders without listing them, and the switch
 shows "on" only when that check confirms access.
 
+Mac check of 9b18064 (2026-12-15, warm cache, default 16 threads, swap unchanged at 964 MB):
+
+| Run          | Wall s | Peak RSS MB | CPU s | Discovered GB | Of used | Files     | Unscanned                                                    |
+| ------------ | ------ | ----------- | ----- | ------------- | ------- | --------- | ------------------------------------------------------------ |
+| Deep scan #1 | 18.8   | 196         | 58.0  | 96.43         | 41.4%   | 1,315,744 | needs extended access 16, denied 35, app data 2              |
+| Deep scan #2 | 18.4   | 210         | 56.1  | 96.44         | 41.4%   | 1,315,749 | same                                                         |
+| Full disk    | 32.1   | 236         | 95.8  | 165.88        | 71.3%   | 2,321,202 | other FS 3, denied 253, needs extended access 17, app data 2 |
+
+Totals match d061d2c (96.44 / 165.87 GB): the new default-off Extended Storage Access
+only renames the reason for the protected folders, it does not lose coverage. Full disk
+profile: 238,272 directory reads (46.9 s busy), 2,573,786 lstat calls (792.5 s busy);
+the top areas are home folders, shared project folders and /opt/homebrew.
+
 ## 6. Tests
 
 Linux: unit 419 passed + 4 skipped, E2E 58/58, pack 15/15, release package check 36
 files. Mac (d061d2c): unit 422/422, E2E 58/58, pack 16/16, tarball sha256 identical to
 Linux (4f172551…6468), acceptance 65 passed / 0 failed and isolation 71 / 0 (real npm and
 Homebrew caches unchanged), warnings only for Trash without Full Disk Access and port 4874
-in use. Bench (synthetic, Linux): 360k files 7.6–7.7 s, 106–117 MB.
+in use. Mac (9b18064): unit 430/430, E2E 63/63, pack 16/16, tarball sha256 identical to
+Linux (4f2838b0…06ed, 1,675,681 bytes), release check 36 files, acceptance 65 / 0 and
+isolation 71 / 0 with the same two warnings. Linux (9b18064): unit 425 + 5 skipped, E2E
+63/63, pack 15/15. Bench (synthetic, Linux): 360k files 7.6–7.7 s, 106–117 MB.
 
 ## 7. Known limitations
 
 - Trash and other TCC-protected folders need Full Disk Access for the host app
   (Terminal, iTerm, VS Code, …); the dashboard names the host and links to the
   setting. No elevation is ever requested.
-- Full disk analysis took 44 min once on a cold cache under memory pressure; 33–52 s warm.
+- Full disk analysis took 44 min once on a cold cache under memory pressure; 32–34 s warm (confirmed again at 9b18064).
 - Other APFS volumes and snapshots are shown as used but not walked.
 - Containers / Group Containers are opt-in (Settings).
 - Category "other" is still large (103 GB of the walk by file type); more rules
