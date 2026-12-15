@@ -166,6 +166,14 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 
 - **Stable release 0.4.0 (2026-12-14):** the maintainer accepted the redesigned UX on the Mac and approved releasing it as stable **0.4.0** under `latest` (no further beta). Version `0.4.0`, `publishConfig.tag` `latest`, changelog and [release notes](release/v0.4.0-notes.md) finalized. README rebuilt around 18 new screenshots of the final build (EN/AR, dark/light, synthetic fixture, `SHOTS_PHASE=readme` in `scripts/ux-shots`, simulated Spotlight for the demo apps); all older README images removed. The release workflow now marks a stable GitHub release as Latest explicitly. After this release the project is in **maintenance mode**: bug fixes, security, performance, compatibility and user feedback only.
 
+## Comprehensive storage discovery (milestone 11, label `storage-discovery`)
+
+- Branch `claude/project-thread-ixen8m`, draft PR #131. Issues #123–#130, #65. Not merged, not released.
+- Root cause and real-Mac reconciliation: `docs/release/storage-discovery-report.md`; design `docs/architecture/storage-accounting.md`.
+- Version 0.5.0-beta.1 candidate (not published). Mac (9b18064, warm cache): deep 18.4–18.8 s, 196–210 MB, 96.44 GB; full disk 32.1 s, 236 MB, 165.88 GB of 231.9 GB used (0.4.0: 11.70 GB).
+- 2026-12-15 simplicity pass (maintainer review): disk card with compact coverage, three KPIs, "Where is your storage going?" map, details on the Scan page, shorter EN/AR copy. Linux: unit 425 + 5 skipped, E2E 63/63, pack 15/15, release check 36 files. Before/after shots in project files (`reports/storage-discovery/simplify`).
+- 2026-12-15 21:55Z: maintainer approved the 0.5.0 stable release (latest). Version 0.5.0, README rebuilt with 20 new screenshots (EN/AR, dark/light, synthetic), release notes `docs/release/v0.5.0-notes.md`.
+
 ## Decisions log
 
 | Date       | Decision                                                                              | Reason                                                                    |

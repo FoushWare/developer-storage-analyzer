@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { Candidate, ScanResult } from '@dsa/contracts';
+import { storageAccounting, type Candidate, type ScanResult } from '@dsa/contracts';
 import { MEDIA_KINDS, type MediaKind } from '@dsa/contracts/media';
 import { useStore } from '../store';
 import { useT } from '../i18n';
@@ -44,6 +44,12 @@ export function MediaOverview({
       .sort((a, b) => b.bytes - a.bytes);
   }, [media]);
   const total = kinds.reduce((a, k) => a + k.bytes, 0);
+  // Deep scans: all media and personal files measured, the same figure as the KPI.
+  const measured = useMemo(() => {
+    if (!scan.inventory) return null;
+    const a = storageAccounting(scan);
+    return a.byGroup.media + a.byGroup.personal;
+  }, [scan]);
   const largest = useMemo(
     () => [...media].sort((a, b) => sizeOf(b) - sizeOf(a)).slice(0, 5),
     [media],
@@ -83,9 +89,17 @@ export function MediaOverview({
             <h2 id="media-h" className="t-section">
               {t('summary.media')}
             </h2>
-            <p className="muted tabular text-xs">
+            {measured !== null && (
+              <p className="tabular text-sm" data-testid="media-measured">
+                {t('overview.mediaMeasured', { size: bytes(measured) })}
+              </p>
+            )}
+            <p className="muted tabular text-xs" data-testid="media-listed">
               {media.length
-                ? t('overview.mediaFound', { count: media.length, size: bytes(total) })
+                ? t(measured !== null ? 'overview.mediaListed' : 'overview.mediaFound', {
+                    count: media.length,
+                    size: bytes(total),
+                  })
                 : t('overview.mediaNone')}
             </p>
           </div>

@@ -1,5 +1,6 @@
 import type {
   Approval,
+  StorageAccessStatus,
   AutoScanStatus,
   CleanupPlan,
   ExecutionReport,
@@ -83,6 +84,8 @@ export const api = {
     request<RootCheckResult>('POST', '/api/settings/check-roots', { roots }),
   scanners: () => request<ScannerInfo[]>('GET', '/api/scanners'),
   disk: () => request<DiskUsage | null>('GET', '/api/disk'),
+  /** Read-only Extended Storage Access check (macOS). */
+  access: () => request<StorageAccessStatus>('GET', '/api/access'),
   autoScan: () => request<AutoScanStatus>('POST', '/api/scans/auto', {}),
   launchRoots: () => request<{ roots: string[] }>('GET', '/api/scans/launch-roots'),
   defaultRoots: () => request<{ roots: string[] }>('GET', '/api/scans/default-roots'),

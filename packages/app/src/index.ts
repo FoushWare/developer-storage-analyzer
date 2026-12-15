@@ -30,6 +30,7 @@ import {
   type ScanRequest,
   ScanResult,
   Settings,
+  type StorageAccessStatus,
   type SettingsPatch,
 } from '@dsa/contracts';
 import { createPlan, executePlan, moveToTrash, PLAN_TTL_MS } from '@dsa/cleanup';
@@ -424,6 +425,124 @@ export class App {
     );
   }
 
+  /**
+   * What the storage inventory walks. Deep scan: the home folder plus extra inventory
+   * roots. Full disk analysis: the startup data volume (on macOS /System/Volumes/Data,
+   * shown with its usual paths such as /Users and /Applications), plus extra roots.
+   * Other apps' data containers are skipped unless the user opted in.
+   */
+  async inventoryScope(
+    settings: Settings,
+    mode: 'full' | 'disk',
+  ): Promise<NonNullable<Parameters<typeof runScan>[0]['inventory']>> {
+    const home = this.platform.homeDir;
+    const extra: string[] = [];
+    for (const r of settings.inventoryRoots) {
+      try {
+        extra.push(this.resolveSettingsPath(r));
+      } catch {
+        /* invalid saved entry: ignored, Settings reports it */
+      }
+    }
+    const isolated = this.platform.isolatedHome;
+    let roots: string[];
+    let displayPath: ((p: string) => string) | undefined;
+    if (mode === 'disk' && !isolated) {
+      if (this.platform.platform === 'darwin') {
+        const data = '/System/Volumes/Data';
+        roots = [data];
+        displayPath = (p) =>
+          p === data ? '/' : p.startsWith(data + '/') ? p.slice(data.length) : p;
+      } else roots = ['/'];
+    } else roots = [home];
+    const protectedFolders = settings.inventoryIncludeAppContainers
+      ? []
+      : ['Library/Containers', 'Library/Group Containers'].map((f) =>
+          roots[0] === '/System/Volumes/Data'
+            ? path.join('/System/Volumes/Data', home, f)
+            : path.join(home, f),
+        );
+    // Extended Storage Access off (default): locations macOS protects with Full Disk
+    // Access are not tried and are reported as needing extended access.
+    const onData = roots[0] === '/System/Volumes/Data';
+    const extendedAccessFolders =
+      this.platform.platform === 'darwin' && !settings.extendedStorageAccess
+        ? [
+            ...FULL_DISK_ACCESS_HOME.map((f) =>
+              onData ? path.join('/System/Volumes/Data', home, f) : path.join(home, f),
+            ),
+            ...(onData
+              ? FULL_DISK_ACCESS_SYSTEM.map((f) => path.join('/System/Volumes/Data', f))
+              : []),
+          ]
+        : [];
+    const exclusions = settings.exclusions.flatMap((e) => {
+      try {
+        const abs = this.resolveSettingsPath(e);
+        return roots[0] === '/System/Volumes/Data' ? [abs, path.join(roots[0], abs)] : [abs];
+      } catch {
+        return [];
+      }
+    });
+    const mapped =
+      roots[0] === '/System/Volumes/Data'
+        ? extra.map((r) => (r.startsWith('/Volumes/') ? r : path.join(roots[0]!, r)))
+        : extra;
+    return {
+      roots: [...roots, ...mapped],
+      exclusions,
+      protectedFolders,
+      extendedAccessFolders,
+      displayPath,
+      permissionHost: permissionHost(process.env),
+      // Performance diagnostics: DSA_INVENTORY_PROFILE=<file> writes call timings there
+      // after the scan (local only).
+      profile: process.env.DSA_INVENTORY_PROFILE ? { areaDepth: 3 } : undefined,
+    };
+  }
+
+  /**
+   * Extended Storage Access check (read-only): opens a few folders macOS protects with Full
+   * Disk Access, closes them again without listing them, and reports what is readable.
+   * Nothing is requested from macOS and nothing is changed.
+   */
+  async checkStorageAccess(): Promise<StorageAccessStatus> {
+    const settings = await this.getSettings();
+    const host = permissionHostInfo(process.env);
+    const checkedAt = this.now().toISOString();
+    if (this.platform.platform !== 'darwin')
+      return {
+        supported: false,
+        access: 'unsupported',
+        probes: [],
+        enabled: settings.extendedStorageAccess,
+        host,
+        checkedAt,
+      };
+    const probes: StorageAccessStatus['probes'] = [];
+    for (const [id, rel] of ACCESS_PROBES) {
+      const p = path.join(this.platform.homeDir, rel);
+      let status: 'accessible' | 'denied' | 'missing';
+      try {
+        const dir = await fs.opendir(p);
+        await dir.close();
+        status = 'accessible';
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException).code;
+        status = code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'denied';
+      }
+      probes.push({ id, status });
+    }
+    return {
+      supported: true,
+      access: accessFromProbes(probes),
+      probes,
+      enabled: settings.extendedStorageAccess,
+      host,
+      checkedAt,
+    };
+  }
+
   /** Standard media folders that exist, for the scan-mode picker. */
   async mediaFolderSuggestions(): Promise<string[]> {
     const out: string[] = [];
@@ -557,7 +676,7 @@ export class App {
        * Launch scan: exactly these roots (may be empty: caches only) and no opt-in scanners,
        * except the media scanner over the saved media locations when `media` is set.
        */
-      launch?: { roots: string[]; media?: boolean };
+      launch?: { roots: string[]; media?: boolean; disk?: boolean };
     } = {},
   ): Promise<{ scanId: string; done: Promise<ScanResult> }> {
     if (this.active || this.starting)
@@ -656,11 +775,17 @@ export class App {
     opts: {
       signal?: AbortSignal;
       onEvent?: (e: ScanEvent) => void;
-      launch?: { roots: string[]; media?: boolean };
+      launch?: { roots: string[]; media?: boolean; disk?: boolean };
     },
   ): Promise<{ scanId: string; done: Promise<ScanResult> }> {
     const settings = await this.getSettings();
-    const mode = opts.launch ? (opts.launch.media ? 'full' : 'developer') : (req.mode ?? null);
+    const mode = opts.launch
+      ? opts.launch.disk
+        ? 'disk'
+        : opts.launch.media
+          ? 'full'
+          : 'developer'
+      : (req.mode ?? null);
     // Media & Personal scans list only the media locations: no project discovery.
     const roots =
       mode === 'media'
@@ -673,6 +798,7 @@ export class App {
     const wantsMedia =
       mode === 'media' ||
       mode === 'full' ||
+      mode === 'disk' ||
       (mode === null && settings.enabledScanners.includes('large-files')) ||
       Boolean(req.scanners?.includes('large-files'));
     const media = wantsMedia
@@ -682,14 +808,16 @@ export class App {
         }
       : undefined;
     const enabledScanners = opts.launch
-      ? opts.launch.media
+      ? opts.launch.media || opts.launch.disk
         ? ['large-files']
         : []
       : mode === 'developer'
         ? settings.enabledScanners.filter((id) => !PERSONAL_SCANNERS.includes(id))
-        : mode === 'full'
+        : mode === 'full' || mode === 'disk'
           ? [...new Set([...settings.enabledScanners, 'large-files'])]
           : settings.enabledScanners;
+    const inventory =
+      mode === 'full' || mode === 'disk' ? await this.inventoryScope(settings, mode) : undefined;
     const scannerIds =
       mode === 'media' && !req.scanners?.length
         ? PERSONAL_SCANNERS.filter(
@@ -720,6 +848,7 @@ export class App {
       media,
       mediaExclusions: settings.exclusions,
       mode,
+      inventory,
       concurrency: settings.concurrency,
       signal: controller.signal,
       onEvent: (e) => {
@@ -744,6 +873,24 @@ export class App {
           result.warningCount = result.warnings.length;
         }
         this.lastScan = result;
+        const profileFile = process.env.DSA_INVENTORY_PROFILE;
+        if (profileFile && inventory?.profile)
+          await fs
+            .writeFile(
+              profileFile,
+              JSON.stringify(
+                {
+                  mode,
+                  threadpool: process.env.UV_THREADPOOL_SIZE ?? '4',
+                  durationMs: result.durationMs,
+                  inventoryMs: result.inventory?.durationMs ?? null,
+                  ...inventory.profile,
+                },
+                null,
+                1,
+              ),
+            )
+            .catch(() => undefined);
         await this.lastScanStore.save(result).catch(() => undefined);
         await this.recordScan(result, settings).catch(() => undefined);
         return result;
@@ -1020,12 +1167,24 @@ export class App {
     }
   }
 
+  /** Folders and files listed by the latest scan's storage inventory (read-only reveal). */
+  private isStorageInventoryPath(p: string): boolean {
+    const inv = this.lastScan?.inventory;
+    if (!inv) return false;
+    return (
+      inv.directories.some((d) => d.path === p) ||
+      inv.largestFiles.some((f) => f.path === p) ||
+      inv.unscanned.some((u) => u.path === p)
+    );
+  }
+
   /** Reveal in Finder is allowed for scan results, inventoried apps, duplicate results and anything the explorer may list. */
   async isRevealablePath(p: string): Promise<boolean> {
     return (
       (await this.isKnownCandidatePath(p)) ||
       Boolean(this.inventory?.apps.some((a) => a.path === p)) ||
       Boolean(this.duplicates?.groups.some((g) => g.files.some((f) => f.path === p))) ||
+      this.isStorageInventoryPath(p) ||
       isBrowsablePath(p, await this.browseDeps())
     );
   }
@@ -1225,3 +1384,112 @@ export class App {
 }
 
 export { BROWSE_MAX_ENTRIES } from './browse.ts';
+
+/**
+ * The app macOS asks about for Full Disk Access: the terminal or editor the analyzer runs
+ * in (TERM_PROGRAM), or null when it cannot be told.
+ */
+/**
+ * Home folders macOS protects with Full Disk Access (TCC). Listing them without that
+ * permission fails silently (no prompt). Desktop, Documents and Downloads are not here:
+ * they have their own one-time prompt and are part of every deep scan.
+ */
+export const FULL_DISK_ACCESS_HOME: readonly string[] = [
+  '.Trash',
+  'Library/Mail',
+  'Library/Messages',
+  'Library/Safari',
+  'Library/Cookies',
+  'Library/HomeKit',
+  'Library/IdentityServices',
+  'Library/Suggestions',
+  'Library/PersonalizationPortrait',
+  'Library/Metadata/CoreSpotlight',
+  'Library/Calendars',
+  'Library/Application Support/AddressBook',
+  'Library/Application Support/CallHistoryDB',
+  'Library/Application Support/CallHistoryTransactions',
+  'Library/Application Support/Knowledge',
+  'Library/Application Support/com.apple.TCC',
+];
+/** System locations protected the same way (full disk analysis only). */
+export const FULL_DISK_ACCESS_SYSTEM: readonly string[] = [
+  '/Library/Application Support/com.apple.TCC',
+];
+
+/** Protected locations the access check opens (never listed): id → home-relative path. */
+const ACCESS_PROBES: ReadonlyArray<readonly [string, string]> = [
+  ['trash', '.Trash'],
+  ['mail', 'Library/Mail'],
+  ['messages', 'Library/Messages'],
+  ['safari', 'Library/Safari'],
+  ['tcc', 'Library/Application Support/com.apple.TCC'],
+];
+
+/** Summarise probe results: every existing location readable, some, none, or nothing to try. */
+export function accessFromProbes(
+  probes: ReadonlyArray<{ status: 'accessible' | 'denied' | 'missing' }>,
+): 'granted' | 'partial' | 'denied' | 'unknown' {
+  const tried = probes.filter((p) => p.status !== 'missing');
+  if (!tried.length) return 'unknown';
+  const ok = tried.filter((p) => p.status === 'accessible').length;
+  return ok === tried.length ? 'granted' : ok === 0 ? 'denied' : 'partial';
+}
+
+const TERM_PROGRAMS: Record<string, string> = {
+  Apple_Terminal: 'Terminal',
+  'iTerm.app': 'iTerm',
+  vscode: 'Visual Studio Code',
+  WarpTerminal: 'Warp',
+  ghostty: 'Ghostty',
+  WezTerm: 'WezTerm',
+  Hyper: 'Hyper',
+  Tabby: 'Tabby',
+};
+const BUNDLES: Record<string, string> = {
+  'com.apple.Terminal': 'Terminal',
+  'com.googlecode.iterm2': 'iTerm',
+  'com.microsoft.VSCode': 'Visual Studio Code',
+  'com.microsoft.VSCodeInsiders': 'Visual Studio Code - Insiders',
+  'com.todesktop.230313mzl4w4u92': 'Cursor',
+  'com.exafunction.windsurf': 'Windsurf',
+  'dev.zed.Zed': 'Zed',
+  'dev.warp.Warp-Stable': 'Warp',
+  'com.mitchellh.ghostty': 'Ghostty',
+  'com.github.wez.wezterm': 'WezTerm',
+  'co.zeit.hyper': 'Hyper',
+  'com.jetbrains.intellij': 'IntelliJ IDEA',
+  'com.jetbrains.WebStorm': 'WebStorm',
+  'com.anthropic.claudefordesktop': 'Claude',
+};
+
+/**
+ * The app macOS asks about Full Disk Access for this process: the app that started the
+ * analyzer (Terminal, iTerm, an editor's terminal, Claude, …), never assumed. Two signals:
+ * TERM_PROGRAM (set by terminals) and __CFBundleIdentifier (set by macOS for the app that
+ * launched the shell). One signal, or two that agree: likely. Two that disagree (for example
+ * a terminal multiplexer or an app started from another app): uncertain.
+ */
+export function permissionHostInfo(env: NodeJS.ProcessEnv): {
+  name: string | null;
+  confidence: 'likely' | 'uncertain' | 'unknown';
+  alternatives: string[];
+} {
+  const tp = env.TERM_PROGRAM;
+  const id = env.__CFBundleIdentifier;
+  const fromBundle = id ? (BUNDLES[id] ?? id) : null;
+  let fromTerm = tp ? (TERM_PROGRAMS[tp] ?? (tp === 'tmux' || tp === 'screen' ? null : tp)) : null;
+  // Editors built on VS Code also report TERM_PROGRAM=vscode: the bundle tells which one.
+  if (tp === 'vscode' && fromBundle && fromBundle !== 'Visual Studio Code') fromTerm = fromBundle;
+  if (tp === 'vscode' && !fromBundle && env.CURSOR_TRACE_ID) fromTerm = 'Cursor';
+  if (fromTerm && fromBundle && fromTerm !== fromBundle)
+    return { name: fromBundle, confidence: 'uncertain', alternatives: [fromTerm] };
+  const name = fromBundle ?? fromTerm;
+  if (!name) return { name: null, confidence: 'unknown', alternatives: [] };
+  return { name, confidence: 'likely', alternatives: [] };
+}
+
+/** The host app's name, when it can be told (recorded on scan results). */
+export function permissionHost(env: NodeJS.ProcessEnv): string | null {
+  return permissionHostInfo(env).name;
+}

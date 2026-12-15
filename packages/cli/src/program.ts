@@ -142,10 +142,10 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
       .option('--scanner <id>', 'limit to a scanner id (repeatable)', collect)
       .option(
         '--mode <mode>',
-        'developer (projects, caches, tools), media (opt-in: personal media and large files in your media locations) or full (both)',
+        'developer (quick: projects, caches, tools), media (personal media and large files in your media locations), full (deep user storage: developer + media + every accessible file in your home folder) or disk (full disk analysis: also accessible storage outside your home folder)',
         (v: string) => {
-          if (!['developer', 'media', 'full'].includes(v))
-            throw new InvalidArgumentError('Choose developer, media or full');
+          if (!['developer', 'media', 'full', 'disk'].includes(v))
+            throw new InvalidArgumentError('Choose developer, media, full or disk');
           return v;
         },
       )
@@ -510,7 +510,7 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
     path?: string[];
     category?: Category[];
     scanner?: string[];
-    mode?: 'developer' | 'media' | 'full';
+    mode?: 'developer' | 'media' | 'full' | 'disk';
     progress?: boolean;
     json?: boolean;
   }): Promise<ScanResult> {

@@ -68,7 +68,7 @@ test('runs a scan with live progress and shows real fixture results', async ({ p
   await expect(page.getByRole('cell', { name: 'Node.js project artifacts' })).toBeVisible();
   await shot(page, 'scan');
   await page.goto('/#/overview');
-  await expect(page.getByTestId('kpi-reclaimable')).toContainText('Est. reclaimable');
+  await expect(page.getByTestId('kpi-reclaimable')).toContainText('Potential savings');
   await expect(page.getByTestId('recommended-summary')).toBeVisible();
   await expect(
     page.getByTestId('largest-consumers').getByText('Hugging Face model org/tiny-model'),
@@ -172,6 +172,8 @@ test('advanced discovery shows evidence scores and protects personal data', asyn
   await expect(page.getByRole('checkbox', { name: /Browser caches/ })).not.toBeChecked();
   // On Scan, a category whose scanners are all off is never shown as selected.
   await page.goto('/#/scan');
+  // All categories ticked: the list is folded away until asked for.
+  await page.getByTestId('scan-categories').getByText('Choose categories').click();
   const off = page.getByTestId('scan-categories').getByRole('checkbox', { name: /Browser caches/ });
   await expect(off).toBeDisabled();
   await expect(off).not.toBeChecked();
@@ -186,7 +188,7 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   const dmg = path.join(env().home, 'Downloads', 'Installer.dmg');
   // A developer-only scan (still offered on the Scan page and in the Rescan menu).
   await page.goto('/#/scan');
-  await page.getByRole('radio', { name: /^Developer/ }).check();
+  await page.getByRole('radio', { name: /^Quick developer scan/ }).check();
   await page.getByTestId('start-scan').click();
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
   await waitScanIdle(page);
@@ -218,8 +220,8 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
   await waitScanIdle(page);
   await page.goto('/#/overview');
-  // Media is part of the Overview: KPI and breakdown by type.
-  await expect(page.getByTestId('kpi-media')).toContainText('large file');
+  // Media is part of the Overview: breakdown by type.
+  await expect(page.getByTestId('media-overview')).toContainText('large file');
   await expect(page.getByTestId('media-overview').locator('[data-kind="installer"]')).toBeVisible();
   await page.goto('/#/explorer');
   await page.getByLabel('Search', { exact: true }).fill('Installer.dmg');
@@ -263,7 +265,7 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByText('Settings saved.')).toBeVisible();
   await page.goto('/#/scan');
-  await page.getByRole('radio', { name: /^Developer/ }).check();
+  await page.getByRole('radio', { name: /^Quick developer scan/ }).check();
   await page.getByTestId('start-scan').click();
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
   await waitScanIdle(page);
@@ -368,7 +370,7 @@ test('media page: kinds, filters, preview, duplicates and selection that persist
 
   // Back to a developer scan for the following tests.
   await page.goto('/#/scan');
-  await page.getByRole('radio', { name: /^Developer/ }).check();
+  await page.getByRole('radio', { name: /^Quick developer scan/ }).check();
   await page.getByTestId('start-scan').click();
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
   await waitScanIdle(page);

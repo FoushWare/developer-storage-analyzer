@@ -3,8 +3,11 @@ import type { ScanMode } from '@dsa/contracts';
 import { useStore } from '../store';
 import { useT, type MessageKey } from '../i18n';
 import { Icon } from './Icon';
+import { duration } from '../format';
 
 const MODES: ScanMode[] = ['full', 'developer', 'media'];
+/** Full disk analysis is an explicit advanced action: it can take a long time. */
+const ADVANCED: ScanMode[] = ['disk'];
 
 /**
  * Rescan: the button repeats the full storage scan (developer storage plus media); the menu
@@ -12,7 +15,9 @@ const MODES: ScanMode[] = ['full', 'developer', 'media'];
  */
 export function RescanMenu({ go }: { go: (p: string) => void }) {
   const t = useT();
-  const { rescan, live } = useStore();
+  const { rescan, live, scan } = useStore();
+  const lastDisk =
+    scan?.mode === 'disk' && scan.status === 'completed' ? duration(scan.durationMs) : null;
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -80,19 +85,36 @@ export function RescanMenu({ go }: { go: (p: string) => void }) {
           style={{ boxShadow: 'var(--shadow-2)' }}
           data-testid="rescan-menu"
         >
-          {MODES.map((m) => (
-            <button
-              key={m}
-              role="menuitem"
-              className="rounded-md px-3 py-2 text-start hover:bg-[var(--surface-2)] focus:bg-[var(--surface-2)]"
-              onClick={() => {
-                setOpen(false);
-                void rescan(m);
-              }}
-            >
-              <span className="block text-sm font-semibold">{t(`rescan.${m}` as MessageKey)}</span>
-              <span className="muted block text-xs">{t(`rescan.${m}Desc` as MessageKey)}</span>
-            </button>
+          {[...MODES, ...ADVANCED].map((m) => (
+            <div key={m} className="flex flex-col">
+              {m === ADVANCED[0] && (
+                <div
+                  className="muted mt-1 border-t px-3 pt-2 text-xs font-semibold uppercase"
+                  style={{ borderColor: 'var(--hair)' }}
+                  role="presentation"
+                >
+                  {t('rescan.advanced')}
+                </div>
+              )}
+              <button
+                role="menuitem"
+                className="rounded-md px-3 py-2 text-start hover:bg-[var(--surface-2)] focus:bg-[var(--surface-2)]"
+                onClick={() => {
+                  setOpen(false);
+                  void rescan(m);
+                }}
+              >
+                <span className="block text-sm font-semibold">
+                  {t(`rescan.${m}` as MessageKey)}
+                </span>
+                <span className="muted block text-xs">{t(`rescan.${m}Desc` as MessageKey)}</span>
+                {m === 'disk' && lastDisk && (
+                  <span className="muted block text-xs" data-testid="rescan-disk-last">
+                    {t('rescan.diskLast', { duration: lastDisk })}
+                  </span>
+                )}
+              </button>
+            </div>
           ))}
           <button
             role="menuitem"

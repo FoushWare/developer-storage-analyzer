@@ -6,6 +6,7 @@ import { api } from '../api';
 import { useStore } from '../store';
 import { tildify } from '../format';
 import { Modal, Notice } from '../components/ui';
+import { ExtendedAccessControl } from '../components/ExtendedAccess';
 import { LanguageSwitch, ltr, useT, type MessageKey } from '../i18n';
 import { scannerText } from '../i18n/scanners';
 
@@ -142,6 +143,7 @@ export function SettingsPage() {
   const [draft, setDraft] = useState<Settings | null>(settings);
   const [roots, setRoots] = useState('');
   const [excl, setExcl] = useState('');
+  const [invRoots, setInvRoots] = useState('');
   const [status, setStatus] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [check, setCheck] = useState<RootCheckResult | null>(null);
   const [consent, setConsent] = useState<{ open: boolean; agreed: boolean }>({
@@ -154,15 +156,18 @@ export function SettingsPage() {
   const [leaving, setLeaving] = useState<string | null>(null);
   const initialRoots = settings?.scanRoots.map((r) => tildify(r, home)).join('\n') ?? '';
   const initialExcl = settings?.exclusions.map((r) => tildify(r, home)).join('\n') ?? '';
+  const initialInv = settings?.inventoryRoots.map((r) => tildify(r, home)).join('\n') ?? '';
   const dirty =
     Boolean(draft && settings) &&
     (JSON.stringify(draft) !== JSON.stringify(settings) ||
       roots !== initialRoots ||
-      excl !== initialExcl);
+      excl !== initialExcl ||
+      invRoots !== initialInv);
   const discard = () => {
     setDraft(settings);
     setRoots(initialRoots);
     setExcl(initialExcl);
+    setInvRoots(initialInv);
     if (settings) setTheme(settings.theme);
     setStatus(null);
   };
@@ -202,6 +207,7 @@ export function SettingsPage() {
     setDraft(settings);
     setRoots(settings?.scanRoots.map((r) => tildify(r, home)).join('\n') ?? '');
     setExcl(settings?.exclusions.map((r) => tildify(r, home)).join('\n') ?? '');
+    setInvRoots(settings?.inventoryRoots.map((r) => tildify(r, home)).join('\n') ?? '');
   }, [settings, home]);
   if (!draft) return null;
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setDraft({ ...draft, [k]: v });
@@ -251,9 +257,15 @@ export function SettingsPage() {
 
   const save = async (confirmRoots: boolean) => {
     try {
-      const { schemaVersion: _s, ...rest } = draft;
+      // Extended Storage Access is saved by its own switch (after the access check).
+      const { schemaVersion: _s, extendedStorageAccess: _x, ...rest } = draft;
       await saveSettings(
-        { ...rest, scanRoots: lines(roots), exclusions: lines(excl) },
+        {
+          ...rest,
+          scanRoots: lines(roots),
+          exclusions: lines(excl),
+          inventoryRoots: lines(invRoots),
+        },
         { confirmRoots },
       );
       setTheme(draft.theme);
@@ -404,11 +416,39 @@ export function SettingsPage() {
             label={t('settings.autoScanMedia')}
             desc={t('settings.autoScanMediaDesc')}
           />
+          <Toggle
+            checked={draft.inventoryIncludeAppContainers}
+            onChange={(v) => set('inventoryIncludeAppContainers', v)}
+            label={t('settings.appContainers')}
+            desc={t('settings.appContainersDesc')}
+          />
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="font-medium">{t('settings.inventoryRoots')}</span>
+            <textarea
+              className="input min-h-20 font-mono text-xs"
+              dir="ltr"
+              value={invRoots}
+              onChange={(e) => setInvRoots(e.target.value)}
+              placeholder="/Volumes/Projects"
+              data-testid="inventory-roots"
+            />
+            <span className="muted text-xs">{t('settings.inventoryRootsDesc')}</span>
+          </label>
           {scannerList(scanners.filter((s) => s.optIn))}
           <a className="linklike inline-flex items-center gap-1 text-sm" href="#/scan">
             {t('settings.mediaLocations')}
             <Icon name="arrowRight" size={13} className="rtl:-scale-x-100" />
           </a>
+          {session?.platform === 'darwin' && (
+            <div
+              className="flex flex-col gap-1 border-t pt-3"
+              style={{ borderColor: 'var(--hair)' }}
+              data-testid="settings-extended-access"
+            >
+              <ExtendedAccessControl />
+              <p className="muted text-xs">{t('xa.noteNoBypass')}</p>
+            </div>
+          )}
         </SetSection>
 
         <SetSection id="cleanup" title={t('settings.secCleanup')}>

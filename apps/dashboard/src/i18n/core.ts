@@ -51,7 +51,9 @@ export function translate(locale: Locale, key: MessageKey, vars?: Vars): string 
     const rules = (pluralRules[locale] ??= new Intl.PluralRules(intlLocale(locale)));
     const form = vars.count === 0 && dict[`${key}_zero`] ? 'zero' : rules.select(vars.count);
     msg = dict[`${key}_${form}`] ?? dict[`${key}_other`];
-    if (msg === undefined && locale !== 'en') return translate('en', key, vars);
+    // No plural forms here: use this language's plain message before falling back to English.
+    if (msg === undefined && locale !== 'en' && dict[key] === undefined)
+      return translate('en', key, vars);
   }
   msg ??= dict[key];
   if (msg === undefined) return locale === 'en' ? key : translate('en', key, vars);

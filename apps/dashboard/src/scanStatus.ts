@@ -2,11 +2,18 @@ import type { ScanResult } from '@dsa/contracts';
 import { scanCoverage } from './scanCoverage.ts';
 
 export type ScanState = 'none' | 'running' | 'completed' | 'partial' | 'cancelled' | 'failed';
-export type ScanKind = 'developer' | 'media' | 'full';
+/**
+ * developer: quick developer scan · media: media locations only · mixed: developer + media
+ * without a storage inventory (0.4.0 "full" scans) · full: deep user storage scan ·
+ * disk: full disk analysis.
+ */
+export type ScanKind = 'developer' | 'media' | 'mixed' | 'full' | 'disk';
 
 /** Which kind of scan this was: developer storage, media only, or both. */
 export function scanKind(scan: ScanResult): ScanKind {
-  return scan.mode === 'media' ? 'media' : scanCoverage(scan).mediaScanned ? 'full' : 'developer';
+  if (scan.mode === 'media') return 'media';
+  if (scan.inventory) return scan.mode === 'disk' ? 'disk' : 'full';
+  return scanCoverage(scan).mediaScanned ? 'mixed' : 'developer';
 }
 
 /** The state of a finished scan. A completed scan with unreadable folders is partial. */

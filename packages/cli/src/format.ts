@@ -1,6 +1,7 @@
 import {
   CATEGORY_LABELS,
   redactPath,
+  storageAccounting,
   type Candidate,
   type CleanupPlan,
   type ExecutionReport,
@@ -79,6 +80,7 @@ export function renderScanSummary(r: ScanResult, d: Display, verbose = false): s
       `Disk: ${formatBytes(r.disk.usedBytes)} used of ${formatBytes(r.disk.totalBytes)} · ${formatBytes(r.disk.freeBytes)} available`,
     );
   lines.push(`Roots: ${r.roots.map((x) => showPath(x, d)).join(', ') || '(none)'}`);
+  lines.push(...renderCoverage(r, d));
   lines.push(
     `Found ${s.bold(String(r.totals.candidateCount))} items using ${s.bold(formatBytes(r.totals.allocatedBytes))} on disk · ` +
       `estimated reclaimable ${s.bold(s.green(formatBytes(r.totals.reclaimableBytes)))} · ${r.projects.length} projects`,
@@ -155,6 +157,66 @@ export function renderScanSummary(r: ScanResult, d: Display, verbose = false): s
   lines.push('');
   lines.push(s.dim('Estimated reclaimable space is an estimate. Nothing has been deleted.'));
   return lines.join('\n');
+}
+
+const MODE_LABEL: Record<string, string> = {
+  developer: 'Quick developer scan (targeted: known caches, tools and projects only)',
+  media: 'Media scan (targeted: media locations only)',
+  full: 'Deep user storage scan (every accessible file in your home folder)',
+  disk: 'Full disk analysis (every accessible file on the startup data volume)',
+};
+const REASON_LABEL: Record<string, string> = {
+  'permission-denied': 'permission denied',
+  excluded: 'excluded by you',
+  'app-data-protected': "other apps' data (skipped to avoid a macOS prompt)",
+  'other-filesystem': 'other volume',
+  'system-protected': 'protected by macOS',
+  missing: 'missing',
+  cancelled: 'cancelled',
+};
+
+/** Scan mode, discovered storage, coverage and what was not analysed. */
+export function renderCoverage(r: ScanResult, d: Display): string[] {
+  const s = d.style;
+  const a = storageAccounting(r);
+  const out: string[] = [];
+  out.push(`Scan mode: ${MODE_LABEL[r.mode ?? 'developer'] ?? r.mode}`);
+  const pct = a.discoveryRatio === null ? null : Math.round(a.discoveryRatio * 1000) / 10;
+  if (!a.inventoried) {
+    out.push(
+      s.dim(
+        `Targeted scan: it measured ${formatBytes(a.discoveredBytes)} of cleanup items; it is not a measure of the whole disk. Run --mode full for a deep storage scan.`,
+      ),
+    );
+    return out;
+  }
+  out.push(
+    `Discovered ${s.bold(formatBytes(a.discoveredBytes))}` +
+      (a.discoveredFiles !== null ? ` in ${a.discoveredFiles.toLocaleString('en-US')} files` : '') +
+      (pct !== null ? ` · approx. ${pct}% of used storage` : '') +
+      (a.unresolvedBytes !== null
+        ? ` · ${s.yellow(formatBytes(a.unresolvedBytes))} used but not attributed`
+        : ''),
+  );
+  if (a.trashBytes !== null) out.push(`Trash: ${formatBytes(a.trashBytes)}`);
+  else out.push(s.dim('Trash: not measured (macOS did not allow listing it)'));
+  if (a.notAnalysedTotal) {
+    const parts = Object.entries(a.notAnalysed)
+      .map(([k, n]) => `${n} ${REASON_LABEL[k] ?? k}`)
+      .join(', ');
+    out.push(s.dim(`Folders not analysed (sizes unknown, not estimated): ${parts}`));
+  }
+  out.push('');
+  out.push(s.bold('Where your storage is (each file counted once)'));
+  for (const c of a.byCategory.slice(0, 14))
+    out.push(
+      `  ${pad(c.category, 28)} ${pad(formatBytes(c.allocatedBytes), 10, true)}  ${s.dim(`${c.files.toLocaleString('en-US')} files`)}`,
+    );
+  if (a.extraCandidateBytes)
+    out.push(
+      `  ${pad('items outside the inventory', 28)} ${pad(formatBytes(a.extraCandidateBytes), 10, true)}`,
+    );
+  return out;
 }
 
 export function renderPlan(plan: CleanupPlan, d: Display): string {

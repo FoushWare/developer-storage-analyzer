@@ -227,3 +227,12 @@ describe('scanner texts in Arabic', () => {
     }
   });
 });
+
+describe('plural fallback', () => {
+  it('uses the Arabic message with a count before falling back to English', () => {
+    const s = translate('ar', 'cov.fdaWhy', { count: 51 });
+    expect(s).toContain('51');
+    expect(s).toBe(ar['cov.fdaWhy'].replace('{count}', '51'));
+    expect(translate('ar', 'cov.cloudOnly', { count: 3, size: '1 MB' })).not.toMatch(/cloud/);
+  });
+});

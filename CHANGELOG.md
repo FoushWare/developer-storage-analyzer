@@ -4,6 +4,39 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+
+Comprehensive Storage Discovery & Accuracy (milestone 11, #123–#130), published under the npm `latest` dist-tag. No change to safety rules, risk levels or cleanup. Upgrading from 0.4.0 keeps settings, history and the data folder; the automatic scan becomes the deep storage scan. Release notes: `docs/release/v0.5.0-notes.md`.
+
+### Added
+
+- **Deep storage scan** (`--mode full`, the default automatic scan): besides developer storage and media, a read-only inventory of every accessible file in the home folder, including hidden folders, `~/Library` and the Trash, each file counted once (#124, #125).
+- **Full disk analysis** (`--mode disk`): the deep scan plus accessible storage on the rest of the startup data volume. One filesystem, no administrator rights, protected folders reported, never bypassed (#124).
+- **Storage classification**: 27 mutually exclusive categories (Trash, applications, dependencies, package caches, build outputs, Git, AI models, containers, VMs, device backups, developer tools, logs, caches, app data, videos, audio, images, screenshots, archives, disk images, installers, documents, production media with source/output/intermediate roles, downloads, project files, other) (#126).
+- **Scan coverage** on the Overview and in the Scan report: scan mode, discovered of used (approximate ratio), used but not attributed, Trash, protected & report-only, folders not analysed with reasons, cloud-only files, Full Disk Access guidance naming the host app, and a deep scan / full disk entry point when coverage is low (#127, #128).
+- **Explorer → Storage**: views (all, developer, personal, applications, media & production, protected & report-only), categories, folder tree with breadcrumbs, largest files with filters, Reveal in Finder (#129).
+- Settings: extra locations for the deep scan; opt-in for other apps' data containers.
+- **Simpler Overview**: the startup disk card carries a compact coverage line (analysed of used, a Partial marker, Scan details) and the Extended Storage Access switch; three figures (Available, Analyzed, Potential savings); the storage map "Where is your storage going?" with group icons and percentages next to Recommended cleanup, above the fold. Detailed accounting (unattributed storage, Trash, protected items, skipped folders, cloud files, size definitions) moved to the Scan page. Shorter English and Arabic copy on every page; long notes became tooltips; scanner categories fold away when all are ticked.
+- `scripts/diagnostics/storage-gap.mjs` and `deep-scan-summary.mjs`: read-only, aggregate-only diagnostics for storage reconciliation.
+- Live "storage measured so far" while the inventory runs (files, folders, files per second, unreadable folders, top categories).
+- **Extended Storage Access** (macOS, optional): a switch in the coverage card, Scan page and Settings. Off by default: locations macOS protects with Full Disk Access (Trash, Mail, Messages, Safari, …) are not tried and are reported as needing extended access. Turning it on opens a short setup (why, what it allows, which app to allow, restart note); System Settings opens only on a click; the switch shows "on" only after a read-only access check (`GET /api/access`, opens protected folders without listing them) confirms it. Turning it off restricts later scans and explains that the macOS permission is removed in System Settings.
+- Host app detection for the permission: Terminal, iTerm, VS Code and editors built on it (Cursor, Windsurf), Warp, Ghostty, WezTerm, JetBrains IDEs, Claude; disagreeing signals are reported as uncertain with generic guidance.
+- Storage map shows **All storage** (the inventory, same total as the KPI and coverage card) by default for deep scans, with **Cleanup items** as a separate view.
+- `DSA_INVENTORY_PROFILE=<file>`: local filesystem timing profile; `scripts/diagnostics/profile-summary.mjs` summarises it without personal folder names.
+
+### Changed
+
+- Performance: entries are processed in bounded chunks and folder fan-out is capped (deep scan peak memory 342–508 MB → 176–178 MB on an 8 GB M2), and the CLI uses 16 file-system threads unless `UV_THREADPOOL_SIZE` is set (deep scan 35 s → 19 s, full disk analysis 52 s → 33 s, same totals).
+- Overview: no permission instruction panel or second warning panel; a compact "Limited access to some folders" line and the Extended Storage Access switch. Detailed guidance stays on the Scan page.
+- Figures that count cleanup items name that scope: the Media & personal KPI shows everything measured plus the large files to review; Media & files, Applications and the scan summary say what they list versus what the deep scan measured.
+- Arabic messages with a count no longer fall back to English.
+- Full disk analysis is an explicit **Advanced** action in the Rescan menu and the Scan page, never the default and never remembered as the next default.
+- "Discovered" is now a measurement of storage for deep and full disk scans; quick developer scans say they are targeted. "Full storage scan" is renamed **Deep storage scan**; "Developer" is **Quick developer scan**.
+
+### Safety
+
+- Inventory results are report-only: nothing from them is selectable or preselected. Cleanup rules, risk levels and the review are unchanged.
+
 ## [0.4.0] - 2026-12-14
 
 First stable 0.4.0, published under the npm `latest` dist-tag. It contains everything from 0.4.0-beta.1 and 0.4.0-beta.2 below, plus the dashboard redesign, a full storage scan by default and a read-only app icon endpoint. No change to safety rules, risk levels or cleanup. Upgrading from 0.3.0 keeps your settings, history and data folder; the automatic scan becomes a full storage scan unless you turn that off in Settings. Release notes: `docs/release/v0.4.0-notes.md`.

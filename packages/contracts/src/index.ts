@@ -7,6 +7,7 @@
  */
 import { z } from 'zod';
 import { MEDIA_KINDS } from './media.ts';
+import { STORAGE_CATEGORIES } from './storage.ts';
 
 export const SCHEMA_VERSION = 1 as const;
 
@@ -260,12 +261,98 @@ export const ScanStatus = z.enum(['running', 'completed', 'cancelled', 'failed']
 export type ScanStatus = z.infer<typeof ScanStatus>;
 
 /**
- * developer: projects, dependencies, caches, SDKs and tools (no personal files).
- * media: opt-in personal files, media, downloads, archives and large files in the
- * authorised media locations only. full: both.
+ * developer: Quick developer scan: projects, dependencies, caches, SDKs and tools only.
+ * media: personal files, media, downloads, archives and large files in the authorised
+ * media locations only (kept for compatibility).
+ * full: Deep user storage scan: developer + media + an inventory of every accessible file
+ * in the home folder (and any extra inventory roots).
+ * disk: Full disk analysis: the deep scan plus every accessible file on the startup data
+ * volume (one filesystem, read-only, no elevated privileges).
  */
-export const ScanMode = z.enum(['developer', 'media', 'full']);
+export const ScanMode = z.enum(['developer', 'media', 'full', 'disk']);
 export type ScanMode = z.infer<typeof ScanMode>;
+
+const Bytes = z.object({
+  files: z.number().int().nonnegative(),
+  logicalBytes: z.number().nonnegative(),
+  allocatedBytes: z.number().nonnegative(),
+});
+export const StorageCategorySchema = z.enum(STORAGE_CATEGORIES);
+
+/**
+ * Storage inventory (deep and full disk scans): every accessible file under the
+ * inventory roots, measured from metadata only (lstat), each counted once.
+ * Report-only: nothing here is selectable for cleanup.
+ */
+export const StorageInventory = z.object({
+  /** Roots walked, in order, after removing roots nested in another root. */
+  roots: z.array(
+    z.object({
+      path: z.string(),
+      status: z.enum(['scanned', 'partial', 'denied', 'missing', 'excluded', 'cancelled']),
+      allocatedBytes: z.number().nonnegative(),
+    }),
+  ),
+  totals: Bytes.extend({
+    directories: z.number().int().nonnegative(),
+    /** Extra hard links to a file already counted (not counted again). */
+    hardLinkDuplicates: z.object({ files: z.number(), allocatedBytes: z.number() }),
+    /** Cloud files whose contents are not on this disk (size > 0, no allocated blocks). */
+    cloudOnly: z.object({ files: z.number(), logicalBytes: z.number() }),
+    symlinksNotFollowed: z.number().int().nonnegative(),
+  }),
+  /** Mutually exclusive: the sum of all categories equals totals. */
+  categories: z.record(z.string(), Bytes),
+  /** Folders at or above the size threshold (sizes include everything below them). */
+  directories: z.array(
+    z.object({
+      path: z.string(),
+      allocatedBytes: z.number().nonnegative(),
+      logicalBytes: z.number().nonnegative(),
+      files: z.number().int().nonnegative(),
+      /** Largest category inside this folder. */
+      topCategory: StorageCategorySchema.nullable(),
+      /** Something inside could not be listed (size is a lower bound). */
+      incomplete: z.boolean(),
+    }),
+  ),
+  largestFiles: z.array(
+    z.object({
+      path: z.string(),
+      allocatedBytes: z.number().nonnegative(),
+      logicalBytes: z.number().nonnegative(),
+      modifiedAt: z.string().nullable(),
+      category: StorageCategorySchema,
+      productionRole: z.enum(['source', 'output', 'intermediate', 'unknown']).nullable(),
+    }),
+  ),
+  /** Folders that were not analysed and why (sizes are unknown: never estimated). */
+  unscanned: z.array(
+    z.object({
+      path: z.string(),
+      reason: z.enum([
+        'permission-denied',
+        'excluded',
+        'app-data-protected',
+        'other-filesystem',
+        'system-protected',
+        'needs-extended-access',
+        'missing',
+        'cancelled',
+      ]),
+    }),
+  ),
+  unscannedCount: z.record(z.string(), z.number()),
+  durationMs: z.number().nonnegative(),
+  /** True when every root was walked to the end (still not every byte on the disk). */
+  complete: z.boolean(),
+  /**
+   * The app macOS checks for Full Disk Access when this scan runs (the terminal or editor
+   * that started the analyzer), when it could be told; null otherwise.
+   */
+  permissionHost: z.string().nullable().default(null),
+});
+export type StorageInventory = z.infer<typeof StorageInventory>;
 
 export const ScanResult = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
@@ -292,6 +379,8 @@ export const ScanResult = z.object({
   mode: ScanMode.nullable().default(null),
   /** Media locations the media scan was authorised to list (empty when none ran). */
   mediaRoots: z.array(z.string()).default([]),
+  /** Storage inventory (deep and full disk scans only; null otherwise). */
+  inventory: StorageInventory.nullable().default(null),
 });
 export type ScanResult = z.infer<typeof ScanResult>;
 
@@ -339,6 +428,7 @@ export const ScanPhase = z.enum([
   'native-tools',
   'sizing',
   'classifying',
+  'inventory',
   'done',
 ]);
 export type ScanPhase = z.infer<typeof ScanPhase>;
@@ -357,6 +447,14 @@ export type ScanEvent =
       candidatesFound: number;
       currentPath: string | null;
       currentScanner: string | null;
+      /** Storage found so far by the inventory (deep and full disk scans only). */
+      inventory?: {
+        files: number;
+        directories: number;
+        allocatedBytes: number;
+        unscanned: number;
+        byCategory: Partial<Record<z.infer<typeof StorageCategorySchema>, number>>;
+      };
     }
   | { type: 'candidate'; scanId: string; candidate: Candidate }
   | { type: 'warning'; scanId: string; warning: ScanWarning }
@@ -534,8 +632,59 @@ export const Settings = z.object({
   mediaRoots: z.array(z.string().min(1)).max(32).default([]),
   /** Smallest media file (photos, videos, audio, documents) the media scan lists. */
   mediaMinBytes: z.number().int().min(100_000).max(10_000_000_000).default(1_000_000),
+  /**
+   * Extra folders the deep scan and full disk analysis inventory (absolute or ~/…), e.g.
+   * an external project drive. The home folder is always included.
+   */
+  inventoryRoots: z.array(z.string().min(1)).max(32).default([]),
+  /**
+   * Include ~/Library/Containers and ~/Library/Group Containers (other apps' data) in the
+   * inventory. Off by default: listing them makes macOS ask for permission to access
+   * data from other apps. Denied folders are reported, never estimated.
+   */
+  inventoryIncludeAppContainers: z.boolean().default(false),
+  /**
+   * Extended Storage Access (macOS): when on, scans also try the locations macOS protects
+   * with Full Disk Access (Trash, Mail, Messages, Safari, …). Off by default: those are
+   * reported as needing extended access and not tried. This setting never grants or
+   * revokes a macOS permission; that is only done by the user in System Settings.
+   */
+  extendedStorageAccess: z.boolean().default(false),
 });
 export type Settings = z.infer<typeof Settings>;
+
+/** The app macOS asks about Full Disk Access for this analyzer process, as far as it can be told. */
+export const PermissionHostInfo = z.object({
+  /** Display name of the host app, or null when it cannot be told. */
+  name: z.string().nullable(),
+  /** likely: one consistent signal · uncertain: signals disagree or are indirect · unknown: none. */
+  confidence: z.enum(['likely', 'uncertain', 'unknown']),
+  /** Other apps that might be the host (when uncertain). */
+  alternatives: z.array(z.string()).default([]),
+});
+export type PermissionHostInfo = z.infer<typeof PermissionHostInfo>;
+
+/**
+ * Result of the read-only access check behind Extended Storage Access. Each probe only
+ * opens a protected folder (never lists or reads files) to see whether macOS allows it.
+ */
+export const StorageAccessStatus = z.object({
+  /** False where the operating system has no such permission (not macOS). */
+  supported: z.boolean(),
+  /** granted: every protected location tried is readable · partial · denied · unknown: nothing to try. */
+  access: z.enum(['granted', 'partial', 'denied', 'unknown', 'unsupported']),
+  probes: z.array(
+    z.object({
+      id: z.string(),
+      status: z.enum(['accessible', 'denied', 'missing']),
+    }),
+  ),
+  /** The Extended Storage Access setting (what later scans try). */
+  enabled: z.boolean(),
+  host: PermissionHostInfo,
+  checkedAt: z.string(),
+});
+export type StorageAccessStatus = z.infer<typeof StorageAccessStatus>;
 
 /**
  * A partial settings update. Fields left out must stay untouched, so the defaults of
@@ -928,6 +1077,8 @@ export const OLLAMA_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\-/]*(:[A-Za-z0-9._-
 
 export { redactPath } from './redact.ts';
 export * from './media.ts';
+export * from './storage.ts';
+export * from './accounting.ts';
 export { isStrictlyInside, outermostOnly, selectionEstimate } from './selection.ts';
 
 // ---------------------------------------------------------------- file browser

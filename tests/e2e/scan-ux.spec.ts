@@ -46,13 +46,23 @@ test('the automatic scan is a full storage scan and media is part of the Overvie
   const status = page.getByTestId('scan-status');
   await expect(status).toHaveAttribute('data-state', 'completed', { timeout: 30_000 });
   await expect(status).toHaveAttribute('data-kind', 'full');
-  await expect(status).toContainText('Full storage scan');
+  await expect(status).toContainText('Deep storage scan');
   // The full scan report is not on the Overview: only the status line links to it.
   await expect(page.getByTestId('scan-summary')).toHaveCount(0);
   await expect(page.getByTestId('scan-stats')).toHaveCount(0);
-  // Media on the Overview without any extra step: KPI, breakdown by type, largest files.
-  await expect(page.getByTestId('kpi-media')).toContainText('2 large files found');
+  // Media on the Overview without any extra step: in the storage map, the breakdown by
+  // type and the largest files. Deep scan: the large files to review named as such.
+  await expect(page.getByTestId('kpis').locator('.kpi')).toHaveCount(3);
+  // Above the fold on a typical desktop window: storage, the map and recommended cleanup.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const id of ['storage-figures', 'kpis', 'inventory-map', 'recommended-summary']) {
+    const box = (await page.getByTestId(id).boundingBox())!;
+    expect(box.y, id).toBeLessThan(900);
+  }
+  await expect(page.getByRole('heading', { name: 'Where is your storage going?' })).toBeVisible();
+  await expect(page.getByTestId('inventory-map-list')).toContainText('Media');
   const media = page.getByTestId('media-overview');
+  await expect(media).toContainText('2 large files to review');
   await expect(media.locator('[data-kind="installer"]')).toContainText('Installers');
   await expect(media.locator('[data-kind="video"]')).toContainText('Videos');
   await expect(media.getByTestId('largest-personal')).toContainText('Installer.dmg');
@@ -87,7 +97,7 @@ test('the automatic scan is a full storage scan and media is part of the Overvie
   await expect(report.getByTestId('scan-stats')).toContainText('folders visited');
   // "Choose media folders…" switches this page to a full scan with the media folder step.
   await summary.getByRole('button', { name: 'Choose media folders…' }).click();
-  await expect(page.getByRole('radio', { name: /Full storage/ })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /Deep storage scan/ })).toBeChecked();
   await expect(page.getByTestId('media-locations')).toBeVisible();
   await page.context().close();
 });
@@ -98,15 +108,15 @@ test('after a developer-only scan the Overview offers media in one line, and Med
   const page = await open(browser);
   await waitIdle(page);
   await page.getByRole('button', { name: 'More scan options' }).click();
-  await page.getByRole('menuitem', { name: /Developer only/ }).click();
+  await page.getByRole('menuitem', { name: /Quick developer scan/ }).click();
   await waitIdle(page);
   const status = page.getByTestId('scan-status');
   await expect(status).toHaveAttribute('data-kind', 'developer', { timeout: 15_000 });
-  await expect(status).toContainText('Developer scan');
+  await expect(status).toContainText('Quick developer scan');
   const entry = page.getByTestId('media-entry');
   await expect(entry).toHaveAttribute('data-media-scanned', 'false');
   await expect(entry.getByRole('button', { name: 'Scan media too' })).toBeVisible();
-  await expect(page.getByTestId('kpi-media')).toContainText('Not part of the last scan');
+  await expect(page.getByTestId('coverage-deep-scan')).toBeVisible();
 
   await page.goto('/#/media');
   await expect(page.getByTestId('media-not-scanned')).toBeVisible();
@@ -132,8 +142,13 @@ test('Rescan repeats the full storage scan; the menu offers developer and media 
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   await more.click();
   const menu = page.getByRole('menu');
-  await expect(menu.getByRole('menuitem')).toHaveCount(4);
-  await expect(menu.getByRole('menuitem').first()).toContainText('Full storage scan');
+  // Deep (default), quick developer, media only, then full disk analysis under Advanced
+  // (an explicit, slower action), and the Scan page.
+  await expect(menu.getByRole('menuitem')).toHaveCount(5);
+  await expect(menu.getByRole('menuitem').first()).toContainText('Deep storage scan');
+  await expect(menu.getByRole('menuitem').nth(1)).toContainText('Quick developer scan');
+  await expect(menu.getByText('Advanced', { exact: true })).toBeVisible();
+  await expect(menu.getByRole('menuitem').nth(3)).toContainText('Full disk analysis');
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   await expect(more).toBeFocused();
@@ -173,7 +188,7 @@ test('Settings can make the automatic scan developer-only, and back to full', as
   browser,
 }) => {
   const page = await open(browser, '/#/settings');
-  const box = page.getByRole('checkbox', { name: /Full storage scan: include media/ });
+  const box = page.getByRole('checkbox', { name: /Deep storage scan on launch/ });
   await expect(box).toBeChecked(); // the default
   await box.uncheck();
   await page.getByRole('button', { name: 'Save settings' }).click();
@@ -275,4 +290,34 @@ test('Explorer and Projects show the running scan, not "No scan results", before
     await expect(page.getByText('No scan results')).toHaveCount(0);
   }
   await ctx.close();
+});
+
+test('the deep scan shows coverage, the storage explorer and coverage details', async ({
+  browser,
+}) => {
+  const page = await open(browser, '/#/overview');
+  await waitIdle(page);
+  await page.getByRole('button', { name: 'Rescan', exact: true }).click();
+  await waitIdle(page);
+  const cov = page.getByTestId('storage-coverage');
+  await expect(cov).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('coverage-mode')).toHaveText('Deep storage scan');
+  // Discovered is a measurement of storage, never "the whole disk"; the rest is unresolved.
+  await expect(page.getByTestId('coverage-discovered')).toContainText(' of ');
+  await expect(page.getByTestId('disk-bar')).toHaveAttribute('data-mode', 'inventory');
+  await page.goto('/#/explorer');
+  await page.getByRole('tab', { name: 'All storage' }).click();
+  const inv = page.getByTestId('inventory-explorer');
+  await expect(inv).toBeVisible();
+  await expect(inv.getByTestId('inv-categories').locator('li').first()).toBeVisible();
+  // Report-only: the storage explorer has no selection checkboxes.
+  await expect(inv.getByRole('checkbox')).toHaveCount(0);
+  await page.getByTestId('inv-view-developer').click();
+  await expect(inv.locator('[data-category="dependencies"]').first()).toBeVisible();
+  await page.goto('/#/scan');
+  await expect(page.getByTestId('coverage-details')).toBeVisible();
+  await expect(page.getByTestId('coverage-roots')).toContainText('scanned');
+  // The unattributed storage moved from the Overview to the Scan page details.
+  await expect(page.getByTestId('coverage-unresolved')).toBeVisible();
+  await page.context().close();
 });

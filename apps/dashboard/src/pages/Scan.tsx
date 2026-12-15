@@ -11,6 +11,7 @@ import { useT, type MessageKey } from '../i18n';
 import { scanStatusLabel } from '../serverText';
 import { scannerText } from '../i18n/scanners';
 import { ScanCoverage } from '../components/ScanSummary';
+import { CoverageDetails, SizeDefinitions } from '../components/StorageCoverage';
 import { LaunchScope } from '../components/LaunchScope';
 
 const MODES: Array<{ id: ScanMode; title: MessageKey; desc: MessageKey; icon: IconName }> = [
@@ -22,6 +23,8 @@ const MODES: Array<{ id: ScanMode; title: MessageKey; desc: MessageKey; icon: Ic
     icon: 'projects',
   },
   { id: 'media', title: 'scanMode.media', desc: 'scanMode.mediaDesc', icon: 'media' },
+  // Advanced and explicit: never the default, never remembered as the next default.
+  { id: 'disk', title: 'scanMode.disk', desc: 'scanMode.diskDesc', icon: 'disk' },
 ];
 const MODE_KEY = 'dsa-scan-mode';
 const FOCUS_KEY = 'dsa-scan-focus';
@@ -33,6 +36,7 @@ function initialMode(): ScanMode {
   const handoff = sessionStorage.getItem(MODE_KEY);
   sessionStorage.removeItem(MODE_KEY);
   const v = handoff ?? localStorage.getItem(MODE_KEY);
+  if (v === 'disk') return handoff ? 'disk' : 'full';
   return v === 'media' || v === 'developer' ? v : 'full';
 }
 
@@ -150,7 +154,11 @@ export function Scan({ go }: { go: (p: string) => void }) {
           <Step n={1} title={t('scanMode.title')} description={t('scanMode.desc')}>
             <fieldset disabled={running}>
               <legend className="sr-only">{t('scanMode.title')}</legend>
-              <div className="grid gap-3 md:grid-cols-3" role="radiogroup" data-testid="scan-modes">
+              <div
+                className="grid gap-3 md:grid-cols-2 xl:grid-cols-4"
+                role="radiogroup"
+                data-testid="scan-modes"
+              >
                 {MODES.map((m) => (
                   <label key={m.id} className="option-card text-sm" data-selected={mode === m.id}>
                     <span className="flex items-center gap-2 font-semibold">
@@ -161,8 +169,18 @@ export function Scan({ go }: { go: (p: string) => void }) {
                         checked={mode === m.id}
                         onChange={() => setMode(m.id)}
                       />
-                      <Icon name={m.icon} size={16} style={{ color: 'var(--accent)' }} />
+                      <Icon
+                        name={m.icon}
+                        size={16}
+                        className="shrink-0"
+                        style={{ color: 'var(--accent)' }}
+                      />
                       {t(m.title)}
+                      {m.id === 'disk' && (
+                        <span className="chip" data-testid="scan-mode-advanced">
+                          {t('rescan.advanced')}
+                        </span>
+                      )}
                     </span>
                     <span className="muted text-xs">{t(m.desc)}</span>
                   </label>
@@ -259,29 +277,35 @@ export function Scan({ go }: { go: (p: string) => void }) {
                 </div>
               }
             >
-              <fieldset
-                className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3"
-                disabled={running}
+              <Disclosure
+                summary={t('scanPage.chooseCategories')}
+                defaultOpen={!allCats}
+                testId="scan-categories-list"
               >
-                <legend className="sr-only">{t('col.category')}</legend>
-                {PICKABLE.map((c) => {
-                  const off = !available.includes(c);
-                  return (
-                    <label key={c} className="check-tile" data-off={off || undefined}>
-                      <input
-                        type="checkbox"
-                        disabled={off || running}
-                        checked={!off && cats.includes(c)}
-                        onChange={(e) =>
-                          setCats(e.target.checked ? [...cats, c] : cats.filter((x) => x !== c))
-                        }
-                      />
-                      <span className="min-w-0 flex-1 truncate">{CATEGORY_LABELS[c]}</span>
-                      {off && <span className="subtle text-xs">{t('scanPage.noneEnabled')}</span>}
-                    </label>
-                  );
-                })}
-              </fieldset>
+                <fieldset
+                  className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3"
+                  disabled={running}
+                >
+                  <legend className="sr-only">{t('col.category')}</legend>
+                  {PICKABLE.map((c) => {
+                    const off = !available.includes(c);
+                    return (
+                      <label key={c} className="check-tile" data-off={off || undefined}>
+                        <input
+                          type="checkbox"
+                          disabled={off || running}
+                          checked={!off && cats.includes(c)}
+                          onChange={(e) =>
+                            setCats(e.target.checked ? [...cats, c] : cats.filter((x) => x !== c))
+                          }
+                        />
+                        <span className="min-w-0 flex-1 truncate">{CATEGORY_LABELS[c]}</span>
+                        {off && <span className="subtle text-xs">{t('scanPage.noneEnabled')}</span>}
+                      </label>
+                    );
+                  })}
+                </fieldset>
+              </Disclosure>
               {effective.length === 0 && (
                 <p className="mt-2 text-xs" style={{ color: 'var(--warning-ink)' }} role="status">
                   {t('scanPage.needCategory')}
@@ -567,6 +591,8 @@ function ScanReport({
         </Notice>
       )}
       <ScanCoverage scan={scan} go={go} onChooseFolders={onChooseFolders} />
+      <CoverageDetails scan={scan} />
+      <SizeDefinitions />
       <div className="flex flex-col gap-1.5 border-t pt-3" style={{ borderColor: 'var(--hair)' }}>
         <LaunchScope />
         <p className="muted text-xs" data-testid="scan-stats">

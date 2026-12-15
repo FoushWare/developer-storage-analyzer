@@ -291,6 +291,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       }
       case 'GET /api/scanners':
         return send(res, 200, app.listScanners(await app.getSettings()));
+      case 'GET /api/access':
+        return send(res, 200, await app.checkStorageAccess());
       case 'GET /api/disk':
         return send(res, 200, await app.platform.diskUsage(app.platform.homeDir));
       case 'GET /api/scans/default-roots':
@@ -307,7 +309,13 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
           body.scope === 'launch' && body.mode !== 'media'
             ? await app.startScan(
                 {},
-                { launch: { roots: await app.launchRoots(), media: body.mode === 'full' } },
+                {
+                  launch: {
+                    roots: await app.launchRoots(),
+                    media: body.mode === 'full' || body.mode === 'disk',
+                    disk: body.mode === 'disk',
+                  },
+                },
               )
             : await app.startScan(body);
         done.catch(() => undefined);

@@ -93,8 +93,26 @@ describe('scan status line', () => {
   });
 
   it('no status wording claims the whole disk or computer', () => {
+    // "Full disk analysis" is the name of a scan mode (its coverage is shown separately and
+    // never claimed complete); no other status wording may mention the disk.
     for (const [k, v] of Object.entries(en))
       if (k.startsWith('status.'))
-        expect(v).not.toMatch(/\b(entire|whole|all files|disk|computer)\b/i);
+        expect(v.replace(/full disk analysis/i, 'mode')).not.toMatch(
+          /\b(entire|whole|all files|disk|computer|complete coverage)\b/i,
+        );
+  });
+
+  it('names the scan kind: quick, deep, full disk analysis or targeted mixed', () => {
+    const mk = scan;
+    const inv = { roots: [], complete: true } as unknown as ScanResult['inventory'];
+    expect(
+      statusLine({ scan: mk({ mode: 'full', inventory: inv }), live: null, error: null }).key,
+    ).toBe('status.completed.full');
+    expect(
+      statusLine({ scan: mk({ mode: 'disk', inventory: inv }), live: null, error: null }).key,
+    ).toBe('status.completed.disk');
+    expect(statusLine({ scan: mk({ mode: 'developer' }), live: null, error: null }).key).toBe(
+      'status.completed.developer',
+    );
   });
 });
