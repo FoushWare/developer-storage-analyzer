@@ -27,7 +27,7 @@ import type {
 } from './scanner.ts';
 import { ToolUnavailableError } from './scanner.ts';
 import { InodeLedger, measurePath } from './size.ts';
-import { buildInventory, type InventoryOptions } from './inventory.ts';
+import { buildInventory, type InventoryOptions, type InventoryRunningTotals } from './inventory.ts';
 
 export interface ScanOptions {
   registry: ScannerRegistry;
@@ -67,6 +67,7 @@ export interface ScanOptions {
     | 'displayPath'
     | 'keepFolderBytes'
     | 'permissionHost'
+    | 'profile'
   >;
 }
 
@@ -158,6 +159,7 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
   let currentPath: string | null = null;
   let currentScanner: string | null = null;
   const candidates: Candidate[] = [];
+  let inventoryTotals: InventoryRunningTotals | null = null;
   const artifactKinds = new Map<string, RawCandidate['artifactKind']>();
   let lastProgress = 0;
   const progress = (force = false) => {
@@ -173,6 +175,7 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
       candidatesFound: candidates.length,
       currentPath,
       currentScanner,
+      ...(inventoryTotals ? { inventory: inventoryTotals } : {}),
     });
   };
   const phase = (p: ScanPhase) => emit({ type: 'phase', scanId, phase: p });
@@ -447,6 +450,10 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
         },
         onFiles: (n) => {
           filesVisited += n;
+        },
+        onTotals: (t) => {
+          inventoryTotals = t;
+          progress();
         },
       });
       throwIfAborted(signal);

@@ -446,6 +446,14 @@ export type ScanEvent =
       candidatesFound: number;
       currentPath: string | null;
       currentScanner: string | null;
+      /** Storage found so far by the inventory (deep and full disk scans only). */
+      inventory?: {
+        files: number;
+        directories: number;
+        allocatedBytes: number;
+        unscanned: number;
+        byCategory: Partial<Record<z.infer<typeof StorageCategorySchema>, number>>;
+      };
     }
   | { type: 'candidate'; scanId: string; candidate: Candidate }
   | { type: 'warning'; scanId: string; warning: ScanWarning }

@@ -479,6 +479,9 @@ export class App {
       protectedFolders,
       displayPath,
       permissionHost: permissionHost(process.env),
+      // Performance diagnostics: DSA_INVENTORY_PROFILE=<file> writes call timings there
+      // after the scan (local only).
+      profile: process.env.DSA_INVENTORY_PROFILE ? { areaDepth: 3 } : undefined,
     };
   }
 
@@ -812,6 +815,24 @@ export class App {
           result.warningCount = result.warnings.length;
         }
         this.lastScan = result;
+        const profileFile = process.env.DSA_INVENTORY_PROFILE;
+        if (profileFile && inventory?.profile)
+          await fs
+            .writeFile(
+              profileFile,
+              JSON.stringify(
+                {
+                  mode,
+                  threadpool: process.env.UV_THREADPOOL_SIZE ?? '4',
+                  durationMs: result.durationMs,
+                  inventoryMs: result.inventory?.durationMs ?? null,
+                  ...inventory.profile,
+                },
+                null,
+                1,
+              ),
+            )
+            .catch(() => undefined);
         await this.lastScanStore.save(result).catch(() => undefined);
         await this.recordScan(result, settings).catch(() => undefined);
         return result;

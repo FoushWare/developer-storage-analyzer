@@ -51,7 +51,48 @@ export interface InventoryOptions {
   displayPath?: (p: string) => string;
   onDirectory?: (p: string) => void;
   onFiles?: (count: number) => void;
+  /** Running totals while the walk is in progress (throttled by the caller). */
+  onTotals?: (t: InventoryRunningTotals) => void;
+  /** Collect timing diagnostics (filesystem call latency by area). Off by default. */
+  profile?: InventoryProfile;
 }
+
+/** Running totals of an inventory in progress (incremental results for the live view). */
+export interface InventoryRunningTotals {
+  files: number;
+  directories: number;
+  allocatedBytes: number;
+  unscanned: number;
+  byCategory: Partial<Record<StorageCategory, number>>;
+}
+
+interface CallStats {
+  count: number;
+  totalMs: number;
+  maxMs: number;
+  /** Calls slower than 10 ms / 100 ms. */
+  over10ms: number;
+  over100ms: number;
+}
+/**
+ * Timing diagnostics for performance investigations (local only, never uploaded). Areas are
+ * the first `areaDepth` folders below each root (display paths).
+ */
+export interface InventoryProfile {
+  areaDepth?: number;
+  readdir?: CallStats;
+  lstat?: CallStats;
+  areas?: Record<string, { dirs: number; files: number; readdirMs: number; lstatMs: number }>;
+  slowestReaddirs?: Array<{ path: string; ms: number; entries: number }>;
+}
+const callStats = (): CallStats => ({ count: 0, totalMs: 0, maxMs: 0, over10ms: 0, over100ms: 0 });
+const record = (s: CallStats, ms: number) => {
+  s.count++;
+  s.totalMs += ms;
+  if (ms > s.maxMs) s.maxMs = ms;
+  if (ms > 10) s.over10ms++;
+  if (ms > 100) s.over100ms++;
+};
 
 interface Acc {
   files: number;
@@ -100,6 +141,32 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
   const unscannedCount: Record<string, number> = {};
   let cancelled = false;
   let inflight = 0;
+  const prof = opts.profile;
+  if (prof) {
+    prof.readdir = callStats();
+    prof.lstat = callStats();
+    prof.areas = {};
+    prof.slowestReaddirs = [];
+  }
+  const areaDepth = prof?.areaDepth ?? 3;
+  const areaOf = (dir: string, root: string) => {
+    const rel = path.relative(root, dir);
+    const parts = rel ? rel.split(path.sep).slice(0, areaDepth) : [];
+    const key = show(parts.length ? path.join(root, ...parts) : root);
+    return (prof!.areas![key] ??= { dirs: 0, files: 0, readdirMs: 0, lstatMs: 0 });
+  };
+  const runningCats = (): InventoryRunningTotals['byCategory'] =>
+    Object.fromEntries([...categories].map(([k, v]) => [k, v.allocatedBytes]));
+  const unscannedTotal = () => Object.values(unscannedCount).reduce((a, b) => a + b, 0);
+  let lastTotals = 0;
+  const emitTotals = () =>
+    opts.onTotals?.({
+      files: totals.files,
+      directories,
+      allocatedBytes: totals.allocatedBytes,
+      unscanned: unscannedTotal(),
+      byCategory: runningCats(),
+    });
 
   const skip = (p: string, reason: Reason) => {
     unscannedCount[reason] = (unscannedCount[reason] ?? 0) + 1;
@@ -127,6 +194,7 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
     parentEntries: ReadonlySet<string>,
     dev: number,
     depth: number,
+    root: string,
   ): Promise<FolderTotals> {
     const here: FolderTotals = { ...acc(), incomplete: false, cats: new Map() };
     if (opts.signal?.aborted) {
@@ -145,8 +213,26 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
       return here;
     }
     let entries: Dirent[];
+    const area = prof ? areaOf(dir, root) : null;
     try {
-      entries = await limiter.run(() => fs.readdir(dir, { withFileTypes: true }));
+      let ms = 0;
+      entries = await limiter.run(async () => {
+        const t = prof ? performance.now() : 0;
+        const list = await fs.readdir(dir, { withFileTypes: true });
+        if (prof) ms = performance.now() - t;
+        return list;
+      });
+      if (prof && area) {
+        record(prof.readdir!, ms);
+        area.dirs++;
+        area.readdirMs += ms;
+        const slow = prof.slowestReaddirs!;
+        if (slow.length < 40 || ms > slow[slow.length - 1]!.ms) {
+          slow.push({ path: show(dir), ms: Math.round(ms), entries: entries.length });
+          slow.sort((a, b) => b.ms - a.ms);
+          slow.length = Math.min(slow.length, 40);
+        }
+      }
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
       skip(dir, code === 'ENOENT' ? 'missing' : 'permission-denied');
@@ -166,10 +252,21 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
     const subdirs: string[] = [];
     let fileCount = 0;
     const visit = async (e: Dirent) => {
+      // The folder listing already says it is a link: no lstat needed (never followed).
+      if (e.isSymbolicLink()) {
+        symlinks++;
+        return;
+      }
       const p = path.join(dir, e.name);
       let st: Stats;
       try {
+        const t = prof ? performance.now() : 0;
         st = await fs.lstat(p);
+        if (prof && area) {
+          const ms = performance.now() - t;
+          record(prof.lstat!, ms);
+          area.lstatMs += ms;
+        }
       } catch {
         return; // vanished while listing
       }
@@ -186,6 +283,7 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
       }
       if (!st.isFile()) return;
       fileCount++;
+      if (area) area.files++;
       const alloc = st.blocks >= 0 ? st.blocks * 512 : st.size;
       if (st.nlink > 1) {
         const key = `${st.dev}:${st.ino}`;
@@ -231,13 +329,18 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
     totals.logicalBytes += here.logicalBytes;
     totals.allocatedBytes += here.allocatedBytes;
     opts.onFiles?.(fileCount);
+    const now = Date.now();
+    if (opts.onTotals && now - lastTotals >= 250) {
+      lastTotals = now;
+      emitTotals();
+    }
     subdirs.sort();
     // Bounded parallelism: a child folder runs in parallel only while fewer than
     // MAX_PARALLEL_FOLDERS walks are in flight; otherwise it is walked in place (depth
     // first). This keeps memory proportional to the active folders, never the whole tree.
     const pending: Array<Promise<FolderTotals>> = [];
     for (const n of subdirs) {
-      const child = () => walk(path.join(dir, n), n, ctx, names, dev, depth + 1);
+      const child = () => walk(path.join(dir, n), n, ctx, names, dev, depth + 1, root);
       if (inflight < MAX_PARALLEL_FOLDERS) {
         inflight++;
         pending.push(child().finally(() => inflight--));
@@ -301,9 +404,9 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
     }
     const before = totals.allocatedBytes;
     const dirsBefore = directories;
-    const deniedBefore = Object.values(unscannedCount).reduce((a, b) => a + b, 0);
-    const res = await walk(r, path.basename(r), classifier.root(show(r)), new Set(), st.dev, 0);
-    const deniedAfter = Object.values(unscannedCount).reduce((a, b) => a + b, 0);
+    const deniedBefore = unscannedTotal();
+    const res = await walk(r, path.basename(r), classifier.root(show(r)), new Set(), st.dev, 0, r);
+    const deniedAfter = unscannedTotal();
     rootsOut.push({
       path: show(r),
       status: opts.signal?.aborted
@@ -318,6 +421,7 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
   }
   trimFolders();
   trimFiles();
+  emitTotals();
 
   return {
     roots: rootsOut,

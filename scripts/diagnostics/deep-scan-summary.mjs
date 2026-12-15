@@ -4,6 +4,11 @@
  * names) for the storage reconciliation report. Never cleans anything.
  *
  *   node deep-scan-summary.mjs --cli <dist/cli.js> --out <dir> [--modes developer,full,disk]
+ *     [--tag new] [--profile]
+ *
+ * --tag prefixes the output files (to compare builds). --profile sets DSA_INVENTORY_PROFILE
+ * so the scan writes filesystem call timings to profile-<tag>-<mode>.json (local only).
+ * CPU time (user + system) comes from /usr/bin/time.
  *
  * For each mode it writes scan-<mode>.json (the full result, kept locally) and
  * summary-<mode>.json (aggregates only), measuring wall time and peak RSS with
@@ -21,6 +26,9 @@ const arg = (n, d) => {
 const CLI = arg('--cli');
 const OUT = arg('--out');
 const MODES = arg('--modes', 'developer,full,disk').split(',');
+const TAG = arg('--tag', '');
+const PROFILE = args.includes('--profile');
+const name = (kind, mode) => `${kind}-${TAG ? `${TAG}-` : ''}${mode}.json`;
 if (!CLI || !OUT) {
   console.error('usage: --cli <cli.js> --out <dir> [--modes developer,full,disk]');
   process.exit(2);
@@ -41,7 +49,9 @@ function run(mode) {
       ? [timeFlag, process.execPath, CLI, 'scan', '--mode', mode, '--json', '--no-progress']
       : [CLI, 'scan', '--mode', mode, '--json', '--no-progress'];
     const t0 = Date.now();
-    const child = spawn(cmd, a, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const env = { ...process.env };
+    if (PROFILE) env.DSA_INVENTORY_PROFILE = path.resolve(OUT, name('profile', mode));
+    const child = spawn(cmd, a, { stdio: ['ignore', 'pipe', 'pipe'], env });
     const out = [];
     let err = '';
     child.stdout.on('data', (d) => out.push(d));
@@ -57,6 +67,14 @@ function peakRss(stderr) {
   if (mac) return Number(mac[1]); // bytes on macOS
   const lin = /Maximum resident set size \(kbytes\):\s*(\d+)/.exec(stderr);
   return lin ? Number(lin[1]) * 1024 : null;
+}
+
+function cpuSeconds(stderr) {
+  const mac = /([\d.]+)\s+real\s+([\d.]+)\s+user\s+([\d.]+)\s+sys/.exec(stderr);
+  if (mac) return { user: Number(mac[2]), sys: Number(mac[3]) };
+  const u = /User time \(seconds\):\s*([\d.]+)/.exec(stderr);
+  const sy = /System time \(seconds\):\s*([\d.]+)/.exec(stderr);
+  return u && sy ? { user: Number(u[1]), sys: Number(sy[1]) } : null;
 }
 
 const within = (c, p) => c === p || c.startsWith(p.endsWith('/') ? p : p + '/');
@@ -133,8 +151,8 @@ function summarize(r) {
 for (const mode of MODES) {
   process.stderr.write(`scan --mode ${mode} …\n`);
   const res = await run(mode);
-  await fs.writeFile(path.join(OUT, `scan-${mode}.json`), res.stdout);
-  await fs.writeFile(path.join(OUT, `time-${mode}.txt`), res.stderr);
+  await fs.writeFile(path.join(OUT, name('scan', mode)), res.stdout);
+  await fs.writeFile(path.join(OUT, name('time', mode).replace(/json$/, 'txt')), res.stderr);
   let summary;
   try {
     summary = summarize(JSON.parse(res.stdout.toString()));
@@ -144,8 +162,10 @@ for (const mode of MODES) {
   summary.exitCode = res.code;
   summary.wallMs = res.wallMs;
   summary.peakRssBytes = peakRss(res.stderr);
-  await fs.writeFile(path.join(OUT, `summary-${mode}.json`), JSON.stringify(summary, null, 2));
+  summary.cpuSeconds = cpuSeconds(res.stderr);
+  summary.threadpool = process.env.UV_THREADPOOL_SIZE ?? 'default';
+  await fs.writeFile(path.join(OUT, name('summary', mode)), JSON.stringify(summary, null, 2));
   process.stderr.write(
-    `  ${mode}: ${(res.wallMs / 1000).toFixed(1)} s, discovered ${(summary.discoveredBytes / 1e9).toFixed(2)} GB, exit ${res.code}\n`,
+    `  ${mode}: ${(res.wallMs / 1000).toFixed(1)} s, discovered ${(summary.discoveredBytes / 1e9).toFixed(2)} GB, peak ${((summary.peakRssBytes ?? 0) / 1e6).toFixed(0)} MB, cpu ${JSON.stringify(summary.cpuSeconds)}, exit ${res.code}\n`,
   );
 }
