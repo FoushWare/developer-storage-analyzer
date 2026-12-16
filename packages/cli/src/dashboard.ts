@@ -73,7 +73,7 @@ export function launchPlanText(
     p === home || p.startsWith(home + path.sep) ? '~' + p.slice(home.length) : p;
   const lines = [
     plan.mode === 'full'
-      ? 'When the dashboard opens it runs a read-only full storage scan:'
+      ? 'When the dashboard opens it runs a read-only Smart Scan:'
       : 'When the dashboard opens it runs a read-only developer storage scan:',
     `  - developer storage: ${plan.roots.length ? plan.roots.map(tilde).join(', ') : 'no project folders found'}, plus the standard tool and cache locations`,
   ];

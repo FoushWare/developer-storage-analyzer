@@ -160,10 +160,10 @@ export function renderScanSummary(r: ScanResult, d: Display, verbose = false): s
 }
 
 const MODE_LABEL: Record<string, string> = {
-  developer: 'Quick developer scan (targeted: known caches, tools and projects only)',
-  media: 'Media scan (targeted: media locations only)',
-  full: 'Deep user storage scan (every accessible file in your home folder)',
-  disk: 'Full disk analysis (every accessible file on the startup data volume)',
+  developer: 'Developer Scan (targeted: known caches, tools and projects only)',
+  media: 'Media Scan (targeted: media locations only)',
+  full: 'Smart Scan (every accessible file in your home folder, counted once)',
+  disk: 'Full Disk Scan (every accessible file on the startup data volume)',
 };
 const REASON_LABEL: Record<string, string> = {
   'permission-denied': 'permission denied',

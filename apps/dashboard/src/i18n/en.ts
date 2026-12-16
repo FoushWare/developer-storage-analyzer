@@ -1071,10 +1071,8 @@ export const en = {
   'launch.excludedPlain': 'Excluded folders and disabled scanners are skipped.',
   'launch.mediaIncluded':
     'Large media and personal files in your media locations are included (full storage scan).',
-  'settings.autoScanMedia':
-    'Deep storage scan on launch: include media, personal files and everything in your home folder',
-  'settings.autoScanMediaDesc':
-    'On by default. The automatic scan is a deep storage scan: developer storage, media and every file you can access in your home folder, each counted once. Turn off for a quick developer-only scan. Personal files are never selected for you and can only go to the Trash.',
+  'settings.autoScanMedia': 'Smart Scan on launch: include media, personal files and everything in your home folder',
+  'settings.autoScanMediaDesc': 'On by default. The automatic scan is a Smart Scan: developer storage, media and every file you can access in your home folder, each counted once. Turn off for a Developer Scan only. Personal files are never selected for you and can only go to the Trash.',
   // ── Dashboard redesign (0.4.0) ──
   'navGroup.workspace': 'Workspace',
   'navGroup.storage': 'Storage',

@@ -188,7 +188,7 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   const dmg = path.join(env().home, 'Downloads', 'Installer.dmg');
   // A developer-only scan (still offered on the Scan page and in the Rescan menu).
   await page.goto('/#/scan');
-  await page.getByRole('radio', { name: /^Quick developer scan/ }).check();
+  await page.getByRole('radio', { name: /^Developer Scan/ }).check();
   await page.getByTestId('start-scan').click();
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
   await waitScanIdle(page);
@@ -203,7 +203,7 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   // The Media page hands over to the Scan page with the Media & Personal mode chosen.
   await page.goto('/#/media');
   await page.getByRole('button', { name: 'Change folders' }).click();
-  await expect(page.getByRole('radio', { name: /Media & Personal/ })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /Media Scan/ })).toBeChecked();
   const locations = page.getByTestId('media-locations');
   await expect(locations.getByRole('checkbox', { name: /Downloads/ })).toBeChecked();
   // The home folder itself is refused as a media location.
@@ -265,7 +265,7 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByText('Settings saved.')).toBeVisible();
   await page.goto('/#/scan');
-  await page.getByRole('radio', { name: /^Quick developer scan/ }).check();
+  await page.getByRole('radio', { name: /^Developer Scan/ }).check();
   await page.getByTestId('start-scan').click();
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
   await waitScanIdle(page);
@@ -282,7 +282,7 @@ test('media page: kinds, filters, preview, duplicates and selection that persist
 }) => {
   const png = path.join(env().home, 'Pictures', 'sunset.png');
   await page.goto('/#/scan');
-  await page.getByRole('radio', { name: /Media & Personal/ }).check();
+  await page.getByRole('radio', { name: /Media Scan/ }).check();
   // Pictures and Music are default media locations since the full storage scan default.
   const pictures = page.getByTestId('media-locations').getByRole('checkbox', { name: /Pictures/ });
   await expect(pictures).toBeChecked();
@@ -370,7 +370,7 @@ test('media page: kinds, filters, preview, duplicates and selection that persist
 
   // Back to a developer scan for the following tests.
   await page.goto('/#/scan');
-  await page.getByRole('radio', { name: /^Quick developer scan/ }).check();
+  await page.getByRole('radio', { name: /^Developer Scan/ }).check();
   await page.getByTestId('start-scan').click();
   await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
   await waitScanIdle(page);

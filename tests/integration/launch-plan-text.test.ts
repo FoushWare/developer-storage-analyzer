@@ -14,7 +14,7 @@ describe('launch plan text', () => {
       },
       home,
     );
-    expect(s).toContain('read-only full storage scan');
+    expect(s).toContain('read-only Smart Scan');
     expect(s).toContain('~/Projects');
     expect(s).toContain('~/Downloads, ~/Movies');
     expect(s).toContain('Nothing is selected or deleted automatically');
