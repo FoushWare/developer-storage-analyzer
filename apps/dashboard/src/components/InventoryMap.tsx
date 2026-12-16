@@ -10,6 +10,7 @@ import { bytes } from '../format';
 import { useStore } from '../store';
 import { useI18n, type MessageKey } from '../i18n';
 import { GROUPS } from './StorageFigures';
+import { openExplorer } from '../storageModel';
 import { Icon, type IconName } from './Icon';
 
 const GROUP_ICON: Record<StorageGroup, IconName> = {
@@ -140,9 +141,7 @@ export function InventoryMap({ scan, go }: { scan: ScanResult; go: (p: string) =
     : null;
   const center = hovered ?? focus;
   const openCategory = (n: Node) => {
-    if (n.category) sessionStorage.setItem('dsa-inv-category', n.category);
-    localStorage.setItem('dsa-explorer-tab', 'storage');
-    go('explorer');
+    openExplorer(go, { scope: 'all', category: n.category ?? null });
   };
   const activate = (n: Node) => {
     if (n.children?.length) setFocusId(n.id);

@@ -424,7 +424,7 @@ export function ViewToggle<V extends string>({
 }: {
   value: V;
   onChange: (v: V) => void;
-  options: Array<{ id: V; icon: IconName; label: string }>;
+  options: Array<{ id: V; icon: IconName; label: string; testId?: string }>;
   label: string;
 }) {
   return (
@@ -436,6 +436,7 @@ export function ViewToggle<V extends string>({
           aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
           title={o.label}
+          data-testid={o.testId}
         >
           <Icon name={o.icon} size={14} />
           <span className="sr-only sm:not-sr-only">{o.label}</span>

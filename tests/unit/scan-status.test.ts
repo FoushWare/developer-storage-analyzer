@@ -93,11 +93,11 @@ describe('scan status line', () => {
   });
 
   it('no status wording claims the whole disk or computer', () => {
-    // "Full disk analysis" is the name of a scan mode (its coverage is shown separately and
+    // "Full Disk Scan" (formerly "Full disk analysis") is the name of a scan mode (its coverage is shown separately and
     // never claimed complete); no other status wording may mention the disk.
     for (const [k, v] of Object.entries(en))
       if (k.startsWith('status.'))
-        expect(v.replace(/full disk analysis/i, 'mode')).not.toMatch(
+        expect(v.replace(/full disk (analysis|scan)/i, 'mode')).not.toMatch(
           /\b(entire|whole|all files|disk|computer|complete coverage)\b/i,
         );
   });

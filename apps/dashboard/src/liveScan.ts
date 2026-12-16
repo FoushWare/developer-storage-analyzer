@@ -16,6 +16,7 @@ export interface LiveScan {
   currentScanner: string | null;
   currentPath: string | null;
   directoriesVisited: number;
+  filesVisited: number;
   candidatesFound: number;
   elapsedMs: number;
   warnings: ScanWarning[];
@@ -60,6 +61,7 @@ export function newLive(scanId: string, startedAt: number, kind: LiveKind = 'unk
     currentScanner: null,
     currentPath: null,
     directoriesVisited: 0,
+    filesVisited: 0,
     candidatesFound: 0,
     elapsedMs: 0,
     warnings: [],
@@ -120,6 +122,7 @@ export function reduceLive(
         ...cur,
         elapsedMs: e.elapsedMs,
         directoriesVisited: e.directoriesVisited,
+        filesVisited: e.filesVisited ?? cur.filesVisited,
         candidatesFound: e.candidatesFound,
         currentPath: e.currentPath,
         currentScanner: e.currentScanner ?? cur.currentScanner,

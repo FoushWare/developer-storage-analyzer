@@ -14,81 +14,106 @@ import {
   sizeLabel,
 } from '../format';
 import { Empty, RiskBadge, SearchField, ToolbarSelect, Tip, ViewToggle } from '../components/ui';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { FileBrowser } from '../components/FileBrowser';
-import { InventoryExplorer } from '../components/InventoryExplorer';
+import { StorageBrowser } from '../components/StorageBrowser';
+import { storageAccounting } from '@dsa/contracts';
+import { takeExplorerTarget, type ExplorerScope, type ExplorerTarget } from '../storageModel';
 import { OriginBadge, SelectionControls } from '../components/Recommended';
 import { StorageTreemap } from '../components/StorageTreemap';
-import { currentLocale, intlLocale, useT } from '../i18n';
+import { currentLocale, intlLocale, useT, type MessageKey } from '../i18n';
 
 type SortKey = 'size' | 'name' | 'risk' | 'modified';
-type Tab = 'storage' | 'files' | 'candidates';
 const MIN_SIZES = [0, 1e6, 1e7, 1e8, 1e9];
+const SCOPES: Array<{ id: ExplorerScope; icon: IconName; key: MessageKey }> = [
+  { id: 'all', icon: 'layers', key: 'sb.scope.all' },
+  { id: 'candidates', icon: 'sparkle', key: 'sb.scope.candidates' },
+  { id: 'protected', icon: 'shield', key: 'sb.scope.protected' },
+  { id: 'trash', icon: 'trash', key: 'sb.scope.trash' },
+  { id: 'files', icon: 'folder', key: 'sb.scope.files' },
+];
+const SCOPE_KEY = 'dsa-explorer-scope';
 
+function initialScope(target: ExplorerTarget | null): ExplorerScope {
+  if (target) return target.scope;
+  const v = localStorage.getItem(SCOPE_KEY) ?? localStorage.getItem('dsa-explorer-tab');
+  // 0.5.0 tab names: storage / candidates / files.
+  if (v === 'storage') return 'all';
+  return SCOPES.some((s) => s.id === v) ? (v as ExplorerScope) : 'all';
+}
+
+/**
+ * Storage Explorer (v0.5.1): one place to see where storage goes. Scopes keep the kinds of
+ * storage apart: everything analysed (report-only), cleanup candidates (the only selectable
+ * items), protected and report-only storage, the Trash, and a live folder browser.
+ */
 export function Explorer({ go }: { go: (p: string) => void }) {
-  // The Storage tab (deep scan inventory) opens from the Overview's "Explore storage".
-  const [tab, setTab] = useState<Tab>(
-    () => (localStorage.getItem('dsa-explorer-tab') as Tab | null) ?? 'candidates',
-  );
+  const [target] = useState(() => takeExplorerTarget());
+  const [scope, setScope] = useState<ExplorerScope>(() => initialScope(target));
   const [detail, setDetail] = useState<Candidate | null>(null);
+  const { scan } = useStore();
   const t = useT();
-  const pick = (next: Tab) => {
-    setTab(next);
-    localStorage.setItem('dsa-explorer-tab', next);
+  const pick = (next: ExplorerScope) => {
+    setScope(next);
+    localStorage.setItem(SCOPE_KEY, next);
   };
+  const acct = useMemo(() => (scan ? storageAccounting(scan) : null), [scan]);
+  const figure = (s: ExplorerScope) =>
+    !scan || !acct
+      ? null
+      : s === 'all'
+        ? acct.inventoried
+          ? acct.discoveredBytes
+          : null
+        : s === 'candidates'
+          ? scan.candidates
+              .filter((c) => !c.personalData)
+              .reduce((a, c) => a + (c.sizes.allocatedBytes ?? 0), 0)
+          : s === 'protected'
+            ? acct.inventoried
+              ? acct.protectedBytes
+              : null
+            : s === 'trash'
+              ? acct.trashBytes
+              : null;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="seg" role="tablist" aria-label={t('explorer.view')}>
-          <button
-            role="tab"
-            id="tab-storage"
-            aria-selected={tab === 'storage'}
-            aria-controls="panel-explorer"
-            onClick={() => pick('storage')}
-            data-testid="tab-storage"
-          >
-            <Icon name="layers" size={14} />
-            {t('explorer.storage')}
-          </button>
-          <button
-            role="tab"
-            id="tab-candidates"
-            aria-selected={tab === 'candidates'}
-            aria-controls="panel-explorer"
-            onClick={() => pick('candidates')}
-          >
-            <Icon name="sparkle" size={14} />
-            {t('overview.candidates')}
-          </button>
-          <button
-            role="tab"
-            id="tab-files"
-            aria-selected={tab === 'files'}
-            aria-controls="panel-explorer"
-            onClick={() => pick('files')}
-          >
-            <Icon name="folder" size={14} />
-            {t('explorer.files')}
-          </button>
+        <div className="seg overflow-x-auto" role="tablist" aria-label={t('explorer.view')}>
+          {SCOPES.map((s) => {
+            const f = figure(s.id);
+            return (
+              <button
+                key={s.id}
+                role="tab"
+                id={`tab-${s.id}`}
+                aria-selected={scope === s.id}
+                aria-controls="panel-explorer"
+                onClick={() => pick(s.id)}
+                data-testid={`sb-scope-${s.id}`}
+              >
+                <Icon name={s.icon} size={14} />
+                {t(s.key)}
+                {f !== null && <span className="subtle tabular text-xs">{bytes(f)}</span>}
+              </button>
+            );
+          })}
         </div>
-        <Tip
-          text={
-            tab === 'files'
-              ? t('explorer.filesDesc')
-              : tab === 'storage'
-                ? t('explorer.storageDesc')
-                : t('explorer.candidatesDesc')
-          }
-        />
+        <Tip text={t(`sb.scopeDesc.${scope}` as MessageKey)} />
       </div>
-      <div id="panel-explorer" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab === 'storage' ? (
-          <InventoryExplorer go={go} />
-        ) : tab === 'files' ? (
+      <div id="panel-explorer" role="tabpanel" aria-labelledby={`tab-${scope}`}>
+        {scope === 'files' ? (
           <FileBrowser onDetails={setDetail} />
-        ) : (
+        ) : scope === 'candidates' ? (
           <CandidatesView go={go} onDetails={setDetail} />
+        ) : (
+          <StorageBrowser
+            scope={scope}
+            initialCategory={target?.scope === scope ? (target.category ?? null) : null}
+            initialPath={target?.scope === scope ? (target.path ?? null) : null}
+            onScope={pick}
+            go={go}
+          />
         )}
       </div>
       <CandidateDetails candidate={detail} onClose={() => setDetail(null)} />

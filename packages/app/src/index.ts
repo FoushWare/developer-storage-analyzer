@@ -43,6 +43,7 @@ import {
 } from './browse.ts';
 import {
   buildSnapshot,
+  coverageSummary,
   compareScans,
   createCommandRunner,
   createPlatformAdapter,
@@ -1056,6 +1057,10 @@ export class App {
       projectCount: r.projects.length,
       warningCount: r.warningCount,
       snapshot: buildSnapshot(r),
+      coverage: coverageSummary(
+        r,
+        this.platform.platform === 'darwin' ? settings.extendedStorageAccess : null,
+      ),
     };
     const h = await this.getHistory();
     await this.historyStore.save(this.prune({ ...h, scans: [...h.scans, entry] }, settings));
@@ -1174,7 +1179,8 @@ export class App {
     return (
       inv.directories.some((d) => d.path === p) ||
       inv.largestFiles.some((f) => f.path === p) ||
-      inv.unscanned.some((u) => u.path === p)
+      inv.unscanned.some((u) => u.path === p) ||
+      inv.trashPath === p
     );
   }
 

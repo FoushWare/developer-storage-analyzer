@@ -2,6 +2,7 @@ import {
   SNAPSHOT_PROJECT_LIMIT,
   type CleanupHistoryEntry,
   type ScanComparison,
+  type ScanCoverageSummary,
   type ScanHistoryEntry,
   type ScanResult,
   type ScanSnapshot,
@@ -10,6 +11,34 @@ import {
 import { isWithin } from './paths.ts';
 
 type Bucket = { count: number; allocatedBytes: number; reclaimableBytes: number };
+
+/**
+ * What a finished scan could analyse, saved with its history entry so that a later scan of
+ * the same scope can show what changed (e.g. after Extended Storage Access was turned on).
+ */
+export function coverageSummary(
+  r: ScanResult,
+  extendedAccess: boolean | null,
+): ScanCoverageSummary {
+  const inv = r.inventory;
+  const blocked = new Set<string>();
+  for (const u of inv?.unscanned ?? [])
+    if (u.reason === 'permission-denied' || u.reason === 'needs-extended-access')
+      blocked.add(u.path);
+  for (const w of r.warnings) if (w.code === 'permission-denied' && w.path) blocked.add(w.path);
+  const trashListed = inv ? !inv.unscanned.some((u) => /[/\\]\.Trash$/.test(u.path)) : false;
+  return {
+    mode: r.mode,
+    extendedAccess,
+    inventoried: Boolean(inv),
+    inventoryRoots: (inv?.roots.map((x) => x.path) ?? []).sort(),
+    analysedBytes: inv?.totals.allocatedBytes ?? 0,
+    analysedFiles: inv?.totals.files ?? 0,
+    trashBytes: inv && trashListed ? (inv.categories.trash?.allocatedBytes ?? 0) : null,
+    unscannedCount: { ...(inv?.unscannedCount ?? {}) },
+    blocked: [...blocked].sort().slice(0, 200),
+  };
+}
 
 /** Compact, comparable breakdown of a finished scan, saved with its history entry. */
 export function buildSnapshot(r: ScanResult): ScanSnapshot {

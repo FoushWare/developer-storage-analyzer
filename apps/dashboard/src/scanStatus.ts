@@ -101,6 +101,7 @@ export function problemCount(scan: ScanResult): number {
   if (!scan.partial) return 0;
   const n =
     scan.warnings.filter((w) => w.code === 'permission-denied').length +
+    (scan.inventory?.unscannedCount['permission-denied'] ?? 0) +
     scan.scanners.filter((s) => s.status === 'error').length;
   return n || scan.warningCount;
 }

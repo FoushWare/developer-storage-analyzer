@@ -79,7 +79,7 @@ export function LiveScanPanel({ compact = false }: { compact?: boolean }) {
         </button>
       </div>
       <ProgressBar indeterminate />
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className={`grid min-w-0 gap-4 ${compact ? '' : 'md:grid-cols-2'}`}>
         <ol
           className="flex flex-col gap-1 text-sm"
           aria-label={t('live.steps')}
@@ -135,10 +135,13 @@ export function LiveScanPanel({ compact = false }: { compact?: boolean }) {
               {cats.slice(0, compact ? 5 : 8).map((c) => (
                 <li
                   key={c.cat}
-                  className="grid grid-cols-[130px_1fr_90px] items-center gap-2 text-sm"
+                  className="grid min-w-0 grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] items-center gap-2 text-sm"
                 >
                   <span className="truncate">{CATEGORY_LABELS[c.cat] ?? c.cat}</span>
-                  <span className="h-2 rounded" style={{ background: 'var(--surface-2)' }}>
+                  <span
+                    className="block h-2 min-w-0 rounded"
+                    style={{ background: 'var(--surface-2)' }}
+                  >
                     <span
                       className="block h-2 rounded"
                       style={{
@@ -220,7 +223,7 @@ function LiveInventory({ live, now, compact }: { live: LiveScan; now: number; co
           {bytes(inv.allocatedBytes)}
         </span>
       </div>
-      <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+      <dl className={`grid grid-cols-2 gap-2 text-sm ${compact ? '' : 'sm:grid-cols-4'}`}>
         <div>
           <dt className="muted text-xs">{t('live.inv.files')}</dt>
           <dd className="tabular">{inv.files.toLocaleString()}</dd>
@@ -247,10 +250,13 @@ function LiveInventory({ live, now, compact }: { live: LiveScan; now: number; co
           {cats.map(([k, v]) => (
             <li
               key={k}
-              className="grid grid-cols-[minmax(0,190px)_1fr_90px] items-center gap-2 text-sm"
+              className="grid min-w-0 grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto] items-center gap-2 text-sm"
             >
               <span className="truncate">{t(`scat.${k}` as MessageKey)}</span>
-              <span className="h-2 rounded" style={{ background: 'var(--surface-2)' }}>
+              <span
+                className="block h-2 min-w-0 rounded"
+                style={{ background: 'var(--surface-2)' }}
+              >
                 <span
                   className="block h-2 rounded"
                   style={{

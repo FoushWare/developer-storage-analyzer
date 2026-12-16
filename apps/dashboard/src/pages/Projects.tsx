@@ -1,3 +1,4 @@
+import { openExplorer } from '../storageModel';
 import { RevealButton } from '../components/RevealButton';
 import { useMemo, useState } from 'react';
 import { useStore } from '../store';
@@ -263,8 +264,7 @@ export function Projects({ go }: { go: (p: string) => void }) {
                       className="btn btn-sm"
                       onClick={() => {
                         sessionStorage.setItem('dsa-browse-path', p.root);
-                        localStorage.setItem('dsa-explorer-tab', 'files');
-                        go('explorer');
+                        openExplorer(go, { scope: 'files' });
                       }}
                     >
                       <Icon name="folder" size={13} />
