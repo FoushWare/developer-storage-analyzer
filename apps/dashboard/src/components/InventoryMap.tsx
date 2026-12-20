@@ -266,7 +266,7 @@ export function InventoryMap({ scan, go }: { scan: ScanResult; go: (p: string) =
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate text-sm">{n.label}</span>
-                    <span className="meter mt-1 block" style={{ height: 4 }} aria-hidden="true">
+                    <span className="meter mt-1" style={{ height: 4 }} aria-hidden="true">
                       <span style={{ width: `${pct}%`, minWidth: 2, background: n.color }} />
                     </span>
                   </span>

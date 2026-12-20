@@ -68,6 +68,14 @@ test('results: one set of figures, honest coverage and clear next steps', async 
   await expect(page.getByTestId('fig-reclaimable')).toBeVisible();
   await page.goto('/#/overview');
   await expect(page.getByTestId('kpi-discovered')).toContainText(analysed);
+  // The storage map's bars are drawn in proportion (they used to render empty).
+  const widths = await page
+    .getByTestId('inventory-map-list')
+    .locator('.meter > span')
+    .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+  expect(widths.length).toBeGreaterThan(1);
+  expect(Math.min(...widths)).toBeGreaterThan(0);
+  expect(Math.max(...widths)).toBeGreaterThan(Math.min(...widths) * 2);
   await page.goto('/#/explorer');
   await expect(page.getByTestId('sb-total')).toContainText(analysed);
   await page.context().close();

@@ -138,6 +138,12 @@ for (const theme of ['dark', 'light'] as const)
         await page.waitForTimeout(400);
         await page.screenshot({ path: f('09-explorer-trash') });
       }
+      // Potential savings: the card opens the opportunities behind it.
+      await page.goto('/#/overview');
+      await page.getByTestId('kpi-reclaimable').click();
+      await page.getByTestId('savings-breakdown').waitFor();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: f('09b-potential-savings') });
 
       // Extended Storage Access: macOS, access verified, setting off.
       await page.route('**/api/session', async (route) => {
