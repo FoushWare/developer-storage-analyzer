@@ -157,6 +157,7 @@ test('every page is translated: headings, buttons, column headers and navigation
 test('right-to-left layout mirrors the sidebar and keeps paths left to right', async ({ page }) => {
   await inArabic(page);
   await page.goto('/#/explorer');
+  await page.getByRole('tab', { name: /^مرشّحات التنظيف/ }).click();
   const nav = await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).boundingBox();
   const main = await page.locator('#main').boundingBox();
   expect(nav && main).toBeTruthy();
@@ -203,6 +204,7 @@ test('Arabic cleanup keeps every safety step: Trash vs permanent, typed "delete"
 }) => {
   await inArabic(page);
   await page.goto('/#/explorer');
+  await page.getByRole('tab', { name: /^مرشّحات التنظيف/ }).click();
   // A low-risk item, so the only extra step is the typed confirmation.
   await page.getByRole('combobox', { name: 'الخطورة' }).selectOption('low');
   const box = page.locator('table.data input[type=checkbox]:not([disabled])').first();

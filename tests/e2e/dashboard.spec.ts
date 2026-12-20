@@ -3,6 +3,15 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import { readFileSync } from 'node:fs';
+import {
+  openAdvanced,
+  openReport,
+  openScanReady,
+  pickMode,
+  runScan,
+  startAndFinish,
+  waitScanIdle,
+} from './scan-helper.ts';
 const env = () =>
   JSON.parse(readFileSync(path.resolve('tests/e2e/.state/env.json'), 'utf8')) as {
     base: string;
@@ -24,19 +33,10 @@ async function shot(page: Page, name: string) {
 
 test.describe.configure({ mode: 'serial' });
 
-/** Waits until no scan is running, so a scan started by one test never finishes inside the next. */
-async function waitScanIdle(page: Page) {
-  await expect
-    .poll(
-      () =>
-        page.evaluate(async () => {
-          const { csrfToken } = await (await fetch('/api/session')).json();
-          const r = await fetch('/api/scans/active', { headers: { 'X-DSA-CSRF': csrfToken } });
-          return (await r.json()).active;
-        }),
-      { timeout: 30_000 },
-    )
-    .toBeNull();
+/** The Explorer's cleanup candidates (after a Smart Scan it opens on All storage). */
+async function openCandidates(page: Page) {
+  await page.goto('/#/explorer');
+  await page.getByRole('tab', { name: /^Cleanup candidates/ }).click();
 }
 
 test('starts with an empty state and no deletion', async ({ page }) => {
@@ -58,12 +58,16 @@ test('starts with an empty state and no deletion', async ({ page }) => {
 });
 
 test('runs a scan with live progress and shows real fixture results', async ({ page }) => {
-  await page.goto('/#/scan');
-  await expect(page.getByRole('button', { name: 'Start scan' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Start scan' }).click();
-  await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
+  await openScanReady(page);
+  // Smart Scan is the recommended default of the four scan modes (v0.5.1).
+  await expect(page.getByRole('radio', { name: /^Smart Scan/ })).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Start Smart Scan' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Start Smart Scan' }).click();
+  // The page switches to the results by itself.
+  await expect(page.getByTestId('results-title')).toHaveText('Scan complete', { timeout: 30_000 });
   await waitScanIdle(page);
-  // Per-scanner status is progressive disclosure on the redesigned Scan page.
+  // Per-scanner status is in the technical report, one click away.
+  await openReport(page);
   await page.getByTestId('scanner-status').locator('summary').click();
   await expect(page.getByRole('cell', { name: 'Node.js project artifacts' })).toBeVisible();
   await shot(page, 'scan');
@@ -77,22 +81,26 @@ test('runs a scan with live progress and shows real fixture results', async ({ p
 });
 
 test('scan can be cancelled', async ({ page }) => {
-  await page.goto('/#/scan');
-  await page.getByRole('button', { name: 'Start scan' }).click();
+  await openScanReady(page);
+  await page.getByTestId('start-scan').click();
   // The fixture scan is fast; accept either a visible cancel or an already completed scan.
   const cancel = page.getByRole('button', { name: 'Cancel scan' });
   if (await cancel.isVisible().catch(() => false))
     await cancel.click({ timeout: 2_000 }).catch(() => undefined); // it may vanish as the scan ends
-  await expect(page.getByText(/Last scan (completed|cancelled)/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('scan-results')).toHaveAttribute(
+    'data-outcome',
+    /^(completed|cancelled|partial)$/,
+    { timeout: 30_000 },
+  );
   // The Overview status line names the outcome; a cancelled scan says its results are partial.
   await page.goto('/#/overview');
   const status = page.getByTestId('scan-status');
   await expect(status).toHaveAttribute('data-state', /^(completed|cancelled|partial)$/);
   if ((await status.getAttribute('data-state')) === 'cancelled')
     await expect(status).toContainText('cancelled (partial results)');
-  await page.goto('/#/scan');
   // A cancelled scan leaves partial results; later tests need a complete one.
-  await page.getByRole('button', { name: 'Start scan' }).click();
+  await openScanReady(page);
+  await page.getByTestId('start-scan').click();
   await expect
     .poll(
       () =>
@@ -110,7 +118,7 @@ test('scan can be cancelled', async ({ page }) => {
 });
 
 test('explorer filters, sorts, groups and shows details accessibly', async ({ page }) => {
-  await page.goto('/#/explorer');
+  await openCandidates(page);
   await page.getByLabel('Search', { exact: true }).fill('node_modules');
   await expect(page.getByText('web-app/node_modules', { exact: true })).toBeVisible();
   await expect(page.getByText('Xcode DerivedData', { exact: true })).toHaveCount(0);
@@ -146,7 +154,7 @@ test('explorer filters, sorts, groups and shows details accessibly', async ({ pa
 });
 
 test('advanced discovery shows evidence scores and protects personal data', async ({ page }) => {
-  await page.goto('/#/explorer');
+  await openCandidates(page);
   await page.getByTestId('category-rail').locator('[data-category="app-leftovers"]').click();
   await page.getByRole('button', { name: 'Details for com.gone.OldApp (Caches)' }).click();
   const leftover = page.getByRole('dialog', { name: 'com.gone.OldApp (Caches)' });
@@ -171,9 +179,9 @@ test('advanced discovery shows evidence scores and protects personal data', asyn
   await expect(page.getByText('(opt-in, off by default)')).toHaveCount(3);
   await expect(page.getByRole('checkbox', { name: /Browser caches/ })).not.toBeChecked();
   // On Scan, a category whose scanners are all off is never shown as selected.
-  await page.goto('/#/scan');
-  // All categories ticked: the list is folded away until asked for.
-  await page.getByTestId('scan-categories').getByText('Choose categories').click();
+  await openScanReady(page);
+  // Categories live in Advanced options, folded away until asked for.
+  await openAdvanced(page);
   const off = page.getByTestId('scan-categories').getByRole('checkbox', { name: /Browser caches/ });
   await expect(off).toBeDisabled();
   await expect(off).not.toBeChecked();
@@ -187,11 +195,7 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
 }) => {
   const dmg = path.join(env().home, 'Downloads', 'Installer.dmg');
   // A developer-only scan (still offered on the Scan page and in the Rescan menu).
-  await page.goto('/#/scan');
-  await page.getByRole('radio', { name: /^Developer Scan/ }).check();
-  await page.getByTestId('start-scan').click();
-  await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
-  await waitScanIdle(page);
+  await runScan(page, 'developer');
   await page.goto('/#/media');
   // A developer scan did not look at media: say "not scanned yet", not "none found" (#111).
   await expect(page.getByText('Media hasn’t been scanned yet')).toBeVisible();
@@ -216,14 +220,12 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
       .first(),
   ).toBeVisible();
   await page.getByLabel('Add a media folder').fill('');
-  await page.getByTestId('start-scan').click();
-  await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
-  await waitScanIdle(page);
+  await startAndFinish(page);
   await page.goto('/#/overview');
   // Media is part of the Overview: breakdown by type.
   await expect(page.getByTestId('media-overview')).toContainText('large file');
   await expect(page.getByTestId('media-overview').locator('[data-kind="installer"]')).toBeVisible();
-  await page.goto('/#/explorer');
+  await openCandidates(page);
   await page.getByLabel('Search', { exact: true }).fill('Installer.dmg');
   await expect(page.getByRole('checkbox', { name: 'Select Installer.dmg' })).toHaveCount(0);
   await page.goto('/#/media');
@@ -264,11 +266,7 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   await page.getByRole('checkbox', { name: /Device backups/ }).uncheck();
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByText('Settings saved.')).toBeVisible();
-  await page.goto('/#/scan');
-  await page.getByRole('radio', { name: /^Developer Scan/ }).check();
-  await page.getByTestId('start-scan').click();
-  await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
-  await waitScanIdle(page);
+  await runScan(page, 'developer');
 });
 
 /** The redesigned Media toolbar keeps the detailed filters behind a "Filters" toggle. */
@@ -281,14 +279,13 @@ test('media page: kinds, filters, preview, duplicates and selection that persist
   page,
 }) => {
   const png = path.join(env().home, 'Pictures', 'sunset.png');
-  await page.goto('/#/scan');
-  await page.getByRole('radio', { name: /Media Scan/ }).check();
+  await openScanReady(page);
+  await pickMode(page, 'media');
+  await openAdvanced(page);
   // Pictures and Music are default media locations since the full storage scan default.
   const pictures = page.getByTestId('media-locations').getByRole('checkbox', { name: /Pictures/ });
   await expect(pictures).toBeChecked();
-  await page.getByTestId('start-scan').click();
-  await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
-  await waitScanIdle(page);
+  await startAndFinish(page);
 
   await page.goto('/#/media');
   const grid = page.getByTestId('media-grid');
@@ -351,7 +348,7 @@ test('media page: kinds, filters, preview, duplicates and selection that persist
   await page.getByLabel('Search', { exact: true }).fill('');
   await page.getByRole('button', { name: /List/ }).click();
   await expect(page.getByTestId('media-list')).toBeVisible();
-  await page.goto('/#/explorer');
+  await openCandidates(page);
   await expect(bar).toContainText('1 item selected');
   await page.reload();
   await page.goto('/#/media');
@@ -369,11 +366,7 @@ test('media page: kinds, filters, preview, duplicates and selection that persist
   await page.getByRole('button', { name: /Grid/ }).click();
 
   // Back to a developer scan for the following tests.
-  await page.goto('/#/scan');
-  await page.getByRole('radio', { name: /^Developer Scan/ }).check();
-  await page.getByTestId('start-scan').click();
-  await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
-  await waitScanIdle(page);
+  await runScan(page, 'developer');
 });
 
 test('storage map drills into a family and back, with the list in sync (#101)', async ({
@@ -410,8 +403,8 @@ test('projects view lists detected projects', async ({ page }) => {
 
 test('file explorer browses folders and hidden files read-only', async ({ page }) => {
   const web = path.join(env().projects, 'web-app');
-  await page.goto('/#/explorer');
-  await page.getByRole('tab', { name: /Files/ }).click();
+  await openCandidates(page);
+  await page.getByRole('tab', { name: /Browse disk/ }).click();
   const fb = page.getByTestId('file-browser');
   await expect(fb.getByRole('button', { name: 'Open folder web-app' })).toBeVisible();
   await fb.getByRole('button', { name: 'Open folder web-app' }).click();
@@ -452,7 +445,7 @@ test('file explorer browses folders and hidden files read-only', async ({ page }
 
 test('privacy mode masks the home folder in every path', async ({ page }) => {
   const home = env().home;
-  await page.goto('/#/explorer');
+  await openCandidates(page);
   await page.getByRole('tab', { name: 'Cleanup candidates' }).click();
   await page.getByRole('button', { name: /^Privacy/ }).click();
   await expect(page.getByRole('button', { name: /^Privacy on/ })).toBeVisible();
@@ -461,7 +454,7 @@ test('privacy mode masks the home folder in every path', async ({ page }) => {
     await page.waitForTimeout(300);
     expect(await page.locator('main').innerText()).not.toContain(home);
   }
-  await page.goto('/#/explorer');
+  await openCandidates(page);
   await page.getByRole('button', { name: 'Details for Xcode Archives' }).click();
   await expect(page.getByTestId('detail-location')).toHaveText(/^~\//);
   await page.keyboard.press('Escape');
@@ -471,7 +464,7 @@ test('privacy mode masks the home folder in every path', async ({ page }) => {
 
 test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page }) => {
   const nm = path.join(env().projects, 'web-app', 'node_modules');
-  await page.goto('/#/explorer');
+  await openCandidates(page);
   // Wait for the scan to load (it preselects the recommended items) before clearing.
   await expect(page.getByRole('checkbox', { name: /^Select / }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Clear view selection' }).click();
@@ -531,7 +524,7 @@ test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page
   // F3: the cleaned item leaves the selection, the badge and the scan totals.
   await expect(page.getByTestId('selection-sync')).toContainText('removed from your selection');
   await expect(page.getByRole('link', { name: /^Cleanup/ })).toHaveText('Cleanup');
-  await page.goto('/#/explorer');
+  await openCandidates(page);
   await page.getByLabel('Search', { exact: true }).fill('web-app/node_modules');
   await expect(page.getByText('No items match these filters')).toBeVisible();
   await page.goto('/#/cleanup');

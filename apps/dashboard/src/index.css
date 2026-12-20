@@ -925,7 +925,8 @@ input[type='radio'] {
     overflow: hidden;
     border: 1px solid var(--surface);
     border-radius: 6px;
-    background: color-mix(in srgb, var(--tile) 78%, var(--surface));
+    /* Darkened so white labels keep at least 4.5:1 contrast on every category colour. */
+    background: color-mix(in srgb, var(--tile) 58%, #000);
     color: #fff;
     text-align: start;
     font-size: 0.75rem;

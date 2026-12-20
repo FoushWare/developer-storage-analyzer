@@ -111,7 +111,9 @@ describe('deep storage scan', () => {
     const after = await (await app.startScan({ mode: 'full' })).done;
     // The Trash of the latest Smart Scan can be revealed (read-only).
     expect(await app.isRevealablePath(after.inventory!.trashPath!)).toBe(true);
-    await (await app.startScan({ mode: 'developer' })).done;
+    await (
+      await app.startScan({ mode: 'developer' })
+    ).done;
     const h = await app.getHistory();
     const cov = (id: string) => h.scans.find((s) => s.scanId === id)!.coverage!;
     // The fixture platform is macOS-like only when the platform says so; the setting is

@@ -34,12 +34,13 @@ const SCOPES: Array<{ id: ExplorerScope; icon: IconName; key: MessageKey }> = [
 ];
 const SCOPE_KEY = 'dsa-explorer-scope';
 
-function initialScope(target: ExplorerTarget | null): ExplorerScope {
+/** The scope asked for or chosen before; null when there is no preference. */
+function initialScope(target: ExplorerTarget | null): ExplorerScope | null {
   if (target) return target.scope;
   const v = localStorage.getItem(SCOPE_KEY) ?? localStorage.getItem('dsa-explorer-tab');
   // 0.5.0 tab names: storage / candidates / files.
   if (v === 'storage') return 'all';
-  return SCOPES.some((s) => s.id === v) ? (v as ExplorerScope) : 'all';
+  return SCOPES.some((s) => s.id === v) ? (v as ExplorerScope) : null;
 }
 
 /**
@@ -49,7 +50,7 @@ function initialScope(target: ExplorerTarget | null): ExplorerScope {
  */
 export function Explorer({ go }: { go: (p: string) => void }) {
   const [target] = useState(() => takeExplorerTarget());
-  const [scope, setScope] = useState<ExplorerScope>(() => initialScope(target));
+  const [chosen, setScope] = useState<ExplorerScope | null>(() => initialScope(target));
   const [detail, setDetail] = useState<Candidate | null>(null);
   const { scan } = useStore();
   const t = useT();
@@ -58,6 +59,9 @@ export function Explorer({ go }: { go: (p: string) => void }) {
     localStorage.setItem(SCOPE_KEY, next);
   };
   const acct = useMemo(() => (scan ? storageAccounting(scan) : null), [scan]);
+  // No preference yet: all storage after a Smart or Full Disk Scan, otherwise the
+  // cleanup candidates (a Developer or Media Scan does not measure all storage).
+  const scope: ExplorerScope = chosen ?? (scan && !acct?.inventoried ? 'candidates' : 'all');
   const figure = (s: ExplorerScope) =>
     !scan || !acct
       ? null

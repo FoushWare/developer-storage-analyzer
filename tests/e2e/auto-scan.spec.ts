@@ -65,10 +65,16 @@ test('opening the dashboard starts one read-only scan from the Overview', async 
   await page.context().close();
 });
 
+/** After a Smart Scan the Explorer opens on All storage; cleanup candidates are one tab away. */
+async function toCandidates(page: Page) {
+  await page.getByRole('tab', { name: /^Cleanup candidates/ }).click();
+}
+
 test('only verified low-risk items are preselected, and marked as recommended', async ({
   browser,
 }) => {
   const page = await open(browser, '/#/explorer');
+  await toCandidates(page);
   await page.getByLabel('Search', { exact: true }).fill('rusty');
   const rusty = page.getByRole('checkbox', { name: 'Select rusty/target' });
   await expect(rusty).toBeChecked();
@@ -97,11 +103,13 @@ test('a deselected recommendation stays deselected across reloads and rescans', 
   browser,
 }) => {
   const page = await open(browser, '/#/explorer');
+  await toCandidates(page);
   await page.getByLabel('Search', { exact: true }).fill('rusty');
   const rusty = page.getByRole('checkbox', { name: 'Select rusty/target' });
   await rusty.uncheck();
   await expect(page.getByText('Excluded by you')).toBeVisible();
   await page.reload();
+  await toCandidates(page);
   await page.getByLabel('Search', { exact: true }).fill('rusty');
   await expect(page.getByRole('checkbox', { name: 'Select rusty/target' })).not.toBeChecked();
   // An item the user adds by hand (not recommended) must survive the rescan too.
@@ -116,6 +124,7 @@ test('a deselected recommendation stays deselected across reloads and rescans', 
     .not.toBe(before);
   await waitIdle(page);
   await page.goto('/#/explorer');
+  await toCandidates(page);
   await page.getByLabel('Search', { exact: true }).fill('rusty');
   await expect(page.getByRole('checkbox', { name: 'Select rusty/target' })).not.toBeChecked();
   await page.getByLabel('Search', { exact: true }).fill('web-app/node_modules');
@@ -135,6 +144,7 @@ test('a deselected recommendation stays deselected across reloads and rescans', 
     .not.toBe(prev);
   await waitIdle(page);
   await page.goto('/#/explorer');
+  await toCandidates(page);
   await expect(page.getByTestId('selection-summary').first()).toHaveText(/^0 selected/);
   await page.context().close();
 });
@@ -182,7 +192,7 @@ test('presentation mode: dark theme and masked paths without changing settings',
       timeout: 30_000,
     });
     await page.goto('/#/explorer');
-    await page.getByRole('tab', { name: /Files/ }).click();
+    await page.getByRole('tab', { name: /Browse disk/ }).click();
     await expect(page.getByRole('region', { name: 'Folder contents' })).toBeVisible();
     expect(await page.locator('body').innerText()).not.toContain(p.fx.root);
     await ctx.close();

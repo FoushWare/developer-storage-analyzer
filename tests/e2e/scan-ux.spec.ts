@@ -97,7 +97,7 @@ test('the automatic scan is a full storage scan and media is part of the Overvie
   await expect(report.getByTestId('scan-stats')).toContainText('folders visited');
   // "Choose media folders…" switches this page to a full scan with the media folder step.
   await summary.getByRole('button', { name: 'Choose media folders…' }).click();
-  await expect(page.getByRole('radio', { name: /Smart Scan/ })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /^Smart Scan/ })).toBeChecked();
   await expect(page.getByTestId('media-locations')).toBeVisible();
   await page.context().close();
 });
@@ -306,15 +306,15 @@ test('the deep scan shows coverage, the storage explorer and coverage details', 
   await expect(page.getByTestId('coverage-discovered')).toContainText(' of ');
   await expect(page.getByTestId('disk-bar')).toHaveAttribute('data-mode', 'inventory');
   await page.goto('/#/explorer');
-  await page.getByRole('tab', { name: 'All storage' }).click();
-  const inv = page.getByTestId('inventory-explorer');
+  await page.getByRole('tab', { name: /^All storage/ }).click();
+  const inv = page.getByTestId('storage-browser');
   await expect(inv).toBeVisible();
-  await expect(inv.getByTestId('inv-categories').locator('li').first()).toBeVisible();
+  await expect(inv.getByTestId('sb-tile').first()).toBeVisible();
   // Report-only: the storage explorer has no selection checkboxes.
   await expect(inv.getByRole('checkbox')).toHaveCount(0);
-  await page.getByTestId('inv-view-developer').click();
-  await expect(inv.locator('[data-category="dependencies"]').first()).toBeVisible();
   await page.goto('/#/scan');
+  await expect(page.getByTestId('scan-results')).toBeVisible();
+  await page.getByTestId('scan-results-report').click();
   await expect(page.getByTestId('coverage-details')).toBeVisible();
   await expect(page.getByTestId('coverage-roots')).toContainText('scanned');
   // The unattributed storage moved from the Overview to the Scan page details.

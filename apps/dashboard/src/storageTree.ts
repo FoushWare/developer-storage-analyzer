@@ -6,7 +6,7 @@
  * one tile only, so tile areas add up to the parent's size.
  */
 import type { StorageCategory, StorageInventory } from '@dsa/contracts';
-import { isProtectedCategory } from './storageModel';
+import { isProtectedCategory } from './storageModel.ts';
 
 type Dir = StorageInventory['directories'][number];
 type File = StorageInventory['largestFiles'][number];

@@ -27,7 +27,6 @@ import {
   type StorageGroup,
 } from '@dsa/contracts';
 import { outermostOnly, selectionEstimate } from '@dsa/contracts/selection';
-import type { IconName } from './components/Icon';
 
 // ------------------------------------------------------------------ colours and icons
 
@@ -39,36 +38,6 @@ export const GROUP_COLOR: Record<StorageGroup, string> = {
   applications: 'var(--cat-2)',
   system: 'var(--cat-6)',
   other: 'var(--cat-other)',
-};
-
-export const CATEGORY_ICON: Record<StorageCategory, IconName> = {
-  trash: 'trash',
-  applications: 'applications',
-  dependencies: 'package',
-  'package-caches': 'package',
-  'build-outputs': 'cpu',
-  git: 'projects',
-  'ai-models': 'sparkle',
-  containers: 'layers',
-  'virtual-machines': 'monitor',
-  'device-backups': 'shield',
-  'developer-tools': 'sliders',
-  'system-data': 'cpu',
-  logs: 'doc',
-  temporary: 'clock',
-  'app-support': 'applications',
-  videos: 'video',
-  audio: 'music',
-  images: 'image',
-  screenshots: 'image',
-  archives: 'archive',
-  'disk-images': 'disk',
-  installers: 'download',
-  documents: 'doc',
-  'production-media': 'media',
-  downloads: 'download',
-  'developer-projects': 'projects',
-  other: 'file',
 };
 
 export const categoryColor = (c: StorageCategory): string =>

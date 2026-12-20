@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { runScan } from './scan-helper.ts';
 
 /**
  * (Runs after the other suites: they expect an empty first launch.)
@@ -22,27 +23,50 @@ const PAGES = [
 
 test.describe.configure({ mode: 'serial' });
 
-async function waitScanIdle(page: Page) {
-  await expect
-    .poll(
-      () =>
-        page.evaluate(async () => {
-          const { csrfToken } = await (await fetch('/api/session')).json();
-          const r = await fetch('/api/scans/active', { headers: { 'X-DSA-CSRF': csrfToken } });
-          return (await r.json()).active;
-        }),
-      { timeout: 30_000 },
-    )
-    .toBeNull();
-}
-
 test('a scan exists to audit', async ({ page }) => {
-  await page.goto('/#/scan');
-  await waitScanIdle(page);
-  await page.getByTestId('start-scan').click();
-  await expect(page.getByText(/Last scan completed/)).toBeVisible({ timeout: 30_000 });
-  await waitScanIdle(page);
+  // A Smart Scan, so the visual Explorer and the Trash scope have storage to show.
+  await runScan(page, 'full');
 });
+
+/** v0.5.1 states that are not a page's first view: each is audited too. */
+const STATES: Array<{ name: string; go: (page: Page) => Promise<void> }> = [
+  {
+    name: 'scan ready + advanced options',
+    go: async (page) => {
+      await page.goto('/#/scan');
+      await page.getByTestId('scan-new').click();
+      await page.getByTestId('scan-advanced-options').locator('summary').first().click();
+    },
+  },
+  {
+    name: 'scan technical report',
+    go: async (page) => {
+      await page.getByTestId('scan-back-results').click();
+      await page.getByTestId('scan-results-report').click();
+      await expect(page.getByTestId('scan-report')).toBeVisible();
+    },
+  },
+  {
+    name: 'explorer list + details',
+    go: async (page) => {
+      await page.goto('/#/explorer');
+      await page.getByTestId('sb-scope-all').click();
+      await page.getByTestId('sb-view-list').click();
+      await page.getByTestId('sb-row').first().locator('button').first().click(); // into a category
+      await page.getByTestId('sb-row-details').first().click();
+      await expect(page.getByTestId('sb-details')).toBeVisible();
+    },
+  },
+  {
+    name: 'explorer trash',
+    go: async (page) => {
+      await page.keyboard.press('Escape'); // close the details drawer
+      await expect(page.getByTestId('sb-details')).toBeHidden();
+      await page.getByTestId('sb-scope-trash').click();
+      await expect(page.getByTestId('storage-browser')).toBeVisible();
+    },
+  },
+];
 
 for (const locale of ['en', 'ar'] as const) {
   for (const theme of ['dark', 'light'] as const) {
@@ -70,6 +94,20 @@ for (const locale of ['en', 'ar'] as const) {
             .join(' | ')}`;
           report.push(line);
         }
+      }
+      for (const st of STATES) {
+        await st.go(page);
+        await page.waitForTimeout(300);
+        const { violations } = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze();
+        for (const v of violations)
+          report.push(
+            `${st.name}: [${v.impact}] ${v.id} ×${v.nodes.length} — ${v.nodes
+              .slice(0, 3)
+              .map((n) => n.target.join(' '))
+              .join(' | ')}`,
+          );
       }
       await test.info().attach(`axe-${locale}-${theme}.txt`, {
         body: report.join('\n') || 'no findings',

@@ -1,3 +1,5 @@
+import { LiveScanPanel } from './LiveScan';
+import { CATEGORY_ICON } from './categoryIcons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CATEGORY_GROUP,
@@ -13,7 +15,6 @@ import { ago, bytes } from '../format';
 import { useDisplayPath } from '../privacy';
 import { useT, type MessageKey } from '../i18n';
 import {
-  CATEGORY_ICON,
   categoryColor,
   GROUP_COLOR,
   isProtectedCategory,
@@ -69,6 +70,14 @@ export function StorageBrowser({
 }) {
   const { scan, rescan, live } = useStore();
   const t = useT();
+  // A scan is running and nothing is saved yet: show it, not "nothing analysed".
+  if (!scan && live)
+    return (
+      <section className="card flex flex-col gap-3 p-4" aria-label={t('page.scanRunning')}>
+        <p className="muted text-sm">{t('page.scanRunning')}</p>
+        <LiveScanPanel compact />
+      </section>
+    );
   if (!scan?.inventory)
     return (
       <Empty

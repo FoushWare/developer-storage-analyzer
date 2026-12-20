@@ -1,3 +1,4 @@
+import { CATEGORY_ICON } from '../components/categoryIcons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScanMode, ScanResult } from '@dsa/contracts';
 import { api } from '../api';
@@ -16,7 +17,6 @@ import { PHASES } from '../components/LiveScan';
 import { scanKind } from '../scanStatus';
 import {
   accessComparison,
-  CATEGORY_ICON,
   categoryColor,
   openExplorer,
   scanFigures,
@@ -140,6 +140,24 @@ export function Scan({ go }: { go: (p: string) => void }) {
   useEffect(() => {
     if (!scan && !live) setView('ready');
   }, [scan, live]);
+  // Opened before the last scan had loaded: show its results once it arrives,
+  // unless the person has already chosen to set up a new scan.
+  const chose = useRef(initial.handoff);
+  const [setup, setSetup] = useState<{ mode: ScanMode } | null>(null);
+  const hasScan = Boolean(scan);
+  useEffect(() => {
+    if (hasScan && !chose.current) setView('results');
+  }, [hasScan]);
+  // A new result arrived (also for a scan so quick that no progress was shown): show it.
+  const scanId = scan?.scanId;
+  const lastId = useRef(scanId);
+  useEffect(() => {
+    if (scanId && lastId.current && scanId !== lastId.current) {
+      setView('results');
+      setShowReport(false);
+    }
+    lastId.current = scanId;
+  }, [scanId]);
 
   // "View report" elsewhere opens this page at the technical report.
   useEffect(() => {
@@ -162,18 +180,37 @@ export function Scan({ go }: { go: (p: string) => void }) {
         go={go}
         showReport={showReport}
         onToggleReport={() => setShowReport((v) => !v)}
-        onNewScan={() => {
+        onNewScan={(next) => {
+          chose.current = true;
+          setSetup(next ?? null);
           setView('ready');
           window.scrollTo({ top: 0 });
         }}
       />
     );
-  return <Ready initialMode={initial.mode} onBack={scan ? () => setView('results') : undefined} />;
+  return (
+    <Ready
+      key={setup ? `${setup.mode}-adv` : 'ready'}
+      initialMode={setup?.mode ?? initial.mode}
+      // "Change folders" on the Media page, or "Choose media folders" in the report,
+      // land here to change them: the folders are in Advanced options.
+      openAdvanced={Boolean(setup) || (initial.handoff && initial.mode === 'media')}
+      onBack={scan ? () => setView('results') : undefined}
+    />
+  );
 }
 
 // ------------------------------------------------------------------ State A: ready
 
-function Ready({ initialMode, onBack }: { initialMode: ScanMode; onBack?: () => void }) {
+function Ready({
+  initialMode,
+  openAdvanced,
+  onBack,
+}: {
+  initialMode: ScanMode;
+  openAdvanced: boolean;
+  onBack?: () => void;
+}) {
   const { startScan, error, settings, scanners, session } = useStore();
   const [roots, setRoots] = useState<string[]>([]);
   const [newRoot, setNewRoot] = useState('');
@@ -330,7 +367,11 @@ function Ready({ initialMode, onBack }: { initialMode: ScanMode; onBack?: () => 
         {personal && <p className="muted text-xs">{t('scanMode.personalRules')}</p>}
       </section>
 
-      <details className="card disclosure p-4 md:p-5" data-testid="scan-advanced-options">
+      <details
+        className="card disclosure p-4 md:p-5"
+        data-testid="scan-advanced-options"
+        open={openAdvanced || undefined}
+      >
         <summary className="text-sm font-semibold">
           <Icon name="chevron" size={14} className="chev subtle" />
           <Icon name="sliders" size={15} />
@@ -696,7 +737,7 @@ function Results({
   go: (p: string) => void;
   showReport: boolean;
   onToggleReport: () => void;
-  onNewScan: () => void;
+  onNewScan: (setup?: { mode: ScanMode }) => void;
 }) {
   const { recommended, history, selectRecommended } = useStore();
   const t = useT();
@@ -706,7 +747,7 @@ function Results({
   const kind = scanKind(scan);
   const tone = OUTCOME[outcome.kind];
   const modeName = t(`status.completed.${kind ?? 'full'}` as MessageKey);
-  const chooseFolders = onNewScan;
+  const chooseFolders = () => onNewScan({ mode: 'full' });
   return (
     <div className="flex flex-col gap-4" data-testid="scan-results" data-outcome={outcome.kind}>
       <section className="card flex flex-col gap-5 p-4 md:p-6" aria-labelledby="results-h">
@@ -730,7 +771,7 @@ function Results({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button className="btn" onClick={onNewScan} data-testid="scan-new">
+            <button className="btn" onClick={() => onNewScan()} data-testid="scan-new">
               <Icon name="scan" size={14} />
               {t('scan.newScan')}
             </button>
@@ -880,24 +921,21 @@ function Figure({
 }) {
   const color =
     tone === 'good' ? 'var(--good-ink)' : tone === 'accent' ? 'var(--accent-ink)' : 'var(--ink)';
-  const body = (
-    <>
+  // dt/dd stay direct children of the item, so the list stays a valid definition list;
+  // a clickable figure puts its button inside the dd.
+  return (
+    <div className="panel-quiet min-w-0 p-3" data-testid={testId}>
       <dt className="muted text-xs font-medium">{label}</dt>
       <dd className="t-figure truncate" style={{ color }}>
-        {value}
+        {onClick ? (
+          <button className="linklike t-figure text-start" style={{ color }} onClick={onClick}>
+            {value}
+          </button>
+        ) : (
+          value
+        )}
       </dd>
       <dd className="subtle line-clamp-2 text-xs">{hint}</dd>
-    </>
-  );
-  return onClick ? (
-    <div className="panel-quiet min-w-0 p-3" data-testid={testId}>
-      <button className="flex w-full flex-col items-start text-start" onClick={onClick}>
-        {body}
-      </button>
-    </div>
-  ) : (
-    <div className="panel-quiet min-w-0 p-3" data-testid={testId}>
-      {body}
     </div>
   );
 }
@@ -1262,19 +1300,22 @@ function ScanReport({
   const t = useT();
   if (!scan) return null;
   const fig = scanFigures(scan, recommended);
+  // Partial by the same rule as the results: failures or skipped locations, not warnings alone.
+  const kind = scanOutcome(scan).kind;
+  const partial = kind !== 'completed' && kind !== 'empty';
   const permission = scan.warnings.filter((w) => w.code === 'permission-denied');
   const errors = scan.scanners.filter((s) => s.status === 'error');
   return (
     <div className="flex flex-col gap-3 text-sm">
-      <Notice tone={scan.status === 'completed' && !scan.partial ? 'success' : 'warning'}>
-        {t(scan.partial ? 'scanPage.outcomePartial' : 'scanPage.outcome', {
+      <Notice tone={partial ? 'warning' : 'success'}>
+        {t(partial ? 'scanPage.outcomePartial' : 'scanPage.outcome', {
           status: scanStatusLabel(scan.status),
           duration: duration(scan.durationMs),
           count: fig.recognised.count,
           size: bytes(fig.recognised.bytes),
           reclaimable: bytes(fig.reclaimableBytes),
         })}{' '}
-        {scan.partial && <PartialReason scan={scan} />}
+        {partial && <PartialReason scan={scan} />}
       </Notice>
       {(lateCancel === scan.scanId ||
         scan.warnings.some((w) => w.message.startsWith('Cancel arrived after'))) && (

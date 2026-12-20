@@ -93,9 +93,13 @@ export function SizeMap({
             {big && (
               <span className="size-tile-value tabular">
                 {bytes(it.value)}
-                <span className="opacity-75"> · {pct}</span>
+                <span className="opacity-90"> · {pct}</span>
               </span>
             )}
+            {/* The name comes from the content, so what is read matches what is shown. */}
+            {!mid && <span className="sr-only">{name}</span>}
+            {mid && !big && <span className="sr-only">{`, ${bytes(it.value)}, ${pct}`}</span>}
+            {it.sub && <span className="sr-only">{`. ${it.sub}`}</span>}
           </>
         );
         return it.quiet ? (
@@ -115,7 +119,6 @@ export function SizeMap({
             className="size-tile"
             style={style}
             title={name}
-            aria-label={it.sub ? `${name}. ${it.sub}` : name}
             onClick={() => onOpen(r.id)}
             data-testid="sb-tile"
             data-id={r.id}
