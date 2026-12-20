@@ -1727,4 +1727,10 @@ export const en = {
   'sb.group.applications': 'Apps & app data',
   'sb.group.system': 'System & caches',
   'sb.group.other': 'Other & Trash',
+  'restart.title': 'Cleanup finished',
+  'restart.body':
+    "Some apps, like Finder, may keep showing the old free space for a while. Restarting your computer is optional: it only refreshes what they show and doesn't free more space.",
+  'restart.trash':
+    "Items moved to the Trash still use disk space until you empty the Trash in Finder. Restarting doesn't empty it.",
+  'restart.ok': 'Got it',
 } as const;

@@ -143,6 +143,12 @@ for (const locale of ['en', 'ar'] as const) {
     await shot('typed-delete');
     await review.getByTestId('review-confirm').click();
     await expect(review).toBeHidden({ timeout: 60_000 });
+    // The restart reminder shown after a cleanup that changed something.
+    const restart = page.getByTestId('restart-notice');
+    await expect(restart).toBeVisible();
+    await shot('restart-notice');
+    await restart.locator('.btn-primary').click();
+    await expect(restart).toBeHidden();
     await shot('results');
     // History records the cleanup with estimated and measured figures.
     await page.goto('/#/history');

@@ -29,6 +29,10 @@ Scan Journey & Visual Explorer (milestone 12, #133–#138). Review candidate onl
 - The Explorer showed "No scan results" while the first scan was running.
 - Treemap labels met WCAG AA contrast on every category colour.
 
+### Added (restart notice, from PR #139)
+
+- **Cleanup finished notice**: after a cleanup or app removal that changed something, a short dialog says the cleanup is done and that some apps may keep showing the old free space for a while. Restarting is presented as optional and only refreshes what apps display; it does not free more space. When items went to the Trash it says they still use space until the Trash is emptied in Finder, and that restarting doesn't empty it. Dry runs and cleanups where nothing succeeded show no dialog. Nothing is restarted or emptied automatically.
+
 ## [0.5.0] - 2026-12-15
 
 Comprehensive Storage Discovery & Accuracy (milestone 11, #123–#130), published under the npm `latest` dist-tag. No change to safety rules, risk levels or cleanup. Upgrading from 0.4.0 keeps settings, history and the data folder; the automatic scan becomes the deep storage scan. Release notes: `docs/release/v0.5.0-notes.md`.
