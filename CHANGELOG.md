@@ -4,6 +4,24 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.5.1-beta.2] - candidate, not published
+
+Combined v0.5.1 release candidate: the Scan Journey & Visual Explorer (0.5.1-beta.1 below), the restart notice from PR #139 and the fixes below, verified together. Review candidate only: not published, no tag. No change to safety rules, risk levels, cleanup or permissions. Release notes draft: `docs/release/v0.5.1-beta.2-notes.md`.
+
+### Changed
+
+- **One Potential savings figure.** The Overview KPI, the Scan results, the Explorer and the CLI totals now use one rule: the reclaimable space of every cleanup opportunity (eligible, not a personal file), each counted once. Recommended cleanup is always part of it. "Estimated reclaimable" is now called Potential savings everywhere, in English and Arabic.
+- **Potential savings opens its breakdown.** Clicking the card on the Overview or the Scan results opens the Explorer on the cleanup opportunities with a breakdown: Recommended (low-risk items that go to the Trash and can be rebuilt) and Your choice, grouped by reason (higher risk, cleaned by a tool or deleted, shares files with other folders, left to you).
+- **Restarting is optional.** The cleanup notice is titled "Cleanup finished" and says that restarting only refreshes what other apps show, does not free more space and does not empty the Trash.
+- README screenshots retaken with the final design (Scan modes, Scan results, Explorer treemap, Potential savings breakdown, Arabic Explorer).
+
+### Fixed
+
+- Potential savings and Recommended cleanup could disagree: the Scan page hint counted personal files, the recommended figure used a different rule, and the same total had two names.
+- Overview storage map bars were empty (the bar was forced to a block element and lost its fill).
+- The Scan page guidance end-to-end test failed intermittently on master: a mocked response was disposed while the browser context closed.
+- Release gate: the lazy list chunk was renamed to `VirtualWindow` so it matches the package chunk rule.
+
 ## [0.5.1-beta.1] - candidate, not published
 
 Scan Journey & Visual Explorer (milestone 12, #133–#138). Review candidate only: not published, no tag. No change to safety rules, risk levels, cleanup or permissions; report-only storage never becomes a cleanup candidate. Release notes draft: `docs/release/v0.5.1-beta.1-notes.md`.

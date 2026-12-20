@@ -77,11 +77,23 @@ test('english, dark', async ({ page }) => {
   await scrollTo(page, 'media-overview');
   await shot(page, 'media-breakdown-en');
 
+  // Scan page: the results of the last scan, then the four scan modes.
   await page.goto('/#/scan');
-  await shot(page, 'full-scan-en');
+  await expect(page.getByTestId('scan-results')).toBeVisible();
+  await shot(page, 'scan-results-en');
+  await page.getByTestId('scan-new').click();
+  await expect(page.getByTestId('scan-ready')).toBeVisible();
+  await shot(page, 'scan-modes-en');
 
+  // Explorer: the proportional map of all storage, then Potential savings broken down.
   await page.goto('/#/explorer');
+  await page.getByTestId('sb-scope-all').click();
+  await expect(page.getByTestId('sb-tile').first()).toBeVisible();
   await shot(page, 'explorer-en');
+  await page.goto('/#/overview');
+  await page.getByTestId('kpi-reclaimable').click();
+  await expect(page.getByTestId('savings-breakdown')).toBeVisible();
+  await shot(page, 'potential-savings-en');
   await page.goto('/#/projects');
   await shot(page, 'projects-en');
 
@@ -152,6 +164,8 @@ test('arabic, light', async ({ page }) => {
   await asMac(page);
   await page.goto('/#/explorer');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.getByTestId('sb-scope-all').click();
+  await expect(page.getByTestId('sb-tile').first()).toBeVisible();
   await shot(page, 'explorer-light-ar');
   await page.goto('/#/overview');
   await expect(page.getByTestId('extended-access')).toBeVisible();

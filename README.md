@@ -6,16 +6,16 @@ Developer Storage Analyzer finds `node_modules`, build outputs, package-manager 
 
 **Scans are read-only.** Nothing is removed until you review a cleanup plan and confirm it, and the default action moves items to the Trash.
 
-![Overview in dark mode after a deep storage scan. The startup disk card shows 433.0 GB of 494.0 GB used (88%), a bar split into developer, media, personal files, applications, system and not analysed, and one line: Analyzed 2.0 GB of 433.0 GB used, Partial, Scan details and the Extended Storage Access switch, off. Three figures follow: Available 61.0 GB, Analyzed 2.0 GB and Potential savings 650.3 MB. Below, "Where is your storage going?" shows a sunburst with personal files, developer, media, applications, system and other files, next to Recommended cleanup: 9 low-risk items, 349.4 MB, and a Review 9 selected button.](docs/images/readme/overview-en.webp)
+![Overview in dark mode after a Smart Scan. The startup disk card shows 433.0 GB of 494.0 GB used (88%), a bar split into developer, media, personal files, applications, system, not analyzed and free, and one line: Smart Scan, Analyzed 2.0 GB of 433.0 GB used, Partial, Analyze the whole disk, Scan details and the Extended Storage Access switch, off. Three figures follow: Available 61.0 GB, Analyzed 2.0 GB and Potential savings 650.3 MB with 349.4 MB recommended and an arrow to see what is included. Below, "Where is your storage going?" shows a ring chart and bars for personal files, developer, media, applications, system and other files, next to Recommended cleanup: 349.4 MB in 9 low-risk items and a Review 9 selected button.](docs/images/readme/overview-en.webp)
 
-<sub>Every screenshot shows version 0.5.0 on a synthetic demo home folder: the files, apps, sizes and dates are demo data, not real savings.</sub>
+<sub>Every screenshot shows version 0.5.1-beta.2 on a synthetic demo home folder: the files, apps, sizes and dates are demo data, not real savings.</sub>
 
 ## Install and run
 
 Requires Node.js 22.12 or newer. No sudo.
 
 ```sh
-npx developer-storage-analyzer          # opens the dashboard and starts a read-only deep storage scan
+npx developer-storage-analyzer          # opens the dashboard and starts a read-only Smart Scan
 ```
 
 Or install it globally, then use `dsa` (or the full name `developer-storage-analyzer`):
@@ -31,8 +31,8 @@ dsa --version
 ```sh
 dsa dashboard                             # local dashboard on 127.0.0.1 (same as plain `dsa`)
 dsa scan                                  # read-only terminal report of developer storage
-dsa scan --mode full                      # deep storage scan: everything in your home folder
-dsa scan --mode disk                      # full disk analysis: also apps and shared folders
+dsa scan --mode full                      # Smart Scan: everything in your home folder
+dsa scan --mode disk                      # Full Disk Scan: also apps and shared folders
 dsa scan --path ~/Projects --verbose      # every item with its reason and how to regenerate it
 dsa scan --json --redact > scan.json      # machine-readable, home path replaced with ~
 dsa clean --dry-run                       # build a cleanup plan and check it without changing anything
@@ -45,13 +45,14 @@ Exit codes: `0` ok, `1` error, `2` usage error, `3` unsupported platform, `4` pa
 
 ## What a first run scans
 
-`dsa dashboard` prints what it will scan, opens the browser and starts one read-only **deep storage scan**. It measures every file you can read in your home folder (hidden folders, `~/Library` and the Trash included), each counted once by its blocks on disk, and sorts it into developer storage, media, personal files, applications, system and other. Alongside it, the developer scanners recognise what can be cleaned and the media scanner lists your large personal files.
+`dsa dashboard` prints what it will scan, opens the browser and starts one read-only **Smart Scan**. It measures every file you can read in your home folder (hidden folders, `~/Library` and the Trash included), each counted once by its blocks on disk, and sorts it into developer storage, media, personal files, applications, system and other. Alongside it, the developer scanners recognise what can be cleaned and the media scanner lists your large personal files.
 
 The Overview then answers four questions: how much space is left, what is using it, how much could be recovered and how to clean it safely. Everything the scan could not read is shown as **not analyzed**, never hidden in a category.
 
-**Rescan** repeats the deep scan. Its menu also offers a **quick developer scan**, a media-only scan and, as an advanced action, a **full disk analysis** that also measures apps and shared folders on the startup disk. Turn off **Scan automatically on launch** in Settings to scan only when you ask.
+The **Scan** page shows one thing at a time. Before a scan it offers four modes: **Smart Scan** (recommended), **Developer Scan**, **Media Scan** and **Full Disk Scan**, which also measures apps and shared folders on the startup disk. Folders and other choices stay under **Advanced options**. During a scan it shows what is being scanned and the time elapsed, never a made-up percentage. When the scan ends it shows the results: how much was analyzed, the potential savings, what is recommended, the Trash and the largest categories, with buttons to explore or review cleanup. Turn off **Scan automatically on launch** in Settings to scan only when you ask.
 
-![Scan page: four scan modes, Deep storage scan selected and recommended, Quick developer scan, Media and Personal, and Full disk analysis marked Advanced; a project folder, six ticked media locations and a Run a scan card that says the scan is read-only.](docs/images/readme/full-scan-en.webp)
+| ![Scan page before a scan: "What would you like to scan?" with four cards, Smart Scan selected and marked Recommended, Developer Scan, Media Scan and Full Disk Scan marked Advanced, each with how long it usually takes, a Start Smart Scan button, the note that scans are read-only and local, and Advanced options collapsed.](docs/images/readme/scan-modes-en.webp) | ![Scan results: Scan complete, Smart Scan. Total analyzed 2.0 GB in 119 files, Potential savings 650.3 MB from 23 cleanup opportunities, Recommended 349.4 MB in 9 low-risk items and Trash. Below, the largest categories with bars, from Disk images 390.0 MB down to Applications and AI models, and the buttons Explore my storage, Review cleanup candidates and View Overview.](docs/images/readme/scan-results-en.webp) |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 
 ## A tour of the dashboard
 
@@ -59,7 +60,7 @@ The Overview then answers four questions: how much space is left, what is using 
 
 The storage map shows everything the scan measured, by group and category, with sizes and percentages. Click a group to zoom in and a category to open its files in **Explorer**. **Cleanup items** switches the map to only what can be reviewed for cleanup. Nothing in the All storage view can be selected.
 
-![Storage map zoomed into Media, 211.6 MB: the ring shows Videos 83.0 MB, Images 71.2 MB, Audio 56.5 MB and Screenshots, each with its percentage and file count, next to Recommended cleanup.](docs/images/readme/storage-map-en.webp)
+![Storage map zoomed into Media, 211.8 MB: the ring shows Videos 83.0 MB, Images 71.2 MB, Audio 56.5 MB and Screenshots, each with its percentage and file count, next to Recommended cleanup.](docs/images/readme/storage-map-en.webp)
 
 ### Coverage and Extended Storage Access
 
@@ -78,12 +79,16 @@ The Overview breaks your media down by type and lists the largest personal files
 | ![Media and files grid: a rail of file kinds with counts and sizes, and cards for a VM disk, installers, an ISO, archives, a Keynote file and a 4K video with a thumbnail.](docs/images/readme/media-gallery-en.webp) | ![Preview drawer for IMG_4190.jpg: the image, its kind, 9.7 MB on disk, modified date, last opened not known, location ~/Pictures/Camera Roll and cleanup Trash only, with Reveal in Finder, Open with default app, Copy path and Select for Trash.](docs/images/readme/media-preview-en.webp) |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 
-### Explorer and projects
+### Explorer and potential savings
 
-**Explorer** lists every item the scan recognised, with its size, reclaimable space and risk, a category rail, filters and a treemap. Items marked **★ Recommended** are verified low-risk items that tools regenerate. **Projects** groups generated folders by project, with the command that regenerates them. Source code, lockfiles, `.env` files and Git data are never cleanup candidates.
+**Explorer** shows what the scan found as a treemap or a list. **All storage** covers everything measured, **Cleanup candidates** what can be reviewed for cleanup, **Protected** what is never offered and **Trash** what is already there, waiting to be emptied. Click a tile to drill down, follow the breadcrumbs back up, search, filter, sort and open details with a preview, Reveal in Finder and Copy path.
 
-| ![Explorer table of cleanup candidates: rusty/target, Xcode DerivedData, next-site/.next and ui/node_modules ticked and marked Recommended, next to unticked items such as a Hugging Face model (high risk) and Xcode Archives, each with Details and Reveal buttons.](docs/images/readme/explorer-en.webp) | ![Projects list: rusty, web-app, next-site, ui, py-tool and mono with technology marks, package managers and estimated reclaimable space from 170.4 MB down to 28.7 KB.](docs/images/readme/projects-en.webp) |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+![Explorer treemap of all storage, 2.0 GB measured and report-only: tiles for Disk images 390.0 MB (19%), Build outputs 327.0 MB, Installers 305.0 MB, Archives 225.0 MB, Applications 173.1 MB, AI models, Package caches, Documents, Videos, Images, Dependency folders and Audio, coloured by group, with scope tabs All storage, Cleanup candidates, Protected, Trash and Browse disk, a search box, category, size and sort filters and a Map or List switch.](docs/images/readme/explorer-en.webp)
+
+**Potential savings** is one figure everywhere: the space the cleanup opportunities could free, counted once. Click it on the Overview or the Scan results to see what it is made of: the part that is **Recommended** (verified low-risk items that go to the Trash and tools rebuild) and the part left to **your choice**, with the reason for each, such as a higher risk or files shared with other folders. Items marked **★ Recommended** are the same ones the Overview suggests. **Projects** groups generated folders by project, with the command that regenerates them. Source code, lockfiles, `.env` files and Git data are never cleanup candidates.
+
+| ![Potential savings breakdown in Explorer: 650.3 MB from 23 cleanup opportunities, a bar split into Recommended 349.4 MB (9 low-risk items that go to the Trash and can be rebuilt) and Your choice 301.0 MB (10 medium or high risk items, 2 cleaned by a tool or deleted, 1 that shares files with other folders, 1 left to your choice), above the candidates table where rusty/target and Xcode DerivedData are ticked and marked Recommended next to an unticked high-risk Hugging Face model.](docs/images/readme/potential-savings-en.webp) | ![Projects list: rusty, web-app, next-site, ui, py-tool and mono with technology marks, package managers and estimated reclaimable space from 170.4 MB down to 28.7 KB.](docs/images/readme/projects-en.webp) |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 
 ### Applications and duplicates
 
@@ -94,7 +99,7 @@ The Overview breaks your media down by type and lists the largest personal files
 
 ### Review before anything is cleaned
 
-What you tick stays selected across pages, and the bar at the bottom shows the count and estimate. **Cleanup** walks through Review → Confirm → Results, and one review dialog shows the plan before anything happens: items, estimated space, method, a risk summary and a dry run. **Move to Trash** is the default and recoverable. Permanent deletion is for developer items only and needs **DELETE** typed inside the dialog. Every item is checked again right before it is touched.
+What you tick stays selected across pages, and the bar at the bottom shows the count and estimate. **Cleanup** walks through Review → Confirm → Results, and one review dialog shows the plan before anything happens: items, estimated space, method, a risk summary and a dry run. **Move to Trash** is the default and recoverable. Permanent deletion is for developer items only and needs **DELETE** typed inside the dialog. Every item is checked again right before it is touched. After a cleanup a short note says that restarting is optional: it only refreshes the free space other apps show, frees nothing more and does not empty the Trash.
 
 | ![Cleanup page: 9 selected items, 349.4 MB estimated, 0 high-risk and 0 personal files, grouped by category with Recommended badges, regenerate commands, and a panel explaining Move to Trash, Delete permanently and dry run.](docs/images/readme/cleanup-en.webp) | ![Review cleanup dialog: 9 items, about 349.4 MB, method Move to Trash marked Recommended with a note that space is freed only when the Trash is emptied, a risk summary and the buttons Cancel, Dry run and Move 9 items to Trash.](docs/images/readme/cleanup-review-en.webp) |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -113,7 +118,7 @@ The header on every page switches between **English** and **العربية** and
 | ![Arabic Overview in right-to-left layout with the sidebar on the right: the disk card with its coverage line, three figures, the storage map and the recommended cleanup.](docs/images/readme/overview-ar.webp) | ![Arabic Overview in the light theme: the same layout on a white background.](docs/images/readme/overview-light-ar.webp)                                   |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ![Overview in English in the light theme: the disk card, three figures, the storage map and recommended cleanup.](docs/images/readme/overview-light-en.webp)                                                     | ![Arabic Media and files page in the dark theme: file kinds on the right and file cards with sizes and dates in Arabic.](docs/images/readme/media-ar.webp) |
-| ![Arabic Explorer in the light theme: categories on the right and the cleanup candidates table with risk labels and Recommended badges.](docs/images/readme/explorer-light-ar.webp)                              |                                                                                                                                                            |
+| ![Arabic Explorer in the light theme: the treemap of all storage with Arabic category names, scope tabs and filters laid out from right to left.](docs/images/readme/explorer-light-ar.webp)                     |                                                                                                                                                            |
 
 ## What it analyzes
 
@@ -138,7 +143,7 @@ Every scanner's detection method, permissions and risk policy: [scanner support 
 
 - **On disk (allocated):** the blocks actually used. Hard-linked files are counted once per scan.
 - **Logical:** the sum of file lengths.
-- **Estimated reclaimable:** blocks that would be freed. Files shared through hard links (for example the pnpm store) are excluded, because deleting one link frees nothing.
+- **Potential savings (reclaimable):** blocks that would be freed, summed once over the cleanup opportunities (nested items are not counted twice). Files shared through hard links (for example the pnpm store) are excluded, because deleting one link frees nothing.
 - Sizes that cannot be measured are shown as **unknown**, never as 0.
 
 Measured free-space change after a cleanup is reported separately from the estimate. Trash, APFS snapshots and other activity can make them differ ([why](docs/guides/cleanup-safety.md#why-measured-recovery-differs-from-the-estimate)).
@@ -181,7 +186,7 @@ Risk is a judgement about regeneration cost, not a promise. Nothing here is "alw
 
 - Privacy mode masks paths only. File names, thumbnails, previews and app names stay visible, so check the screen before you share it.
 - Recommended low-risk developer items are preselected after a scan, and the cleanup bar shows on every page while anything is selected. Turn preselection off in Settings.
-- The deep scan covers your home folder; a full disk analysis also covers apps and shared folders on the startup disk. Other volumes, APFS snapshots and purgeable space are not walked, so some used space stays "not analyzed". On an Apple M2 with 8 GB a deep scan took about 20 s and a full disk analysis about 32 s with a warm cache; the first run after a restart is slower.
+- Smart Scan covers your home folder; a Full Disk Scan also covers apps and shared folders on the startup disk. Other volumes, APFS snapshots and purgeable space are not walked, so some used space stays "not analyzed". On an Apple M2 with 8 GB a Smart Scan took about 19 s and a Full Disk Scan (0.5.0) about 32 s with a warm cache; the first run after a restart is slower.
 - "Last used" for apps comes from Spotlight, and shows Unknown when indexing is off. Apps whose icon is not a PNG-based `.icns` show a letter tile.
 - `docker container prune` (stopped containers can hold data) and `ollama rm` (model weights) are **disabled**. Those items are report-only and show the command for you to run yourself.
 - Runtime and app-leftover results are evidence-based estimates, not certainties.
