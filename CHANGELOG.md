@@ -19,6 +19,7 @@ Combined v0.5.1 release candidate: the Scan Journey & Visual Explorer (0.5.1-bet
 
 - Potential savings and Recommended cleanup could disagree: the Scan page hint counted personal files, the recommended figure used a different rule, and the same total had two names.
 - Overview storage map bars were empty (the bar was forced to a block element and lost its fill).
+- The "Not analyzed" part of the disk bar lost its stripes and looked like developer storage (found on the Mac).
 - The Scan page guidance end-to-end test failed intermittently on master: a mocked response was disposed while the browser context closed.
 - Release gate: the lazy list chunk was renamed to `VirtualWindow` so it matches the package chunk rule.
 

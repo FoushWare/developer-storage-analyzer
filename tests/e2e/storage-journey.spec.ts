@@ -76,6 +76,12 @@ test('results: one set of figures, honest coverage and clear next steps', async 
   expect(widths.length).toBeGreaterThan(1);
   expect(Math.min(...widths)).toBeGreaterThan(0);
   expect(Math.max(...widths)).toBeGreaterThan(Math.min(...widths) * 2);
+  // "Not analyzed" keeps its stripes in the disk bar (it used to take the accent fill).
+  const stripes = await page
+    .locator('.meter > .bar-unanalysed')
+    .evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundImage));
+  expect(stripes.length).toBeGreaterThan(0);
+  for (const bg of stripes) expect(bg).toContain('repeating-linear-gradient');
   await page.goto('/#/explorer');
   await expect(page.getByTestId('sb-total')).toContainText(analysed);
   await page.context().close();

@@ -915,6 +915,10 @@ input[type='radio'] {
     flex: none;
     background: var(--accent);
   }
+  /* Keep the "not analysed" stripes inside a meter (more specific than the accent fill). */
+  .meter > span.bar-unanalysed {
+    background: repeating-linear-gradient(135deg, var(--axis) 0 3px, var(--surface-2) 3px 6px);
+  }
 
   /* Proportional storage map (Explorer, Scan results) ---------------------------- */
   .size-map {
