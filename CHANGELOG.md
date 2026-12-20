@@ -4,6 +4,31 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.5.1-beta.1] - candidate, not published
+
+Scan Journey & Visual Explorer (milestone 12, #133–#138). Review candidate only: not published, no tag. No change to safety rules, risk levels, cleanup or permissions; report-only storage never becomes a cleanup candidate. Release notes draft: `docs/release/v0.5.1-beta.1-notes.md`.
+
+### Added
+
+- **Scan page driven by the scan's state**: Ready (four modes: Smart Scan, recommended; Developer Scan; Media Scan; Full Disk Scan, with icons, a short description and expected time; one Start button; locations, categories, exclusions and advanced settings folded into Advanced options), Scanning (a focused view with current activity, storage found so far, elapsed time, files and folders, categories and Cancel; no percentage), Finished (outcome, total analyzed, estimated reclaimable, recommended cleanup, Trash, largest categories, a one-line coverage indicator and Explore my storage / Review cleanup candidates / View Overview; the technical report one click away). The page moves to the results by itself (#134, #135).
+- **Visual Storage Explorer**: a proportional treemap and a virtualized list, breadcrumbs, drill-down by category and folder, search, category and size filters, sort by size, name or modified date, details with local previews, Reveal in Finder and Copy path, small categories grouped with an option to expand, and separate scopes for All storage, Cleanup candidates, Protected and report-only, Trash and Browse disk (#136).
+- **Trash** shown with its measured size, a note that it still uses disk space and Reveal; never a cleanup candidate and never emptied (#137).
+- **Extended Storage Access journey**: once macOS allows access the dialog says it in one line, turns it on and offers Scan now or Later; instructions stay folded away. After the next Smart Scan the results compare before and after for the same scope only (analyzed before and after, additional storage, Trash, newly readable locations, remaining limits) (#133).
+- Scan history keeps a small coverage summary per scan so compatible scans can be compared.
+
+### Changed
+
+- One set of terms in English and Arabic: Total analyzed, Recognized items, Estimated reclaimable, Recommended cleanup, Recovered. Scan modes are named Smart Scan, Developer Scan, Media Scan and Full Disk Scan in the dashboard and the CLI.
+- "Partial" now names its reason: locations that could not be read, scanner errors, cancellation, and locations skipped by design (exclusions, protected app data, extended access off) are counted separately (#135).
+- Inventory keeps folders from 20 MB (was 50 MB) and each folder's largest categories, so the Explorer can drill deeper.
+
+### Fixed
+
+- Category bars all looked the same size (the bar fill had no colour).
+- Horizontal overflow and a squeezed sidebar while scanning.
+- The Explorer showed "No scan results" while the first scan was running.
+- Treemap labels met WCAG AA contrast on every category colour.
+
 ## [0.5.0] - 2026-12-15
 
 Comprehensive Storage Discovery & Accuracy (milestone 11, #123–#130), published under the npm `latest` dist-tag. No change to safety rules, risk levels or cleanup. Upgrading from 0.4.0 keeps settings, history and the data folder; the automatic scan becomes the deep storage scan. Release notes: `docs/release/v0.5.0-notes.md`.
