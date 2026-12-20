@@ -22,6 +22,7 @@ import {
 } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { AppIcon } from '../components/AppIcon';
+import { RestartNotice } from '../components/RestartNotice';
 import { ltr, t, useT, type MessageKey } from '../i18n';
 
 type Sort = 'size' | 'last-used' | 'uses' | 'name';
@@ -174,6 +175,7 @@ export function Applications() {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<AppRemovalReport | null>(null);
+  const [restart, setRestart] = useState(false);
   const t = useT();
 
   const load = async (refresh: boolean) => {
@@ -240,6 +242,8 @@ export function Applications() {
       const r = await api.removeApps(plan.planId, typed);
       setReport(r);
       setPlan(null);
+      // Apps went to the Trash: tell the user to restart to see the new free space.
+      if (r.results.some((x) => x.status === 'moved-to-trash')) setRestart(true);
       setPicked(new Set());
       await load(true);
     } catch (e) {
@@ -262,6 +266,7 @@ export function Applications() {
 
   return (
     <div className="flex flex-col gap-4">
+      <RestartNotice open={restart} onClose={() => setRestart(false)} movedToTrash />
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
         {scan?.inventory && (
           // Two measurements, named: installed apps (the apps themselves) and what the deep

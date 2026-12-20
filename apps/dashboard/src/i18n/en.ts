@@ -1522,4 +1522,9 @@ export const en = {
   'kpi.savingsEstimate': 'Estimate · nothing removed yet',
   'map.where': 'Where is your storage going?',
   'scanPage.chooseCategories': 'Choose categories',
+  'restart.title': 'Restart your computer to see the changes',
+  'restart.body':
+    'Cleanup is finished. Restart your computer so your system and other apps show the updated free space.',
+  'restart.trash': 'Items moved to the Trash free their space only after you empty the Trash.',
+  'restart.ok': 'Got it',
 } as const;

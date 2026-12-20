@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- **Restart reminder after cleanup**: once a cleanup (or an app removal) has changed something, a dialog in English or Arabic asks the user to restart the computer to see the updated free space, and reminds them that items in the Trash free space only after the Trash is emptied. Dry runs and cleanups where nothing succeeded show no dialog. Nothing is restarted automatically.
+
 ## [0.5.0] - 2026-12-15
 
 Comprehensive Storage Discovery & Accuracy (milestone 11, #123–#130), published under the npm `latest` dist-tag. No change to safety rules, risk levels or cleanup. Upgrading from 0.4.0 keeps settings, history and the data folder; the automatic scan becomes the deep storage scan. Release notes: `docs/release/v0.5.0-notes.md`.

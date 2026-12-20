@@ -526,6 +526,13 @@ test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page
   await expect(confirmBtn).toBeEnabled();
   await confirmBtn.dblclick();
   await expect(review).toBeHidden();
+  // After a cleanup that changed something, a dialog asks to restart to see the changes.
+  const restart = page.getByRole('dialog', { name: 'Restart your computer to see the changes' });
+  await expect(restart).toBeVisible();
+  await expect(restart).toContainText('only after you empty the Trash');
+  await shot(page, 'restart-notice');
+  await restart.getByRole('button', { name: 'Got it' }).click();
+  await expect(restart).toBeHidden();
   await expect(page.getByRole('heading', { name: /Result: completed/ })).toBeVisible();
   expect(await exists(nm)).toBe(false);
   // F3: the cleaned item leaves the selection, the badge and the scan totals.
@@ -644,6 +651,9 @@ test('apps you tick are reviewed, confirmed and moved to the Trash (#67)', async
   await expect(move).toBeDisabled();
   await dialog.getByLabel('Confirmation').fill('move 1 app to trash');
   await move.click();
+  const restart = page.getByRole('dialog', { name: 'Restart your computer to see the changes' });
+  await expect(restart).toBeVisible();
+  await restart.getByRole('button', { name: 'Got it' }).click();
   const report = page.getByTestId('app-removal-report');
   await expect(report).toContainText('Scratch: moved to the Trash');
   await expect(report).toContainText('Tower: not moved');
