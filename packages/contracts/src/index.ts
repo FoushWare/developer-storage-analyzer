@@ -312,6 +312,11 @@ export const StorageInventory = z.object({
       files: z.number().int().nonnegative(),
       /** Largest category inside this folder. */
       topCategory: StorageCategorySchema.nullable(),
+      /**
+       * Allocated bytes of the largest categories inside this folder (at most four; the rest
+       * is not split). Lets the Explorer drill from a category into the folders holding it.
+       */
+      categories: z.record(z.string(), z.number().nonnegative()).default({}),
       /** Something inside could not be listed (size is a lower bound). */
       incomplete: z.boolean(),
     }),
@@ -351,6 +356,8 @@ export const StorageInventory = z.object({
    * that started the analyzer), when it could be told; null otherwise.
    */
   permissionHost: z.string().nullable().default(null),
+  /** The user's Trash folder (display path) when the inventory covers it; null otherwise. */
+  trashPath: z.string().nullable().default(null),
 });
 export type StorageInventory = z.infer<typeof StorageInventory>;
 
@@ -777,6 +784,30 @@ export const RootCheckResult = z.object({
 });
 export type RootCheckResult = z.infer<typeof RootCheckResult>;
 
+/**
+ * What a scan could analyse (v0.5.1): enough to compare the coverage of two scans of the
+ * same scope, e.g. before and after Extended Storage Access was turned on. Only scans of
+ * the same mode and inventory roots are comparable.
+ */
+export const ScanCoverageSummary = z.object({
+  mode: ScanMode.nullable(),
+  /** Extended Storage Access setting when the scan ran (null: not recorded / not macOS). */
+  extendedAccess: z.boolean().nullable(),
+  inventoried: z.boolean(),
+  /** Inventory roots (display paths), sorted. */
+  inventoryRoots: z.array(z.string()),
+  /** Allocated bytes the inventory measured (0 without an inventory). */
+  analysedBytes: z.number().nonnegative(),
+  analysedFiles: z.number().int().nonnegative(),
+  /** Trash size when the inventory could list the Trash; null otherwise. */
+  trashBytes: z.number().nonnegative().nullable(),
+  /** Folders not analysed, by reason. */
+  unscannedCount: z.record(z.string(), z.number()),
+  /** Folders that could not be read (permission or Extended Access), at most 200. */
+  blocked: z.array(z.string()).max(200),
+});
+export type ScanCoverageSummary = z.infer<typeof ScanCoverageSummary>;
+
 export const ScanHistoryEntry = z.object({
   scanId: z.string(),
   startedAt: z.string(),
@@ -790,6 +821,7 @@ export const ScanHistoryEntry = z.object({
   projectCount: z.number(),
   warningCount: z.number(),
   snapshot: ScanSnapshot.optional(),
+  coverage: ScanCoverageSummary.optional(),
 });
 export type ScanHistoryEntry = z.infer<typeof ScanHistoryEntry>;
 

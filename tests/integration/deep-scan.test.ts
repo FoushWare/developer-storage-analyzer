@@ -105,6 +105,42 @@ describe('deep storage scan', () => {
     expect(off.candidates.some((c) => c.path?.includes('/Library/Mail'))).toBe(false);
   });
 
+  it('records comparable coverage in history and compares only the same scope (v0.5.1)', async () => {
+    const before = await (await app.startScan({ mode: 'full' })).done;
+    await app.updateSettings({ extendedStorageAccess: true });
+    const after = await (await app.startScan({ mode: 'full' })).done;
+    // The Trash of the latest Smart Scan can be revealed (read-only).
+    expect(await app.isRevealablePath(after.inventory!.trashPath!)).toBe(true);
+    await (
+      await app.startScan({ mode: 'developer' })
+    ).done;
+    const h = await app.getHistory();
+    const cov = (id: string) => h.scans.find((s) => s.scanId === id)!.coverage!;
+    // The fixture platform is macOS-like only when the platform says so; the setting is
+    // recorded on darwin and null elsewhere.
+    const xa = fx.platform.platform === 'darwin';
+    expect(cov(before.scanId)).toMatchObject({
+      mode: 'full',
+      inventoried: true,
+      analysedBytes: before.inventory!.totals.allocatedBytes,
+      inventoryRoots: [fx.home],
+      extendedAccess: xa ? false : null,
+    });
+    expect(cov(before.scanId).blocked).toContain(path.join(fx.home, '.Trash'));
+    expect(cov(before.scanId).trashBytes).toBeNull();
+    expect(cov(after.scanId).trashBytes).toBeGreaterThan(0);
+    expect(cov(after.scanId).blocked).not.toContain(path.join(fx.home, '.Trash'));
+    // A developer scan has no inventory: never compared with a Smart Scan.
+    expect(h.scans.at(-1)!.coverage).toMatchObject({ mode: 'developer', inventoried: false });
+    // Kept folders carry their largest categories; the Trash path is recorded and revealable.
+    const inv = after.inventory!;
+    const home = inv.directories.find((d) => d.path === fx.home)!;
+    const split = Object.values(home.categories).reduce((a, b) => a + b, 0);
+    expect(Object.keys(home.categories).length).toBeLessThanOrEqual(4);
+    expect(split).toBeLessThanOrEqual(home.allocatedBytes);
+    expect(inv.trashPath).toBe(path.join(fx.home, '.Trash'));
+  });
+
   it("includes other apps' containers only when the user opts in", async () => {
     await app.updateSettings({ inventoryIncludeAppContainers: true });
     const r = await (await app.startScan({ mode: 'full' })).done;

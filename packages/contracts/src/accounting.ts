@@ -183,3 +183,73 @@ export function storageAccounting(scan: ScanLike): StorageAccounting {
     scopeCompleted: scan.status === 'completed',
   };
 }
+
+// ---------------------------------------------------------------- scan issues
+
+/** Locations a scan skipped on purpose (settings, privacy, macOS protection): not failures. */
+export const SKIPPED_BY_DESIGN = [
+  'excluded',
+  'app-data-protected',
+  'needs-extended-access',
+  'system-protected',
+  'other-filesystem',
+] as const;
+
+/** Scanner warnings that mean something could not be measured as expected. */
+const PROBLEM_CODES = new Set(['not-found', 'vanished', 'tool-error', 'timeout']);
+
+interface IssueScan {
+  warnings: Array<{ code: string; path: string | null }>;
+  warningCount: number;
+  scanners: Array<{ status: string }>;
+  inventory?: {
+    unscanned: Array<{ path: string; reason: string }>;
+    unscannedCount: Record<string, number>;
+  } | null;
+}
+
+export interface ScanIssues {
+  /** Locations the system refused to list (permission denied), each counted once. */
+  unreadable: number;
+  /** Locations skipped on purpose, by reason. */
+  skipped: Partial<Record<(typeof SKIPPED_BY_DESIGN)[number], number>>;
+  skippedTotal: number;
+  /** Scanners that failed. */
+  scannerErrors: number;
+  /** Scanner warnings about something that went wrong (not about an unreadable location). */
+  otherWarnings: number;
+  /** Informational notes (symlinks and other disks not followed, counted once…): not problems. */
+  notes: number;
+  /** Locations missing when the scan ran. */
+  missing: number;
+}
+
+/**
+ * What kept a scan from being complete, in one vocabulary for the CLI and the dashboard:
+ * unreadable locations (permission denied: the same folder reported by a scanner and by
+ * the inventory counts once), locations skipped by design, failed scanners and other
+ * scanner warnings. These are never added up into one "warnings" number.
+ */
+export function scanIssues(scan: IssueScan): ScanIssues {
+  const inv = scan.inventory ?? null;
+  const unscanned = inv?.unscannedCount ?? {};
+  const inventoryDenied = new Set(
+    (inv?.unscanned ?? []).filter((u) => u.reason === 'permission-denied').map((u) => u.path),
+  );
+  const denied = scan.warnings.filter((w) => w.code === 'permission-denied');
+  const extraDenied = new Set(
+    denied.map((w) => w.path ?? '').filter((p) => !p || !inventoryDenied.has(p)),
+  );
+  const skipped: ScanIssues['skipped'] = {};
+  for (const r of SKIPPED_BY_DESIGN) if (unscanned[r]) skipped[r] = unscanned[r];
+  return {
+    unreadable: (unscanned['permission-denied'] ?? 0) + extraDenied.size,
+    skipped,
+    skippedTotal: Object.values(skipped).reduce((a, b) => a + (b ?? 0), 0),
+    scannerErrors: scan.scanners.filter((s) => s.status === 'error').length,
+    otherWarnings: scan.warnings.filter((w) => PROBLEM_CODES.has(w.code)).length,
+    notes: scan.warnings.filter((w) => w.code !== 'permission-denied' && !PROBLEM_CODES.has(w.code))
+      .length,
+    missing: unscanned['missing'] ?? 0,
+  };
+}

@@ -203,6 +203,11 @@ export default async function setup() {
     headers,
   });
   if (!put.ok()) throw new Error(`settings: ${put.status()} ${await put.text()}`);
+  if (process.env.SHOTS_PHASE === 'v051') {
+    // Files already in the Trash (measured only with Extended Storage Access).
+    await write(path.join(fx.home, '.Trash', 'old-export.mov'), 180_000_000);
+    await write(path.join(fx.home, '.Trash', 'Old Project', 'build.zip'), 64_000_000);
+  }
   const start = await ctx.post('/api/scans', {
     data: phase === 'before' ? {} : { mode: 'full' },
     headers,
@@ -212,6 +217,19 @@ export default async function setup() {
     const a = await (await ctx.get('/api/scans/active', { headers })).json();
     if (!a.active) break;
     await new Promise((r) => setTimeout(r, 250));
+  }
+  if (process.env.SHOTS_PHASE === 'v051') {
+    // v0.5.1: the same Smart Scan again with Extended Storage Access on, so the Scan results
+    // show what it added (Trash and protected folders now measured).
+    const on = await ctx.put('/api/settings', { data: { extendedStorageAccess: true }, headers });
+    if (!on.ok()) throw new Error(`settings: ${on.status()} ${await on.text()}`);
+    const again = await ctx.post('/api/scans', { data: { mode: 'full' }, headers });
+    if (!again.ok()) throw new Error(`scan: ${again.status()} ${await again.text()}`);
+    for (let i = 0; i < 480; i++) {
+      const a = await (await ctx.get('/api/scans/active', { headers })).json();
+      if (!a.active) break;
+      await new Promise((r) => setTimeout(r, 250));
+    }
   }
   if (process.env.SHOTS_PHASE === 'readme') {
     // Two more scans with some growth in between, so History has a trend to show.

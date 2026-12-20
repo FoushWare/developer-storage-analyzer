@@ -33,7 +33,7 @@ describe('scan status line', () => {
       state: 'running',
       kind: 'media',
       key: 'status.running.media',
-      warnings: 0,
+      issues: null,
       report: false,
     });
     expect(statusLine({ ...base, live: { kind: 'unknown' } }).key).toBe('status.runningAny');
@@ -41,7 +41,7 @@ describe('scan status line', () => {
 
   it('a complete scan shows no warnings, even with informational notes', () => {
     const s = scan({ warningCount: 4, warnings: [{ code: 'other', message: 'n' }] as never });
-    expect(statusLine({ ...base, scan: s }).warnings).toBe(0);
+    expect(statusLine({ ...base, scan: s }).issues).toBeNull();
   });
 
   it('completed: kind, timing and a report link', () => {
@@ -55,25 +55,43 @@ describe('scan status line', () => {
     expect(statusLine({ ...base, scan: scan({ mode: 'media' }) }).kind).toBe('media');
   });
 
-  it('partial and cancelled scans say so and keep their warnings', () => {
+  it('partial and cancelled scans say why, without adding different things up', () => {
     const denied = { code: 'permission-denied', message: 'x', path: '/a' };
     const p = statusLine({
       ...base,
       scan: scan({
         partial: true,
-        warningCount: 5,
-        warnings: [denied, denied, { code: 'other', message: 'counted once' }] as never,
+        warningCount: 4,
+        warnings: [
+          denied,
+          denied, // the same folder twice: one location
+          { code: 'permission-denied', message: 'x', path: '/b' },
+          { code: 'tool-error', message: 'docker failed', path: null },
+          { code: 'other', message: 'counted once', path: null },
+        ] as never,
         scanners: [{ id: 'x', status: 'error' }] as never,
+        inventory: {
+          unscanned: [{ path: '/b', reason: 'permission-denied' }],
+          unscannedCount: { 'permission-denied': 35, 'needs-extended-access': 16 },
+        } as never,
       }),
     });
-    // Two unreadable folders and one failed scanner; the "counted once" note is not a problem.
-    expect(p).toMatchObject({ state: 'partial', warnings: 3, key: 'status.partial.developer' });
+    // 35 from the inventory (incl. /b) + /a once; skipped-by-design and notes are not problems.
+    expect(p).toMatchObject({ state: 'partial', key: 'status.partial.full' });
+    expect(p.issues).toMatchObject({
+      unreadable: 36,
+      skippedTotal: 16,
+      scannerErrors: 1,
+      otherWarnings: 1,
+      notes: 1,
+    });
     expect(words(p.key)).toMatch(/Partial/);
     const c = statusLine({
       ...base,
       scan: scan({ status: 'cancelled', partial: true, warningCount: 1 }),
     });
-    expect(c).toMatchObject({ state: 'cancelled', warnings: 1 });
+    expect(c.state).toBe('cancelled');
+    expect(c.issues).not.toBeNull();
     expect(words(c.key)).toMatch(/cancelled \(partial results\)/);
   });
 
@@ -93,11 +111,11 @@ describe('scan status line', () => {
   });
 
   it('no status wording claims the whole disk or computer', () => {
-    // "Full disk analysis" is the name of a scan mode (its coverage is shown separately and
+    // "Full Disk Scan" (formerly "Full disk analysis") is the name of a scan mode (its coverage is shown separately and
     // never claimed complete); no other status wording may mention the disk.
     for (const [k, v] of Object.entries(en))
       if (k.startsWith('status.'))
-        expect(v.replace(/full disk analysis/i, 'mode')).not.toMatch(
+        expect(v.replace(/full disk (analysis|scan)/i, 'mode')).not.toMatch(
           /\b(entire|whole|all files|disk|computer|complete coverage)\b/i,
         );
   });
@@ -114,5 +132,49 @@ describe('scan status line', () => {
     expect(statusLine({ scan: mk({ mode: 'developer' }), live: null, error: null }).key).toBe(
       'status.completed.developer',
     );
+  });
+});
+
+describe('CLI and dashboard use the same issue accounting', () => {
+  it('the CLI summary names unreadable, skipped and warnings apart, with the same numbers', async () => {
+    const { renderScanSummary, createStyle } = await import('../../packages/cli/src/format.ts');
+    const { scanOutcome } = await import('../../apps/dashboard/src/storageModel.ts');
+    const s = scan({
+      partial: true,
+      roots: [],
+      projects: [],
+      totals: { candidateCount: 0, allocatedBytes: 0, reclaimableBytes: 0, byCategory: {} },
+      stats: { directoriesVisited: 1, filesVisited: 1 },
+      disk: null,
+      warningCount: 2,
+      warnings: [
+        { code: 'permission-denied', message: 'x', path: '/a' },
+        { code: 'tool-error', message: 'docker failed', path: null },
+      ] as never,
+      inventory: {
+        roots: [],
+        totals: {
+          files: 0,
+          allocatedBytes: 0,
+          logicalBytes: 0,
+          cloudOnly: { files: 0, logicalBytes: 0 },
+          hardLinkDuplicates: { files: 0, allocatedBytes: 0 },
+        },
+        categories: {},
+        complete: false,
+        unscanned: [],
+        unscannedCount: { 'permission-denied': 35, 'needs-extended-access': 16 },
+      } as never,
+    } as never);
+    const out = renderScanSummary(s, { style: createStyle(false), redact: false, home: '/h' });
+    expect(out).toContain('scan partial');
+    expect(out).toContain(
+      'Not complete: 36 locations could not be read (permission denied) · 16 skipped on purpose · 1 warning',
+    );
+    expect(out).not.toMatch(/\d+ warning\(s\)/);
+    const o = scanOutcome(s);
+    expect(o.unreadable).toBe(36);
+    expect(o.skippedTotal).toBe(16);
+    expect(statusLine({ ...base, scan: s }).issues?.otherWarnings).toBe(1);
   });
 });

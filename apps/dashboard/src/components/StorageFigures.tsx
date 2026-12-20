@@ -1,13 +1,14 @@
-import { selectionEstimate } from '@dsa/contracts/selection';
-import { outermostOnly } from '@dsa/contracts/selection';
+import { outermostOnly, savingsSummary } from '@dsa/contracts/selection';
+import { cleanupMetrics, openExplorer } from '../storageModel';
 import { storageAccounting, type ScanResult, type StorageGroup } from '@dsa/contracts';
 import type { MessageKey } from '../i18n';
 import { useMemo } from 'react';
 import { useStore } from '../store';
-import { bytes } from '../format';
+import { ago, bytes } from '../format';
 import { useT } from '../i18n';
 import { Icon } from './Icon';
 import { Kpi } from './ui';
+import { measuredLabel } from './Recovery';
 import { StorageCoverage } from './StorageCoverage';
 
 /**
@@ -191,7 +192,7 @@ export const GROUPS: Array<{ id: StorageGroup; key: MessageKey; color: string }>
  * be recovered (an estimate). Selected storage lives in the cleanup bar; measured recovered
  * storage in Cleanup and History; media and personal storage in the storage map.
  */
-export function StorageKpis({ scan }: { scan: ScanResult }) {
+export function StorageKpis({ scan, go }: { scan: ScanResult; go: (p: string) => void }) {
   const { disk, session, recommended } = useStore();
   const t = useT();
   const d = !session?.presentation && disk ? disk : null;
@@ -202,7 +203,8 @@ export function StorageKpis({ scan }: { scan: ScanResult }) {
     ? acct.discoveredBytes
     : items.reduce((a, c) => a + (c.sizes.allocatedBytes ?? 0), 0);
   const ratio = d ? acct.discoveryRatio : null;
-  const rec = selectionEstimate(scan.candidates.filter((c) => recommended.has(c.id)));
+  // One rule for both figures: the recommended part is always inside potential savings.
+  const savings = savingsSummary(scan.candidates, (c) => recommended.has(c.id));
   return (
     <div className="grid gap-3 sm:grid-cols-3" data-testid="kpis">
       <Kpi
@@ -218,6 +220,8 @@ export function StorageKpis({ scan }: { scan: ScanResult }) {
         label={t('kpi.analyzed')}
         value={bytes(analysed)}
         testId="kpi-discovered"
+        onClick={() => openExplorer(go, { scope: acct.inventoried ? 'all' : 'candidates' })}
+        actionLabel={t('kpi.analyzedOpen', { size: bytes(analysed) })}
         hint={
           ratio !== null
             ? t('kpi.analyzedOfUsed', {
@@ -232,13 +236,15 @@ export function StorageKpis({ scan }: { scan: ScanResult }) {
         icon="sparkle"
         tone="good"
         label={t('kpi.savings')}
-        value={bytes(scan.totals.reclaimableBytes)}
+        value={bytes(savings.potential.bytes)}
         hint={
-          rec.bytes > 0
-            ? t('kpi.savingsHint', { size: bytes(rec.bytes) })
+          savings.recommended.bytes > 0
+            ? t('kpi.savingsHint', { size: bytes(savings.recommended.bytes) })
             : t('kpi.savingsEstimate')
         }
         testId="kpi-reclaimable"
+        onClick={() => openExplorer(go, { scope: 'candidates', opportunities: true })}
+        actionLabel={t('kpi.savingsOpen', { size: bytes(savings.potential.bytes) })}
       />
     </div>
   );
@@ -262,5 +268,97 @@ function Key({
       />
       {label}
     </li>
+  );
+}
+
+/**
+ * The cleanup figures in one quiet row under the KPIs, each opening what it is made of:
+ * Recommended (the low-risk part of Potential savings), Selected (the current selection),
+ * Recovered (measured after the last real cleanup, in History) and the Trash.
+ */
+export function CleanupMetricsStrip({ scan, go }: { scan: ScanResult; go: (p: string) => void }) {
+  const { recommended, selection, history } = useStore();
+  const t = useT();
+  const m = useMemo(
+    () => cleanupMetrics(scan, recommended, selection, history),
+    [scan, recommended, selection, history],
+  );
+  const rec = m.recovered;
+  const items: Array<{
+    id: string;
+    icon: Parameters<typeof Icon>[0]['name'];
+    label: string;
+    value: string;
+    hint: string;
+    onClick: () => void;
+  }> = [
+    {
+      id: 'recommended',
+      icon: 'shield',
+      label: t('metric.recommended'),
+      value: bytes(m.recommended.bytes),
+      hint: t('metric.recommendedHint', { count: m.recommended.count }),
+      onClick: () => openExplorer(go, { scope: 'candidates', recommendedOnly: true }),
+    },
+    {
+      id: 'selected',
+      icon: 'check',
+      label: t('metric.selected'),
+      value: bytes(m.selected.bytes),
+      hint:
+        m.selected.count > 0
+          ? t('metric.selectedHint', { count: m.selected.count })
+          : t('metric.selectedNone'),
+      onClick: () => go('cleanup'),
+    },
+    {
+      id: 'recovered',
+      icon: 'history',
+      label: t('metric.recovered'),
+      value: rec ? measuredLabel(rec.measuredBytes) : '—',
+      hint: rec
+        ? rec.movedToTrashBytes > 0
+          ? t('metric.recoveredTrash', { size: bytes(rec.movedToTrashBytes), ago: ago(rec.at) })
+          : t('metric.recoveredAt', { ago: ago(rec.at) })
+        : t('metric.recoveredNone'),
+      onClick: () => go('history'),
+    },
+    {
+      id: 'trash',
+      icon: 'trash',
+      label: t('trash.title'),
+      value: m.trashBytes === null ? '—' : bytes(m.trashBytes),
+      hint: m.trashBytes === null ? t('scan.fig.trashUnknown') : t('scan.fig.trashHint'),
+      onClick: () => openExplorer(go, { scope: 'trash' }),
+    },
+  ];
+  return (
+    <nav
+      aria-label={t('metric.label')}
+      className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4"
+      data-testid="metric-links"
+    >
+      {items.map((i) => (
+        <button
+          key={i.id}
+          type="button"
+          className="panel-quiet metric-link flex min-w-0 items-center gap-2.5 p-2.5 text-start"
+          onClick={i.onClick}
+          data-testid={`metric-${i.id}`}
+        >
+          <Icon name={i.icon} size={16} className="muted shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+              <span className="muted text-xs font-medium">{i.label}</span>
+              <span className="tabular text-sm font-semibold">{i.value}</span>
+            </span>
+            <span className="subtle line-clamp-2 block text-xs" title={i.hint}>
+              {i.hint}
+            </span>
+          </span>
+          <Icon name="chevron" size={14} className="subtle shrink-0 rtl:rotate-180" />
+        </button>
+      ))}
+    </nav>
   );
 }

@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { useDisplayPath } from '../privacy';
 import { bytes, CATEGORY_LABELS, RISKS } from '../format';
 import { Modal, Notice, RiskBadge } from './ui';
+import { RestartNotice } from './RestartNotice';
 import { useT } from '../i18n';
 import { mediaKindLabel } from './mediaLabels';
 
@@ -39,6 +40,8 @@ export function CleanupReview() {
   const dp = useDisplayPath();
   const descId = useId();
   const [mode, setMode] = useState<CleanupMode>('trash');
+  // After a cleanup that changed something: the restart reminder.
+  const [restart, setRestart] = useState<{ trash: boolean } | null>(null);
   const [plan, setPlan] = useState<CleanupPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ackHigh, setAckHigh] = useState(false);
@@ -123,6 +126,9 @@ export function CleanupReview() {
       else {
         closeReview();
         location.hash = '#/cleanup';
+        // Something changed on disk: tell the user to restart to see the new free space.
+        const done = r.results.filter((x) => x.status === 'succeeded');
+        if (done.length > 0) setRestart({ trash: done.some((x) => x.method === 'trash') });
       }
     } catch (e) {
       setError((e as Error).message);
@@ -141,248 +147,255 @@ export function CleanupReview() {
   const trashOk = session?.trashSupported !== false;
 
   return (
-    <Modal
-      open={reviewOpen}
-      onClose={() => {
-        if (busy !== 'run') closeReview();
-      }}
-      locked={busy === 'run'}
-      title={permanent ? t('review.titlePermanent') : t('review.title')}
-      describedBy={descId}
-      wide
-      testId="cleanup-review"
-      footer={
-        <>
-          {busy === 'run' ? (
-            <button className="btn" onClick={() => api.cancelExecution()}>
-              {t('cleanup.stopAfter')}
-            </button>
-          ) : (
-            <button className="btn" onClick={closeReview}>
-              {t('common.cancel')}
-            </button>
-          )}
-          <button
-            className="btn"
-            onClick={() => run(true)}
-            disabled={!plan || actions.length === 0 || busy !== null}
-          >
-            {busy === 'dry' ? t('cleanup.checking') : t('review.dryRun')}
-          </button>
-          <button
-            className={permanent ? 'btn btn-danger' : 'btn btn-primary'}
-            onClick={() => run(false)}
-            disabled={!ready}
-            aria-describedby={descId}
-            data-testid="review-confirm"
-          >
-            {busy === 'run'
-              ? t('cleanup.working')
-              : permanent
-                ? t('review.confirmPermanent', { count: actions.length })
-                : t('review.confirmTrash', { count: actions.length })}
-          </button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <p id={descId} className="text-sm">
-          {plan
-            ? t('review.summary', {
-                count: actions.length,
-                size: bytes(plan.estimatedBytes),
-              })
-            : busy === 'plan'
-              ? t('review.preparing')
-              : t('review.nothing')}{' '}
-          {plan && (permanent ? t('cleanup.cannotRestore') : t('cleanup.trashThenEmpty'))}
-        </p>
-
-        <dl className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="review-figures">
-          <Figure label={t('review.items')} value={String(actions.length)} />
-          <Figure label={t('review.estimate')} value={bytes(plan?.estimatedBytes ?? null)} />
-          <Figure
-            label={t('review.categories')}
-            value={String(categories.length)}
-            hint={categories.map((c) => CATEGORY_LABELS[c]).join(t('common.listSep'))}
-          />
-          <Figure
-            label={t('review.method')}
-            value={permanent ? t('details.deletePermanently') : t('details.moveToTrash')}
-          />
-        </dl>
-
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-semibold">{t('review.howTitle')}</legend>
-          <label
-            className="flex items-start gap-2 rounded-lg border p-3"
-            style={{ borderColor: mode === 'trash' ? 'var(--accent)' : 'var(--hair)' }}
-          >
-            <input
-              type="radio"
-              name="review-mode"
-              checked={mode === 'trash'}
-              disabled={!trashOk || busy !== null}
-              onChange={() => setMode('trash')}
-            />
-            <span>
-              <strong>{t('details.moveToTrash')}</strong>{' '}
-              <span className="chip chip-rec">{t('review.recommended')}</span>
-              <span className="muted mt-0.5 block text-xs">{t('review.trashExplain')}</span>
-            </span>
-          </label>
-          <label
-            className="flex items-start gap-2 rounded-lg border p-3"
-            style={{ borderColor: mode === 'permanent' ? 'var(--critical)' : 'var(--hair)' }}
-          >
-            <input
-              type="radio"
-              name="review-mode"
-              checked={mode === 'permanent'}
-              disabled={busy !== null}
-              onChange={() => setMode('permanent')}
-            />
-            <span>
-              <strong>{t('details.deletePermanently')}</strong>
-              <span className="muted mt-0.5 block text-xs">{t('review.permanentExplain')}</span>
-            </span>
-          </label>
-          <p className="muted text-xs">{t('cleanup.toolNote')}</p>
-        </fieldset>
-
-        {risks.length > 0 && (
-          <div>
-            <h3 className="mb-1 text-sm font-semibold">{t('review.riskTitle')}</h3>
-            <ul className="flex flex-wrap gap-2" data-testid="review-risks">
-              {risks.map(({ r, n }) => (
-                <li key={r} className="flex items-center gap-1 text-sm">
-                  <RiskBadge risk={r as RiskLevel} /> <span className="tabular">×{n}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {mode === 'permanent' && personal > 0 && (
-          <Notice tone="warning">{t('cleanup.personalTrashOnly', { count: personal })}</Notice>
-        )}
-        {plan && plan.rejected.length > 0 && (
-          <Notice tone="warning">
-            {t('cleanup.notIncluded')}
-            <ul className="list-disc ps-5">
-              {plan.rejected.map((r) => (
-                <li key={r.candidateId}>
-                  {byId.get(r.candidateId)?.displayName ?? r.candidateId}: {r.reason}
-                </li>
-              ))}
-            </ul>
-          </Notice>
-        )}
-        {plan?.warnings.map((w) => (
-          <Notice key={w} tone="info">
-            {w}
-          </Notice>
-        ))}
-        {error && <Notice tone="error">{error}</Notice>}
-        {dry !== null && (
-          <div role="status" data-testid="review-dry-run">
-            <Notice tone="success">
-              <strong>{t('cleanup.dryRunResult')}</strong>{' '}
-              {t('cleanup.dryRunSummary', { size: bytes(dry) })}
-            </Notice>
-          </div>
-        )}
-        {live && <Notice tone="warning">{t('review.scanRunning')}</Notice>}
-
-        {actions.length > 0 && (
-          <details className="rounded-lg border" style={{ borderColor: 'var(--hair)' }}>
-            <summary className="cursor-pointer p-3 text-sm font-semibold">
-              {t('review.itemList', { count: actions.length })}
-            </summary>
-            <ul
-              className="flex max-h-72 flex-col overflow-auto border-t text-sm"
-              style={{ borderColor: 'var(--hair)' }}
+    <>
+      <RestartNotice
+        open={restart !== null}
+        onClose={() => setRestart(null)}
+        movedToTrash={restart?.trash ?? false}
+      />
+      <Modal
+        open={reviewOpen}
+        onClose={() => {
+          if (busy !== 'run') closeReview();
+        }}
+        locked={busy === 'run'}
+        title={permanent ? t('review.titlePermanent') : t('review.title')}
+        describedBy={descId}
+        wide
+        testId="cleanup-review"
+        footer={
+          <>
+            {busy === 'run' ? (
+              <button className="btn" onClick={() => api.cancelExecution()}>
+                {t('cleanup.stopAfter')}
+              </button>
+            ) : (
+              <button className="btn" onClick={closeReview}>
+                {t('common.cancel')}
+              </button>
+            )}
+            <button
+              className="btn"
+              onClick={() => run(true)}
+              disabled={!plan || actions.length === 0 || busy !== null}
             >
-              {actions.map((a) => {
-                const c: Candidate | undefined = byId.get(a.candidateId);
-                return (
-                  <li
-                    key={a.actionId}
-                    className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2"
-                    style={{ borderColor: 'var(--hair)' }}
-                  >
-                    <span className="min-w-0">
-                      <span className="font-medium">{a.displayName}</span>
-                      <span className="muted block truncate text-xs" dir="ltr">
-                        {a.path ? dp(a.path) : a.native?.preview}
-                      </span>
-                      <span className="muted text-xs">
-                        {c?.media ? mediaKindLabel(c.media.kind) : CATEGORY_LABELS[a.category]} ·{' '}
-                        {a.method === 'native'
-                          ? a.native?.preview
-                          : a.method === 'delete'
-                            ? t('details.deletePermanently')
-                            : t('details.moveToTrash')}
-                      </span>
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <RiskBadge risk={a.risk} />
-                      <span className="tabular">{bytes(a.estimatedBytes)}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </details>
-        )}
+              {busy === 'dry' ? t('cleanup.checking') : t('review.dryRun')}
+            </button>
+            <button
+              className={permanent ? 'btn btn-danger' : 'btn btn-primary'}
+              onClick={() => run(false)}
+              disabled={!ready}
+              aria-describedby={descId}
+              data-testid="review-confirm"
+            >
+              {busy === 'run'
+                ? t('cleanup.working')
+                : permanent
+                  ? t('review.confirmPermanent', { count: actions.length })
+                  : t('review.confirmTrash', { count: actions.length })}
+            </button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <p id={descId} className="text-sm">
+            {plan
+              ? t('review.summary', {
+                  count: actions.length,
+                  size: bytes(plan.estimatedBytes),
+                })
+              : busy === 'plan'
+                ? t('review.preparing')
+                : t('review.nothing')}{' '}
+            {plan && (permanent ? t('cleanup.cannotRestore') : t('cleanup.trashThenEmpty'))}
+          </p>
 
-        {plan?.requiresHighRiskAcknowledgement && (
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={ackHigh}
-              onChange={(e) => setAckHigh(e.target.checked)}
-              disabled={busy !== null}
+          <dl className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="review-figures">
+            <Figure label={t('review.items')} value={String(actions.length)} />
+            <Figure label={t('review.estimate')} value={bytes(plan?.estimatedBytes ?? null)} />
+            <Figure
+              label={t('review.categories')}
+              value={String(categories.length)}
+              hint={categories.map((c) => CATEGORY_LABELS[c]).join(t('common.listSep'))}
             />
-            <span>{t('cleanup.ackHigh')}</span>
-          </label>
-        )}
+            <Figure
+              label={t('review.method')}
+              value={permanent ? t('details.deletePermanently') : t('details.moveToTrash')}
+            />
+          </dl>
 
-        {plan?.requiresPermanentAcknowledgement && (
-          <div
-            className="rounded-lg border p-3"
-            style={{ borderColor: 'var(--critical)' }}
-            data-testid="permanent-confirm"
-          >
-            <p className="mb-2 text-sm font-semibold" style={{ color: 'var(--critical)' }}>
-              {t('review.irreversible')}
-            </p>
-            <label className="flex flex-col gap-1 text-sm">
-              <span>
-                {t('cleanup.typeBefore')}{' '}
-                <strong dir="ltr" lang="en">
-                  {CONFIRM_WORD.toUpperCase()}
-                </strong>{' '}
-                {t('cleanup.typeAfter')}
-              </span>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-sm font-semibold">{t('review.howTitle')}</legend>
+            <label
+              className="flex items-start gap-2 rounded-lg border p-3"
+              style={{ borderColor: mode === 'trash' ? 'var(--accent)' : 'var(--hair)' }}
+            >
               <input
-                className="input w-48"
-                dir="ltr"
-                lang="en"
-                autoCapitalize="off"
-                autoComplete="off"
-                spellCheck={false}
-                value={typed}
-                disabled={busy !== null}
-                onChange={(e) => setTyped(e.target.value)}
-                aria-label={t('cleanup.typeAria', { word: CONFIRM_WORD.toUpperCase() })}
-                aria-invalid={typed.length > 0 && !typedOk}
+                type="radio"
+                name="review-mode"
+                checked={mode === 'trash'}
+                disabled={!trashOk || busy !== null}
+                onChange={() => setMode('trash')}
               />
+              <span>
+                <strong>{t('details.moveToTrash')}</strong>{' '}
+                <span className="chip chip-rec">{t('review.recommended')}</span>
+                <span className="muted mt-0.5 block text-xs">{t('review.trashExplain')}</span>
+              </span>
             </label>
-          </div>
-        )}
-      </div>
-    </Modal>
+            <label
+              className="flex items-start gap-2 rounded-lg border p-3"
+              style={{ borderColor: mode === 'permanent' ? 'var(--critical)' : 'var(--hair)' }}
+            >
+              <input
+                type="radio"
+                name="review-mode"
+                checked={mode === 'permanent'}
+                disabled={busy !== null}
+                onChange={() => setMode('permanent')}
+              />
+              <span>
+                <strong>{t('details.deletePermanently')}</strong>
+                <span className="muted mt-0.5 block text-xs">{t('review.permanentExplain')}</span>
+              </span>
+            </label>
+            <p className="muted text-xs">{t('cleanup.toolNote')}</p>
+          </fieldset>
+
+          {risks.length > 0 && (
+            <div>
+              <h3 className="mb-1 text-sm font-semibold">{t('review.riskTitle')}</h3>
+              <ul className="flex flex-wrap gap-2" data-testid="review-risks">
+                {risks.map(({ r, n }) => (
+                  <li key={r} className="flex items-center gap-1 text-sm">
+                    <RiskBadge risk={r as RiskLevel} /> <span className="tabular">×{n}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {mode === 'permanent' && personal > 0 && (
+            <Notice tone="warning">{t('cleanup.personalTrashOnly', { count: personal })}</Notice>
+          )}
+          {plan && plan.rejected.length > 0 && (
+            <Notice tone="warning">
+              {t('cleanup.notIncluded')}
+              <ul className="list-disc ps-5">
+                {plan.rejected.map((r) => (
+                  <li key={r.candidateId}>
+                    {byId.get(r.candidateId)?.displayName ?? r.candidateId}: {r.reason}
+                  </li>
+                ))}
+              </ul>
+            </Notice>
+          )}
+          {plan?.warnings.map((w) => (
+            <Notice key={w} tone="info">
+              {w}
+            </Notice>
+          ))}
+          {error && <Notice tone="error">{error}</Notice>}
+          {dry !== null && (
+            <div role="status" data-testid="review-dry-run">
+              <Notice tone="success">
+                <strong>{t('cleanup.dryRunResult')}</strong>{' '}
+                {t('cleanup.dryRunSummary', { size: bytes(dry) })}
+              </Notice>
+            </div>
+          )}
+          {live && <Notice tone="warning">{t('review.scanRunning')}</Notice>}
+
+          {actions.length > 0 && (
+            <details className="rounded-lg border" style={{ borderColor: 'var(--hair)' }}>
+              <summary className="cursor-pointer p-3 text-sm font-semibold">
+                {t('review.itemList', { count: actions.length })}
+              </summary>
+              <ul
+                className="flex max-h-72 flex-col overflow-auto border-t text-sm"
+                style={{ borderColor: 'var(--hair)' }}
+              >
+                {actions.map((a) => {
+                  const c: Candidate | undefined = byId.get(a.candidateId);
+                  return (
+                    <li
+                      key={a.actionId}
+                      className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2"
+                      style={{ borderColor: 'var(--hair)' }}
+                    >
+                      <span className="min-w-0">
+                        <span className="font-medium">{a.displayName}</span>
+                        <span className="muted block truncate text-xs" dir="ltr">
+                          {a.path ? dp(a.path) : a.native?.preview}
+                        </span>
+                        <span className="muted text-xs">
+                          {c?.media ? mediaKindLabel(c.media.kind) : CATEGORY_LABELS[a.category]} ·{' '}
+                          {a.method === 'native'
+                            ? a.native?.preview
+                            : a.method === 'delete'
+                              ? t('details.deletePermanently')
+                              : t('details.moveToTrash')}
+                        </span>
+                      </span>
+                      <span className="flex items-center gap-2">
+                        <RiskBadge risk={a.risk} />
+                        <span className="tabular">{bytes(a.estimatedBytes)}</span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          )}
+
+          {plan?.requiresHighRiskAcknowledgement && (
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={ackHigh}
+                onChange={(e) => setAckHigh(e.target.checked)}
+                disabled={busy !== null}
+              />
+              <span>{t('cleanup.ackHigh')}</span>
+            </label>
+          )}
+
+          {plan?.requiresPermanentAcknowledgement && (
+            <div
+              className="rounded-lg border p-3"
+              style={{ borderColor: 'var(--critical)' }}
+              data-testid="permanent-confirm"
+            >
+              <p className="mb-2 text-sm font-semibold" style={{ color: 'var(--critical)' }}>
+                {t('review.irreversible')}
+              </p>
+              <label className="flex flex-col gap-1 text-sm">
+                <span>
+                  {t('cleanup.typeBefore')}{' '}
+                  <strong dir="ltr" lang="en">
+                    {CONFIRM_WORD.toUpperCase()}
+                  </strong>{' '}
+                  {t('cleanup.typeAfter')}
+                </span>
+                <input
+                  className="input w-48"
+                  dir="ltr"
+                  lang="en"
+                  autoCapitalize="off"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={typed}
+                  disabled={busy !== null}
+                  onChange={(e) => setTyped(e.target.value)}
+                  aria-label={t('cleanup.typeAria', { word: CONFIRM_WORD.toUpperCase() })}
+                  aria-invalid={typed.length > 0 && !typedOk}
+                />
+              </label>
+            </div>
+          )}
+        </div>
+      </Modal>
+    </>
   );
 }
 

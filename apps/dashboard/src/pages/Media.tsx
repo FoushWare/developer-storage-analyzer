@@ -21,7 +21,7 @@ import { scanCoverage } from '../scanCoverage';
 import { MediaThumb } from '../components/MediaThumb';
 import { MediaDetails } from '../components/MediaDetails';
 import { MEDIA_SVG, mediaKindLabel } from '../components/mediaLabels';
-import { useWindow } from '../components/virtual';
+import { useWindow } from '../components/VirtualWindow';
 import { CandidateDetails } from '../components/CandidateDetails';
 import { RevealButton } from '../components/RevealButton';
 import { useT, ltr, type MessageKey } from '../i18n';

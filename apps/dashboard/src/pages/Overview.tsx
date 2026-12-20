@@ -1,4 +1,5 @@
-import { outermostOnly, selectionEstimate } from '@dsa/contracts/selection';
+import { outermostOnly, savingsSummary } from '@dsa/contracts/selection';
+import { openExplorer } from '../storageModel';
 import { MEDIA_SVG, mediaKindLabel } from '../components/mediaLabels';
 import { LiveScanPanel } from '../components/LiveScan';
 import { useStore } from '../store';
@@ -21,7 +22,8 @@ import { LaunchScope } from '../components/LaunchScope';
 import { ScanStatus } from '../components/ScanStatus';
 import { MediaOverview } from '../components/MediaOverview';
 import type { Candidate } from '@dsa/contracts';
-import { StorageFigures, StorageKpis } from '../components/StorageFigures';
+import { CleanupMetricsStrip, StorageFigures, StorageKpis } from '../components/StorageFigures';
+import { OpportunitiesCard } from '../components/Opportunities';
 import { StorageSunburst } from '../components/StorageSunburst';
 import { InventoryMap } from '../components/InventoryMap';
 import { CandidateDetails } from '../components/CandidateDetails';
@@ -87,8 +89,10 @@ export function Overview({ go }: { go: (page: string) => void }) {
       </>
     );
 
-  const recItems = scan.candidates.filter((c) => recommended.has(c.id));
-  const recEst = selectionEstimate(recItems);
+  // Same rule as Potential savings, so the recommended figure is always part of it.
+  const savings = savingsSummary(scan.candidates, (c) => recommended.has(c.id));
+  const recItems = savings.recommended.items;
+  const recEst = savings.recommended;
   // Developer storage and personal files together, largest first, each counted once.
   const largest = outermostOnly(scan.candidates)
     .sort((a, b) => (b.sizes.allocatedBytes ?? 0) - (a.sizes.allocatedBytes ?? 0))
@@ -113,7 +117,8 @@ export function Overview({ go }: { go: (page: string) => void }) {
         aria-busy={Boolean(live)}
       >
         <StorageFigures scan={scan} go={go} />
-        <StorageKpis scan={scan} />
+        <StorageKpis scan={scan} go={go} />
+        <CleanupMetricsStrip scan={scan} go={go} />
 
         <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
           <Section
@@ -162,9 +167,15 @@ export function Overview({ go }: { go: (page: string) => void }) {
             {recItems.length > 0 ? (
               <>
                 <div>
-                  <div className="t-figure" style={{ color: 'var(--good-ink)' }}>
+                  <button
+                    type="button"
+                    className="linklike t-figure"
+                    style={{ color: 'var(--good-ink)' }}
+                    onClick={() => openExplorer(go, { scope: 'candidates', recommendedOnly: true })}
+                    data-testid="recommended-open"
+                  >
                     {bytes(recEst.bytes)}
-                  </div>
+                  </button>
                   <p className="muted text-sm">
                     {t('overview.recLowRisk', { count: recItems.length })}
                   </p>
@@ -196,7 +207,12 @@ export function Overview({ go }: { go: (page: string) => void }) {
                   ))}
                   {recItems.length > 5 && (
                     <li className="border-t pt-1.5" style={{ borderColor: 'var(--hair)' }}>
-                      <button className="linklike text-sm" onClick={() => go('explorer')}>
+                      <button
+                        className="linklike text-sm"
+                        onClick={() =>
+                          openExplorer(go, { scope: 'candidates', recommendedOnly: true })
+                        }
+                      >
                         {t('overview.seeAll', { n: recItems.length })}
                       </button>
                     </li>
@@ -225,6 +241,8 @@ export function Overview({ go }: { go: (page: string) => void }) {
             </div>
           </section>
         </div>
+
+        <OpportunitiesCard scan={scan} go={go} />
 
         <MediaOverview scan={scan} go={go} onDetails={setDetail} />
 

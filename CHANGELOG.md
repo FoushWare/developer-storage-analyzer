@@ -4,6 +4,68 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-20
+
+Scan Journey, Visual Explorer and Actionable Storage Metrics (milestone 12, #133–#138), published under the npm `latest` dist-tag. This is the final planned feature release: the project now enters maintenance mode. It combines the 0.5.1-beta.1 and 0.5.1-beta.2 review candidates (never published; 0.5.1-beta.1 is listed below) and the restart notice from PR #139. No change to safety rules, risk levels, cleanup methods or permissions. Upgrading from 0.5.0 keeps settings, history and the data folder. Release notes: `docs/release/v0.5.1-notes.md`.
+
+### Added (actionable storage metrics)
+
+- **Every cleanup figure opens what it is made of.** Overview: Analyzed opens the Explorer and Potential savings its opportunities; a row under the figures shows Recommended (recommended items only), Selected (the Cleanup page), Recovered (History; measured, with what went to the Trash shown apart) and Trash. The Scan results figures open the same places.
+- **Potential savings by category**: each category with its icon and colour, a proportional bar, reclaimable size, number of items, how many are recommended, the cleanup method and the risk mix. A category opens its items with selection, Details and Reveal, Select the recommended items, and Show in the list. Large personal files and unused apps are linked apart, never counted in the estimate.
+- **Largest cleanup opportunities** on the Overview, from the same rule, each opening its category in the Explorer.
+
+### Changed
+
+- **One Potential savings figure.** The Overview KPI, the Scan results, the Explorer and the CLI totals now use one rule: the reclaimable space of every cleanup opportunity (eligible, not a personal file), each counted once. Recommended cleanup is always part of it. "Estimated reclaimable" is now called Potential savings everywhere, in English and Arabic.
+- **Potential savings opens its breakdown.** Clicking the card on the Overview or the Scan results opens the Explorer on the cleanup opportunities with a breakdown: Recommended (low-risk items that go to the Trash and can be rebuilt) and Your choice, grouped by reason (higher risk, cleaned by a tool or deleted, shares files with other folders, left to you).
+- **Restarting is optional.** The cleanup notice is titled "Cleanup finished" and says that restarting only refreshes what other apps show, does not free more space and does not empty the Trash.
+- README screenshots retaken with the final design (Scan modes, Scan results, Explorer treemap, Potential savings breakdown, Arabic Explorer).
+
+### Changed (final polish)
+
+- **Scan issues told apart, the same in the CLI and the dashboard.** Locations that could not be read (permission denied, each counted once even when a scanner and the inventory both report it), locations skipped on purpose, failed scanners and scanner warnings are listed separately and never added into one "warnings" number. The CLI says "partial" and "Not complete: …" with the dashboard's terms, and "potential savings (estimate)".
+- **Arabic numbers agree with their nouns** (for example "266 ملفًا شخصيًا كبيرًا"): every counted phrase has the Arabic plural forms chosen by the locale's plural rules (one, two, few, many, other).
+- **Arabic item names**: generic words in scanner item names are translated ("سجلات المحاكي", "ذاكرة Corepack المؤقتة"); technology names, commands, paths and file names stay unchanged.
+
+### Fixed
+
+- Cleanup opportunities no longer list items or categories that save nothing (0 B reclaimable, for example files shared with other folders); they stay in the storage inventory and the candidate list.
+- The Overview figures row no longer cuts off long hints (for example the Trash without Extended Storage Access) from 1440 px down to 768 px, in English and Arabic.
+- Potential savings and Recommended cleanup could disagree: the Scan page hint counted personal files, the recommended figure used a different rule, and the same total had two names.
+- Overview storage map bars were empty (the bar was forced to a block element and lost its fill).
+- The "Not analyzed" part of the disk bar lost its stripes and looked like developer storage (found on the Mac).
+- The Scan page guidance end-to-end test failed intermittently on master: a mocked response was disposed while the browser context closed.
+- Release gate: the lazy list chunk was renamed to `VirtualWindow` so it matches the package chunk rule.
+
+## [0.5.1-beta.1] - review candidate, not published (included in 0.5.1)
+
+Scan Journey & Visual Explorer (milestone 12, #133–#138). Review candidate only: not published, no tag. No change to safety rules, risk levels, cleanup or permissions; report-only storage never becomes a cleanup candidate. Release notes draft: `docs/release/v0.5.1-beta.1-notes.md`.
+
+### Added
+
+- **Scan page driven by the scan's state**: Ready (four modes: Smart Scan, recommended; Developer Scan; Media Scan; Full Disk Scan, with icons, a short description and expected time; one Start button; locations, categories, exclusions and advanced settings folded into Advanced options), Scanning (a focused view with current activity, storage found so far, elapsed time, files and folders, categories and Cancel; no percentage), Finished (outcome, total analyzed, estimated reclaimable, recommended cleanup, Trash, largest categories, a one-line coverage indicator and Explore my storage / Review cleanup candidates / View Overview; the technical report one click away). The page moves to the results by itself (#134, #135).
+- **Visual Storage Explorer**: a proportional treemap and a virtualized list, breadcrumbs, drill-down by category and folder, search, category and size filters, sort by size, name or modified date, details with local previews, Reveal in Finder and Copy path, small categories grouped with an option to expand, and separate scopes for All storage, Cleanup candidates, Protected and report-only, Trash and Browse disk (#136).
+- **Trash** shown with its measured size, a note that it still uses disk space and Reveal; never a cleanup candidate and never emptied (#137).
+- **Extended Storage Access journey**: once macOS allows access the dialog says it in one line, turns it on and offers Scan now or Later; instructions stay folded away. After the next Smart Scan the results compare before and after for the same scope only (analyzed before and after, additional storage, Trash, newly readable locations, remaining limits) (#133).
+- Scan history keeps a small coverage summary per scan so compatible scans can be compared.
+
+### Changed
+
+- One set of terms in English and Arabic: Total analyzed, Recognized items, Estimated reclaimable, Recommended cleanup, Recovered. Scan modes are named Smart Scan, Developer Scan, Media Scan and Full Disk Scan in the dashboard and the CLI.
+- "Partial" now names its reason: locations that could not be read, scanner errors, cancellation, and locations skipped by design (exclusions, protected app data, extended access off) are counted separately (#135).
+- Inventory keeps folders from 20 MB (was 50 MB) and each folder's largest categories, so the Explorer can drill deeper.
+
+### Fixed
+
+- Category bars all looked the same size (the bar fill had no colour).
+- Horizontal overflow and a squeezed sidebar while scanning.
+- The Explorer showed "No scan results" while the first scan was running.
+- Treemap labels met WCAG AA contrast on every category colour.
+
+### Added (restart notice, from PR #139)
+
+- **Cleanup finished notice**: after a cleanup or app removal that changed something, a short dialog says the cleanup is done and that some apps may keep showing the old free space for a while. Restarting is presented as optional and only refreshes what apps display; it does not free more space. When items went to the Trash it says they still use space until the Trash is emptied in Finder, and that restarting doesn't empty it. Dry runs and cleanups where nothing succeeded show no dialog. Nothing is restarted or emptied automatically.
+
 ## [0.5.0] - 2026-12-15
 
 Comprehensive Storage Discovery & Accuracy (milestone 11, #123–#130), published under the npm `latest` dist-tag. No change to safety rules, risk levels or cleanup. Upgrading from 0.4.0 keeps settings, history and the data folder; the automatic scan becomes the deep storage scan. Release notes: `docs/release/v0.5.0-notes.md`.

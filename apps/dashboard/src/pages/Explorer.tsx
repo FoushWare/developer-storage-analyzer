@@ -14,81 +14,120 @@ import {
   sizeLabel,
 } from '../format';
 import { Empty, RiskBadge, SearchField, ToolbarSelect, Tip, ViewToggle } from '../components/ui';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { FileBrowser } from '../components/FileBrowser';
-import { InventoryExplorer } from '../components/InventoryExplorer';
+import { StorageBrowser } from '../components/StorageBrowser';
+import { storageAccounting } from '@dsa/contracts';
+import { takeExplorerTarget, type ExplorerScope, type ExplorerTarget } from '../storageModel';
 import { OriginBadge, SelectionControls } from '../components/Recommended';
+import { SavingsBreakdown } from '../components/SavingsBreakdown';
 import { StorageTreemap } from '../components/StorageTreemap';
-import { currentLocale, intlLocale, useT } from '../i18n';
+import { currentLocale, intlLocale, useT, type MessageKey } from '../i18n';
 
 type SortKey = 'size' | 'name' | 'risk' | 'modified';
-type Tab = 'storage' | 'files' | 'candidates';
 const MIN_SIZES = [0, 1e6, 1e7, 1e8, 1e9];
+const SCOPES: Array<{ id: ExplorerScope; icon: IconName; key: MessageKey }> = [
+  { id: 'all', icon: 'layers', key: 'sb.scope.all' },
+  { id: 'candidates', icon: 'sparkle', key: 'sb.scope.candidates' },
+  { id: 'protected', icon: 'shield', key: 'sb.scope.protected' },
+  { id: 'trash', icon: 'trash', key: 'sb.scope.trash' },
+  { id: 'files', icon: 'folder', key: 'sb.scope.files' },
+];
+const SCOPE_KEY = 'dsa-explorer-scope';
 
+/** The scope asked for or chosen before; null when there is no preference. */
+function initialScope(target: ExplorerTarget | null): ExplorerScope | null {
+  if (target) return target.scope;
+  const v = localStorage.getItem(SCOPE_KEY) ?? localStorage.getItem('dsa-explorer-tab');
+  // 0.5.0 tab names: storage / candidates / files.
+  if (v === 'storage') return 'all';
+  return SCOPES.some((s) => s.id === v) ? (v as ExplorerScope) : null;
+}
+
+/**
+ * Storage Explorer (v0.5.1): one place to see where storage goes. Scopes keep the kinds of
+ * storage apart: everything analysed (report-only), cleanup candidates (the only selectable
+ * items), protected and report-only storage, the Trash, and a live folder browser.
+ */
 export function Explorer({ go }: { go: (p: string) => void }) {
-  // The Storage tab (deep scan inventory) opens from the Overview's "Explore storage".
-  const [tab, setTab] = useState<Tab>(
-    () => (localStorage.getItem('dsa-explorer-tab') as Tab | null) ?? 'candidates',
-  );
+  const [target] = useState(() => takeExplorerTarget());
+  const [chosen, setScope] = useState<ExplorerScope | null>(() => initialScope(target));
   const [detail, setDetail] = useState<Candidate | null>(null);
+  const { scan } = useStore();
   const t = useT();
-  const pick = (next: Tab) => {
-    setTab(next);
-    localStorage.setItem('dsa-explorer-tab', next);
+  const pick = (next: ExplorerScope) => {
+    setScope(next);
+    localStorage.setItem(SCOPE_KEY, next);
   };
+  const acct = useMemo(() => (scan ? storageAccounting(scan) : null), [scan]);
+  // No preference yet: all storage after a Smart or Full Disk Scan, otherwise the
+  // cleanup candidates (a Developer or Media Scan does not measure all storage).
+  const scope: ExplorerScope = chosen ?? (scan && !acct?.inventoried ? 'candidates' : 'all');
+  const figure = (s: ExplorerScope) =>
+    !scan || !acct
+      ? null
+      : s === 'all'
+        ? acct.inventoried
+          ? acct.discoveredBytes
+          : null
+        : s === 'candidates'
+          ? scan.candidates
+              .filter((c) => !c.personalData)
+              .reduce((a, c) => a + (c.sizes.allocatedBytes ?? 0), 0)
+          : s === 'protected'
+            ? acct.inventoried
+              ? acct.protectedBytes
+              : null
+            : s === 'trash'
+              ? acct.trashBytes
+              : null;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="seg" role="tablist" aria-label={t('explorer.view')}>
-          <button
-            role="tab"
-            id="tab-storage"
-            aria-selected={tab === 'storage'}
-            aria-controls="panel-explorer"
-            onClick={() => pick('storage')}
-            data-testid="tab-storage"
-          >
-            <Icon name="layers" size={14} />
-            {t('explorer.storage')}
-          </button>
-          <button
-            role="tab"
-            id="tab-candidates"
-            aria-selected={tab === 'candidates'}
-            aria-controls="panel-explorer"
-            onClick={() => pick('candidates')}
-          >
-            <Icon name="sparkle" size={14} />
-            {t('overview.candidates')}
-          </button>
-          <button
-            role="tab"
-            id="tab-files"
-            aria-selected={tab === 'files'}
-            aria-controls="panel-explorer"
-            onClick={() => pick('files')}
-          >
-            <Icon name="folder" size={14} />
-            {t('explorer.files')}
-          </button>
+        <div className="seg overflow-x-auto" role="tablist" aria-label={t('explorer.view')}>
+          {SCOPES.map((s) => {
+            const f = figure(s.id);
+            return (
+              <button
+                key={s.id}
+                role="tab"
+                id={`tab-${s.id}`}
+                aria-selected={scope === s.id}
+                aria-controls="panel-explorer"
+                onClick={() => pick(s.id)}
+                data-testid={`sb-scope-${s.id}`}
+              >
+                <Icon name={s.icon} size={14} />
+                {t(s.key)}
+                {f !== null && <span className="subtle tabular text-xs">{bytes(f)}</span>}
+              </button>
+            );
+          })}
         </div>
-        <Tip
-          text={
-            tab === 'files'
-              ? t('explorer.filesDesc')
-              : tab === 'storage'
-                ? t('explorer.storageDesc')
-                : t('explorer.candidatesDesc')
-          }
-        />
+        <Tip text={t(`sb.scopeDesc.${scope}` as MessageKey)} />
       </div>
-      <div id="panel-explorer" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab === 'storage' ? (
-          <InventoryExplorer go={go} />
-        ) : tab === 'files' ? (
+      <div id="panel-explorer" role="tabpanel" aria-labelledby={`tab-${scope}`}>
+        {scope === 'files' ? (
           <FileBrowser onDetails={setDetail} />
+        ) : scope === 'candidates' ? (
+          <CandidatesView
+            go={go}
+            onDetails={setDetail}
+            opportunities={
+              target?.scope === 'candidates' &&
+              Boolean(target.opportunities || target.recommendedOnly)
+            }
+            initialCategory={target?.scope === 'candidates' ? (target.candidateCategory ?? '') : ''}
+            initialRecOnly={target?.scope === 'candidates' && target.recommendedOnly ? true : null}
+          />
         ) : (
-          <CandidatesView go={go} onDetails={setDetail} />
+          <StorageBrowser
+            scope={scope}
+            initialCategory={target?.scope === scope ? (target.category ?? null) : null}
+            initialPath={target?.scope === scope ? (target.path ?? null) : null}
+            onScope={pick}
+            go={go}
+          />
         )}
       </div>
       <CandidateDetails candidate={detail} onClose={() => setDetail(null)} />
@@ -99,16 +138,25 @@ export function Explorer({ go }: { go: (p: string) => void }) {
 function CandidatesView({
   go,
   onDetails: setDetail,
+  opportunities = false,
+  initialCategory = '',
+  initialRecOnly = null,
 }: {
   go: (p: string) => void;
   onDetails: (c: Candidate) => void;
+  /** Opened from Potential savings: only the opportunities it is made of. */
+  opportunities?: boolean;
+  initialCategory?: string;
+  initialRecOnly?: boolean | null;
 }) {
-  const { scan, selection, toggle, setSelection, originOf, live } = useStore();
+  const { scan, selection, toggle, setSelection, originOf, live, recommended } = useStore();
   const [q, setQ] = useState('');
-  const [cat, setCat] = useState('');
+  const [cat, setCat] = useState(initialCategory);
   const [risk, setRisk] = useState('');
   const [minSize, setMinSize] = useState(0);
-  const [eligibleOnly, setEligibleOnly] = useState(false);
+  const [eligibleOnly, setEligibleOnly] = useState(opportunities);
+  // From the savings breakdown: recommended only (true), the rest (false) or all (null).
+  const [recOnly, setRecOnly] = useState<boolean | null>(initialRecOnly);
   const [sort, setSort] = useState<SortKey>('size');
   const [group, setGroup] = useState<'none' | 'category' | 'project'>('none');
   const [view, setView] = useState<'table' | 'treemap'>('table');
@@ -128,7 +176,8 @@ function CandidatesView({
         (!cat || c.category === cat) &&
         (!risk || c.risk === risk) &&
         (c.sizes.allocatedBytes ?? 0) >= minSize &&
-        (!eligibleOnly || c.eligible),
+        (!eligibleOnly || c.eligible) &&
+        (!eligibleOnly || recOnly === null || recommended.has(c.id) === recOnly),
     );
     const order: Record<RiskLevel, number> = { low: 0, medium: 1, high: 2, protected: 3 };
     list.sort((a, b) =>
@@ -141,7 +190,7 @@ function CandidatesView({
             : (b.sizes.allocatedBytes ?? -1) - (a.sizes.allocatedBytes ?? -1),
     );
     return list;
-  }, [scan, q, cat, risk, minSize, eligibleOnly, sort]);
+  }, [scan, q, cat, risk, minSize, eligibleOnly, recOnly, recommended, sort]);
 
   const groups = useMemo(() => {
     if (group === 'none') return [{ key: 'all', label: '', items: rows }];
@@ -227,6 +276,42 @@ function CandidatesView({
       </nav>
 
       <div className="flex min-w-0 flex-col gap-3">
+        {eligibleOnly && scan && (
+          <>
+            <SavingsBreakdown
+              candidates={scan.candidates}
+              recommended={recommended}
+              onShow={(v) => setRecOnly(v)}
+              onCategory={(c) => {
+                setCat(c);
+                setRecOnly(null);
+              }}
+              onDetails={setDetail}
+              go={go}
+            />
+            <p className="flex flex-wrap items-center gap-2 text-sm" data-testid="savings-showing">
+              <span className="muted">
+                {t(
+                  recOnly === true
+                    ? 'savings.showing.rec'
+                    : recOnly === false
+                      ? 'savings.showing.review'
+                      : 'savings.showing.all',
+                )}
+              </span>
+              <button
+                className="linklike"
+                onClick={() => {
+                  setEligibleOnly(false);
+                  setRecOnly(null);
+                }}
+                data-testid="savings-show-all"
+              >
+                {t('savings.showAll')}
+              </button>
+            </p>
+          </>
+        )}
         <div className="card flex flex-col gap-3 p-3" role="search">
           <div className="flex flex-wrap items-center gap-2">
             <SearchField

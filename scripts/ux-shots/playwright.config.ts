@@ -17,9 +17,11 @@ export default defineConfig({
           ? /journey\.spec\.ts/
           : process.env.SHOTS_PHASE === 'readme'
             ? /readme\.spec\.ts/
-            : process.env.SHOTS_PHASE === 'deep'
-              ? /deep\.spec\.ts/
-              : /after\.spec\.ts/,
+            : process.env.SHOTS_PHASE === 'v051'
+              ? /v051\.spec\.ts/
+              : process.env.SHOTS_PHASE === 'deep'
+                ? /deep\.spec\.ts/
+                : /after\.spec\.ts/,
   globalSetup: './setup.ts',
   globalTeardown: './teardown.ts',
   workers: 1,

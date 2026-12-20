@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { LIVE } from './live-fixture.ts';
 
 /**
  * README screenshots of the final dashboard on the synthetic demo home (privacy mode on, fixed
@@ -76,12 +77,49 @@ test('english, dark', async ({ page }) => {
   await page.goto('/#/overview');
   await scrollTo(page, 'media-overview');
   await shot(page, 'media-breakdown-en');
+  await scrollTo(page, 'opportunities');
+  await shot(page, 'opportunities-en');
 
+  // Scan page: the results of the last scan, then the four scan modes.
   await page.goto('/#/scan');
-  await shot(page, 'full-scan-en');
+  await expect(page.getByTestId('scan-results')).toBeVisible();
+  await shot(page, 'scan-results-en');
+  await page.getByTestId('scan-new').click();
+  await expect(page.getByTestId('scan-ready')).toBeVisible();
+  await shot(page, 'scan-modes-en');
+  // A running scan (simulated events, synthetic numbers): the focused progress view.
+  await page.route('**/api/events**', (route) => route.abort());
+  await page.route('**/api/scans/active', (route) =>
+    route.fulfill({
+      json: { active: { scanId: LIVE.scanId, startedAt: LIVE.startedAt, events: LIVE.events } },
+    }),
+  );
+  await page.goto('/#/scan');
+  await page.reload();
+  await expect(page.getByTestId('live-scan')).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(2500);
+  await page.mouse.move(2, 2);
+  await shot(page, 'scan-progress-en');
+  await page.unroute('**/api/events**');
+  await page.unroute('**/api/scans/active');
+  await page.reload();
 
+  // Explorer: the proportional map of all storage, then Potential savings broken down.
   await page.goto('/#/explorer');
+  await page.getByTestId('sb-scope-all').click();
+  await expect(page.getByTestId('sb-tile').first()).toBeVisible();
   await shot(page, 'explorer-en');
+  await page.goto('/#/overview');
+  await page.getByTestId('kpi-reclaimable').click();
+  await expect(page.getByTestId('savings-breakdown')).toBeVisible();
+  await shot(page, 'potential-savings-en');
+  const cat = page.getByTestId('savings-category').first();
+  await cat.getByTestId('savings-category-toggle').click();
+  await cat.scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, 0));
+  await scrollTo(page, 'savings-categories');
+  await page.mouse.move(2, 2);
+  await shot(page, 'savings-category-en');
   await page.goto('/#/projects');
   await shot(page, 'projects-en');
 
@@ -145,6 +183,11 @@ test('arabic, dark', async ({ page }) => {
   await page.goto('/#/media');
   await expect(page.getByTestId('media-card').first()).toBeVisible();
   await shot(page, 'media-ar');
+  await page.goto('/#/overview');
+  await page.getByTestId('kpi-reclaimable').click();
+  await expect(page.getByTestId('savings-breakdown')).toBeVisible();
+  await page.mouse.move(2, 2);
+  await shot(page, 'potential-savings-ar');
 });
 
 test('arabic, light', async ({ page }) => {
@@ -152,6 +195,8 @@ test('arabic, light', async ({ page }) => {
   await asMac(page);
   await page.goto('/#/explorer');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.getByTestId('sb-scope-all').click();
+  await expect(page.getByTestId('sb-tile').first()).toBeVisible();
   await shot(page, 'explorer-light-ar');
   await page.goto('/#/overview');
   await expect(page.getByTestId('extended-access')).toBeVisible();

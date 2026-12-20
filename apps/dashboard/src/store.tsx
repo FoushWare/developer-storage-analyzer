@@ -21,7 +21,8 @@ import type {
   ScanMode,
   Settings,
 } from '@dsa/contracts';
-import { t } from './i18n';
+import { t, useI18n } from './i18n';
+import { arabicItemName } from './i18n/itemNames';
 import { api, ApiError, type SessionInfo } from './api';
 import { connectLiveEvents } from './events';
 import { newLive, reduceLive, replayLive, type LiveKind, type LiveScan } from './liveScan';
@@ -404,6 +405,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, [session, liveScanId, applyScan]);
 
+  // In Arabic, generic words in item names are shown translated (technology names, paths
+  // and file names stay as they are). Ids, paths and sizes are untouched.
+  const { locale } = useI18n();
+  const shownScan = useMemo(
+    () =>
+      scan && locale === 'ar'
+        ? {
+            ...scan,
+            candidates: scan.candidates.map((c) => {
+              const name = arabicItemName(c.displayName);
+              return name === c.displayName ? c : { ...c, displayName: name };
+            }),
+          }
+        : scan,
+    [scan, locale],
+  );
   const value = useMemo<Store>(
     () => ({
       session,
@@ -411,7 +428,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       settings,
       scanners,
       disk,
-      scan,
+      scan: shownScan,
       history,
       live,
       launch,
@@ -564,7 +581,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       settings,
       scanners,
       disk,
-      scan,
+      shownScan,
       history,
       live,
       launch,

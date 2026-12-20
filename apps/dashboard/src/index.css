@@ -749,6 +749,23 @@ input[type='radio'] {
     padding: 0.875rem 1rem;
     min-width: 0;
   }
+  .kpi-link {
+    width: 100%;
+    text-align: start;
+    cursor: pointer;
+    transition: border-color 0.12s ease;
+  }
+  .kpi-link:hover {
+    border-color: var(--accent);
+  }
+  .metric-link {
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: border-color 0.12s ease;
+  }
+  .metric-link:hover {
+    border-color: var(--accent);
+  }
   .kpi-icon {
     display: grid;
     place-items: center;
@@ -900,6 +917,156 @@ input[type='radio'] {
   }
   .meter > span + span {
     border-inline-start: 2px solid var(--surface);
+  }
+  /* A bar segment without its own colour is filled with the accent (never an empty track). */
+  .meter > span {
+    flex: none;
+    background: var(--accent);
+  }
+  /* Keep the "not analysed" stripes inside a meter (more specific than the accent fill). */
+  .meter > span.bar-unanalysed {
+    background: repeating-linear-gradient(135deg, var(--axis) 0 3px, var(--surface-2) 3px 6px);
+  }
+
+  /* Proportional storage map (Explorer, Scan results) ---------------------------- */
+  .size-map {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    border-radius: var(--r);
+    background: var(--surface-2);
+  }
+  .size-tile {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.125rem;
+    padding: 0.4rem 0.5rem;
+    overflow: hidden;
+    border: 1px solid var(--surface);
+    border-radius: 6px;
+    /* Darkened so white labels keep at least 4.5:1 contrast on every category colour. */
+    background: color-mix(in srgb, var(--tile) 58%, #000);
+    color: #fff;
+    text-align: start;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: filter 0.12s ease;
+  }
+  .size-tile:hover {
+    filter: brightness(1.08);
+  }
+  .size-tile:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: -3px;
+    z-index: 1;
+  }
+  .size-tile-quiet {
+    cursor: default;
+    color: var(--ink-2);
+    background: repeating-linear-gradient(
+      135deg,
+      var(--surface-3) 0 6px,
+      color-mix(in srgb, var(--surface-3) 60%, var(--surface)) 6px 12px
+    );
+  }
+  .size-tile-label {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.3rem;
+    font-weight: 600;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  }
+  .size-tile-quiet .size-tile-label {
+    text-shadow: none;
+  }
+  .size-tile-value {
+    font-size: 0.75rem;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  }
+  .size-tile-quiet .size-tile-value {
+    text-shadow: none;
+  }
+  .sb-list {
+    position: relative;
+    border-top: 1px solid var(--hair);
+  }
+  .sb-row {
+    position: absolute;
+    inset-inline: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-inline-end: 0.25rem;
+    border-bottom: 1px solid var(--hair);
+  }
+  .sb-row-main {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    gap: 0.625rem;
+    height: 100%;
+    padding: 0 0.5rem;
+    border-radius: 6px;
+    text-align: start;
+  }
+  .sb-row-main:not(:disabled):hover {
+    background: var(--surface-2);
+  }
+  .sb-row-size {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .sb-bar {
+    display: none;
+    width: 9rem;
+    height: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--surface-3);
+  }
+  .sb-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+  }
+  @media (min-width: 768px) {
+    .sb-bar {
+      display: block;
+    }
+  }
+  .results-cat {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.375rem 0.5rem;
+    border-radius: 6px;
+    text-align: start;
+    font-size: 0.875rem;
+  }
+  .results-cat:hover {
+    background: var(--surface-2);
+  }
+  .chip-accent {
+    color: var(--accent-ink);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    border-color: transparent;
+  }
+  .mode-card {
+    min-height: 11rem;
+  }
+  .sb-preview {
+    max-height: 220px;
+    overflow: hidden;
+    border-radius: var(--r);
   }
 
   /* Option cards (scan modes, settings choices) --------------------------------- */

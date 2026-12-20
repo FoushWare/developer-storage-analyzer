@@ -3,7 +3,7 @@ import type { StorageAccessStatus } from '@dsa/contracts';
 import { api } from '../api';
 import { useStore } from '../store';
 import { useT, type MessageKey } from '../i18n';
-import { Modal } from './ui';
+import { Disclosure, Modal } from './ui';
 import { Icon } from './Icon';
 
 /** System Settings › Privacy & Security › Full Disk Access (opened only on a click). */
@@ -54,6 +54,27 @@ export function ExtendedAccessControl({ compact = false }: { compact?: boolean }
   const state = extendedAccessState(status, enabled, awaiting);
   const checked = state === 'on' || state === 'partial';
   const unsupported = status !== null && !status.supported;
+  const access = status?.access ?? 'unknown';
+  // Where the setup dialog is: allow access in macOS → access verified → on (scan now).
+  const step: SetupStep =
+    enabled && justEnabled && (access === 'granted' || access === 'partial')
+      ? 'success'
+      : enabled && access === 'granted'
+        ? 'on'
+        : !enabled && (access === 'granted' || access === 'partial')
+          ? 'verified'
+          : 'allow';
+  const closeSetup = () => {
+    setSetup(false);
+    setJustEnabled(false);
+  };
+  // Back from System Settings: check again by itself (read-only), no extra click needed.
+  useEffect(() => {
+    if (!awaiting || !setup) return;
+    const onFocus = () => void recheck();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [awaiting, setup, recheck]);
 
   return (
     <div
@@ -110,45 +131,35 @@ export function ExtendedAccessControl({ compact = false }: { compact?: boolean }
 
       <Modal
         open={setup}
-        onClose={() => {
-          setSetup(false);
-          setJustEnabled(false);
-        }}
+        onClose={closeSetup}
         title={t('xa.title')}
         subtitle={t('xa.optional')}
         testId="extended-access-dialog"
         footer={
-          <>
-            <button
-              className="btn btn-ghost"
-              onClick={() => {
-                setSetup(false);
-                setJustEnabled(false);
-              }}
-              data-testid="xa-continue"
-            >
-              {enabled ? t('common.close') : t('xa.continueWithout')}
-            </button>
-            <button
-              className="btn"
-              onClick={() => void recheck()}
-              disabled={checking}
-              data-testid="xa-recheck"
-            >
-              <Icon name="refresh" size={14} />
-              {checking ? t('xa.checking') : t('xa.recheck')}
-            </button>
-            {status?.access !== 'granted' && (
-              <a
-                className="btn"
-                href={FULL_DISK_ACCESS_URL}
-                onClick={() => setAwaiting(true)}
-                data-testid="xa-open-settings"
+          step === 'success' || step === 'on' ? (
+            <>
+              <button className="btn btn-ghost" onClick={closeSetup} data-testid="xa-later">
+                {step === 'success' ? t('xa.later') : t('common.close')}
+              </button>
+              <button
+                className="btn btn-primary"
+                disabled={Boolean(live)}
+                onClick={() => {
+                  closeSetup();
+                  void rescan('full');
+                  location.hash = '#/scan';
+                }}
+                data-testid="xa-rescan"
               >
-                {t('xa.openSettings')}
-              </a>
-            )}
-            {!enabled && (status?.access === 'granted' || status?.access === 'partial') && (
+                <Icon name="scan" size={14} />
+                {t('xa.scanNow')}
+              </button>
+            </>
+          ) : step === 'verified' ? (
+            <>
+              <button className="btn btn-ghost" onClick={closeSetup} data-testid="xa-continue">
+                {t('xa.notNow')}
+              </button>
               <button
                 className="btn btn-primary"
                 onClick={async () => {
@@ -160,25 +171,34 @@ export function ExtendedAccessControl({ compact = false }: { compact?: boolean }
               >
                 {t('xa.turnOn')}
               </button>
-            )}
-            {enabled && justEnabled && (
-              <button
-                className="btn btn-primary"
-                disabled={Boolean(live)}
-                onClick={() => {
-                  setSetup(false);
-                  setJustEnabled(false);
-                  void rescan('full');
-                }}
-                data-testid="xa-rescan"
-              >
-                {t('xa.rescan')}
+            </>
+          ) : (
+            <>
+              <button className="btn btn-ghost" onClick={closeSetup} data-testid="xa-continue">
+                {enabled ? t('common.close') : t('xa.continueWithout')}
               </button>
-            )}
-          </>
+              <button
+                className="btn"
+                onClick={() => void recheck()}
+                disabled={checking}
+                data-testid="xa-recheck"
+              >
+                <Icon name="refresh" size={14} />
+                {checking ? t('xa.checking') : t('xa.recheck')}
+              </button>
+              <a
+                className="btn btn-primary"
+                href={FULL_DISK_ACCESS_URL}
+                onClick={() => setAwaiting(true)}
+                data-testid="xa-open-settings"
+              >
+                {t('xa.openSettings')}
+              </a>
+            </>
+          )
         }
       >
-        <SetupBody status={status} enabled={enabled} justEnabled={justEnabled} />
+        <SetupBody status={status} step={step} awaiting={awaiting} />
       </Modal>
 
       <Modal
@@ -212,68 +232,99 @@ export function ExtendedAccessControl({ compact = false }: { compact?: boolean }
   );
 }
 
+type SetupStep = 'allow' | 'verified' | 'success' | 'on';
+
 function SetupBody({
   status,
-  enabled,
-  justEnabled,
+  step,
+  awaiting,
 }: {
   status: StorageAccessStatus | null;
-  enabled: boolean;
-  justEnabled: boolean;
+  step: SetupStep;
+  awaiting: boolean;
 }) {
   const t = useT();
   const host = hostLabel(status, t);
   const access = status?.access ?? 'unknown';
+  if (step === 'success' || step === 'on' || step === 'verified')
+    return (
+      <div
+        className="flex flex-col items-center gap-3 py-2 text-center"
+        data-testid="xa-body"
+        data-step={step}
+      >
+        <span
+          className="grid h-14 w-14 place-items-center rounded-full"
+          style={{
+            background: 'color-mix(in srgb, var(--good) 16%, transparent)',
+            color: 'var(--good)',
+          }}
+          aria-hidden="true"
+        >
+          <Icon name="checkCircle" size={30} />
+        </span>
+        <p
+          className="text-base font-semibold"
+          role="status"
+          data-testid="xa-check"
+          data-access={access}
+        >
+          {step === 'verified' ? t('xa.verifiedTitle') : t('xa.onTitle')}
+        </p>
+        <p className="max-w-md">{t('xa.benefitShort')}</p>
+        {step === 'success' && <p className="muted text-xs">{t('xa.scanNowHint')}</p>}
+        {access === 'partial' && <p className="muted text-xs">{t('xa.access.partial')}</p>}
+      </div>
+    );
   return (
-    <div className="flex flex-col gap-3" data-testid="xa-body">
+    <div className="flex flex-col gap-3" data-testid="xa-body" data-step={step}>
       <div
         className="panel-quiet flex items-center gap-2 px-3 py-2"
         data-testid="xa-check"
         data-access={access}
         role="status"
       >
-        <Icon
-          name={access === 'granted' ? 'check' : 'info'}
-          size={15}
-          style={{ color: access === 'granted' ? 'var(--good)' : 'var(--ink-2)' }}
-        />
+        <Icon name="info" size={15} style={{ color: 'var(--ink-2)' }} />
         <span>
           {t(`xa.access.${access}` as MessageKey)}
-          {enabled && access !== 'granted' && ` ${t('xa.enabledWaiting')}`}
-          {justEnabled && ` ${t('xa.enabledNow')}`}
+          {awaiting && ` ${t('xa.awaiting')}`}
         </span>
       </div>
-      <p>{t('xa.why')}</p>
-      <div>
-        <p className="font-semibold">{t('xa.benefitsTitle')}</p>
-        <ul className="list-disc ps-5">
-          <li>{t('xa.benefitTrash')}</li>
-          <li>{t('xa.benefitMail')}</li>
-          <li>{t('xa.benefitSafari')}</li>
-          <li>{t('xa.benefitApps')}</li>
-        </ul>
-      </div>
-      <div data-testid="xa-host" data-confidence={status?.host.confidence ?? 'unknown'}>
-        <p className="font-semibold">{t('xa.hostTitle')}</p>
-        <p>
-          {status?.host.confidence === 'likely'
-            ? t('xa.hostLikely', { host })
-            : status?.host.confidence === 'uncertain'
-              ? t('xa.hostUncertain', {
-                  host,
-                  alt: status.host.alternatives.join(', ') || '—',
-                })
-              : t('xa.hostUnknown')}
-        </p>
-      </div>
-      <ol className="list-decimal ps-5">
-        <li>{t('xa.step1')}</li>
-        <li>{t('xa.step2', { host })}</li>
-        <li>{t('xa.step3', { host })}</li>
-        <li>{t('xa.step4')}</li>
-      </ol>
+      <p>{t('xa.benefitShort')}</p>
+      <p className="muted text-xs">{t('xa.allowShort', { host })}</p>
+      <Disclosure summary={t('xa.showSteps')} testId="xa-steps">
+        <div className="flex flex-col gap-3">
+          <div data-testid="xa-host" data-confidence={status?.host.confidence ?? 'unknown'}>
+            <p className="font-semibold">{t('xa.hostTitle')}</p>
+            <p>
+              {status?.host.confidence === 'likely'
+                ? t('xa.hostLikely', { host })
+                : status?.host.confidence === 'uncertain'
+                  ? t('xa.hostUncertain', {
+                      host,
+                      alt: status.host.alternatives.join(', ') || '—',
+                    })
+                  : t('xa.hostUnknown')}
+            </p>
+          </div>
+          <ol className="list-decimal ps-5">
+            <li>{t('xa.step1')}</li>
+            <li>{t('xa.step2', { host })}</li>
+            <li>{t('xa.step3', { host })}</li>
+            <li>{t('xa.step4')}</li>
+          </ol>
+          <div>
+            <p className="font-semibold">{t('xa.benefitsTitle')}</p>
+            <ul className="list-disc ps-5">
+              <li>{t('xa.benefitTrash')}</li>
+              <li>{t('xa.benefitMail')}</li>
+              <li>{t('xa.benefitSafari')}</li>
+              <li>{t('xa.benefitApps')}</li>
+            </ul>
+          </div>
+        </div>
+      </Disclosure>
       <ul className="muted flex flex-col gap-1 text-xs">
-        <li>{t('xa.noteOptional')}</li>
         <li>{t('xa.noteNoDelete')}</li>
         <li>{t('xa.noteNoBypass')}</li>
       </ul>

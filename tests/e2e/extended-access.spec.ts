@@ -21,6 +21,15 @@ test.beforeAll(async () => {
 test.afterAll(async () => d?.close());
 
 type Access = 'granted' | 'partial' | 'denied';
+/**
+ * Closes a test page. Mocked routes may still be fetching when a test ends; closing the
+ * context then disposed their responses and failed the test ("Response has been
+ * disposed", the Scan page test that failed on master). Drop them first. (Fix from #132.)
+ */
+async function done(page: Page) {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.context().close();
+}
 async function open(browser: Browser, access: { value: Access }, url = '/'): Promise<Page> {
   const ctx = await browser.newContext({
     baseURL: d.base,
@@ -72,7 +81,7 @@ test('the Overview shows a compact status and a switch, never a permission panel
     await expect(cov.getByTestId(id)).toBeVisible();
   // The details (unattributed storage, Trash, skipped folders) are on the Scan page.
   await expect(page.getByTestId('coverage-unresolved')).toHaveCount(0);
-  await page.context().close();
+  await done(page);
 });
 
 test('turning it on opens an optional setup; on only after the access check confirms', async ({
@@ -84,9 +93,12 @@ test('turning it on opens an optional setup; on only after the access check conf
   const dlg = page.getByTestId('extended-access-dialog');
   await expect(dlg).toBeVisible();
   await expect(dlg).toContainText('Optional');
-  await expect(dlg.getByTestId('xa-host')).toContainText('Terminal');
   await expect(dlg).toContainText('never makes anything eligible for cleanup');
   await expect(dlg.getByTestId('xa-check')).toHaveAttribute('data-access', 'denied');
+  // The step-by-step permission instructions stay folded away until asked for.
+  await expect(dlg.getByTestId('xa-host')).toBeHidden();
+  await dlg.getByTestId('xa-steps').locator('summary').click();
+  await expect(dlg.getByTestId('xa-host')).toContainText('Terminal');
   // System Settings opens only from this explicit link; no "Turn on" while access is denied.
   await expect(dlg.getByTestId('xa-open-settings')).toHaveAttribute(
     'href',
@@ -105,14 +117,21 @@ test('turning it on opens an optional setup; on only after the access check conf
   await expect(dlg).toBeHidden();
   await expect(page.getByTestId('extended-access')).toHaveAttribute('data-state', 'off');
 
-  // The user allowed it in System Settings and restarted: Recheck confirms, then Turn on.
+  // The user allowed it in System Settings: Recheck confirms it in one clear step...
   await page.getByTestId('extended-access-switch').click();
   access.value = 'granted';
   await dlg.getByTestId('xa-recheck').click();
+  await expect(dlg.getByTestId('xa-body')).toHaveAttribute('data-step', 'verified');
   await expect(dlg.getByTestId('xa-check')).toHaveAttribute('data-access', 'granted');
+  await expect(dlg.getByTestId('xa-open-settings')).toHaveCount(0);
   await dlg.getByTestId('xa-turn-on').click();
+  // ...then says it is on, with a prominent Scan now and a Later.
+  await expect(dlg.getByTestId('xa-body')).toHaveAttribute('data-step', 'success');
+  await expect(dlg.getByTestId('xa-check')).toHaveText('Extended Storage Access is on');
   await expect(dlg.getByTestId('xa-rescan')).toBeVisible();
-  await dlg.getByTestId('xa-continue').click();
+  await expect(dlg.getByTestId('xa-rescan')).toHaveClass(/btn-primary/);
+  await dlg.getByTestId('xa-later').click();
+  await expect(dlg).toBeHidden();
   await expect(page.getByTestId('extended-access')).toHaveAttribute('data-state', 'on');
   await expect(page.getByTestId('extended-access-switch')).toHaveAttribute('aria-checked', 'true');
   const saved = await page.evaluate(async () => {
@@ -121,7 +140,7 @@ test('turning it on opens an optional setup; on only after the access check conf
     return (await r.json()).extendedStorageAccess;
   });
   expect(saved).toBe(true);
-  await page.context().close();
+  await done(page);
 });
 
 test('access lost (partial or revoked) never shows as fully on; turning off explains macOS', async ({
@@ -132,6 +151,7 @@ test('access lost (partial or revoked) never shows as fully on; turning off expl
   await expect(page.getByTestId('extended-access')).toHaveAttribute('data-state', 'partial', {
     timeout: 30_000,
   });
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
   await page.close();
   access.value = 'denied';
   const p2 = await open(browser, access);
@@ -149,14 +169,20 @@ test('access lost (partial or revoked) never shows as fully on; turning off expl
     return (await r.json()).extendedStorageAccess;
   });
   expect(saved).toBe(false);
-  await p2.context().close();
+  await done(p2);
 });
 
 test('the Scan page keeps the detailed guidance', async ({ browser }) => {
   const page = await open(browser, { value: 'denied' }, '/#/scan');
-  await expect(page.getByTestId('coverage-permissions')).toBeVisible({ timeout: 30_000 });
+  // The results say the scan is partial and why; the details are one click away.
+  await expect(page.getByTestId('results-coverage')).toHaveAttribute('data-complete', 'false', {
+    timeout: 30_000,
+  });
+  await expect(page.getByTestId('results-coverage')).toContainText('7 locations could not be read');
+  await page.getByTestId('results-coverage-details').click();
+  await expect(page.getByTestId('coverage-permissions')).toBeVisible();
   await expect(page.getByTestId('fda-guide')).toBeVisible();
-  await page.context().close();
+  await done(page);
 });
 
 test('deep scan figures agree: KPI, coverage card and storage map show one total', async ({
@@ -174,5 +200,5 @@ test('deep scan figures agree: KPI, coverage card and storage map show one total
   await expect(page.getByTestId('storage-map')).toBeVisible();
   await expect(page.getByTestId('inventory-map')).toHaveCount(0);
   await page.getByRole('button', { name: 'All storage' }).click();
-  await page.context().close();
+  await done(page);
 });

@@ -44,7 +44,7 @@ export interface InventoryOptions {
   extendedAccessFolders?: string[];
   signal?: AbortSignal;
   concurrency?: number;
-  /** Keep folders at or above this many allocated bytes (default 50 MB). */
+  /** Keep folders at or above this many allocated bytes (default 20 MB). */
   keepFolderBytes?: number;
   /** Most folders kept (largest first; default 6,000). */
   maxFolders?: number;
@@ -125,7 +125,7 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
     applicationDirs: opts.applicationDirs,
   });
   const show = opts.displayPath ?? ((p: string) => p);
-  const keepBytes = opts.keepFolderBytes ?? 50_000_000;
+  const keepBytes = opts.keepFolderBytes ?? 20_000_000;
   const maxFolders = opts.maxFolders ?? 6000;
   const maxFiles = opts.maxFiles ?? 500;
   const limiter = new Limiter(opts.concurrency ?? 32);
@@ -373,12 +373,16 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
           best = v;
           top = k;
         }
+      const split: Record<string, number> = {};
+      for (const [k, v] of [...here.cats].sort((a, b) => b[1] - a[1]).slice(0, 4))
+        if (v > 0) split[k] = v;
       folders.push({
         path: show(dir),
         allocatedBytes: here.allocatedBytes,
         logicalBytes: here.logicalBytes,
         files: here.files,
         topCategory: top,
+        categories: split,
         incomplete: here.incomplete,
       });
       if (folders.length > maxFolders * 2) trimFolders();
@@ -453,5 +457,6 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
     durationMs: Date.now() - t0,
     complete: !cancelled && rootsOut.every((r) => r.status === 'scanned'),
     permissionHost: opts.permissionHost ?? null,
+    trashPath: opts.trashDir ?? null,
   };
 }
