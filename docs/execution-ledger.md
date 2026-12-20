@@ -180,6 +180,7 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 - 0.5.1-beta.1: state-driven Scan page, visual Explorer, Trash visibility, XA journey (Mac r1 green at 1d6aa1e).
 - 0.5.1-beta.2 (combined candidate, maintainer ask 2026-12-20): restart notice from PR #139 merged in (restart optional), one Potential savings rule (`savingsSummary` in `@dsa/contracts/selection`, used by the engine totals and the dashboard) with a breakdown behind the card, Overview map bar fix, Scan page guidance test fix (same as PR #132), README shots retaken. Linux: unit 444+5, E2E 69/69, pack 15/15, release check 41 files.
 - 2026-12-20 actionable storage metrics (maintainer requirements): clickable cleanup figures, Potential savings by category with selectable items, largest opportunities on the Overview (`opportunityGroups`, `cleanupMetrics` in `apps/dashboard/src/storageModel.ts`). Linux: unit 452+5, E2E 72/72, pack 15/15, release check 44 files.
+- 2026-12-20 final polish (maintainer): 0 B opportunities hidden, figure hints wrap (1440–768 px), Arabic plural forms for counted nouns, `scanIssues` in contracts shared by CLI and dashboard (unreadable / skipped / failed / warnings / notes), Arabic generic item names (`apps/dashboard/src/i18n/itemNames.ts`). Linux: unit 456+5, E2E 73/73.
 
 ## Decisions log
 

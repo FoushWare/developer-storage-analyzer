@@ -21,8 +21,16 @@ Combined v0.5.1 release candidate: the Scan Journey & Visual Explorer (0.5.1-bet
 - **Restarting is optional.** The cleanup notice is titled "Cleanup finished" and says that restarting only refreshes what other apps show, does not free more space and does not empty the Trash.
 - README screenshots retaken with the final design (Scan modes, Scan results, Explorer treemap, Potential savings breakdown, Arabic Explorer).
 
+### Changed (final polish)
+
+- **Scan issues told apart, the same in the CLI and the dashboard.** Locations that could not be read (permission denied, each counted once even when a scanner and the inventory both report it), locations skipped on purpose, failed scanners and scanner warnings are listed separately and never added into one "warnings" number. The CLI says "partial" and "Not complete: …" with the dashboard's terms, and "potential savings (estimate)".
+- **Arabic numbers agree with their nouns** (for example "266 ملفًا شخصيًا كبيرًا"): every counted phrase has the Arabic plural forms chosen by the locale's plural rules (one, two, few, many, other).
+- **Arabic item names**: generic words in scanner item names are translated ("سجلات المحاكي", "ذاكرة Corepack المؤقتة"); technology names, commands, paths and file names stay unchanged.
+
 ### Fixed
 
+- Cleanup opportunities no longer list items or categories that save nothing (0 B reclaimable, for example files shared with other folders); they stay in the storage inventory and the candidate list.
+- The Overview figures row no longer cuts off long hints (for example the Trash without Extended Storage Access) from 1440 px down to 768 px, in English and Arabic.
 - Potential savings and Recommended cleanup could disagree: the Scan page hint counted personal files, the recommended figure used a different rule, and the same total had two names.
 - Overview storage map bars were empty (the bar was forced to a block element and lost its fill).
 - The "Not analyzed" part of the disk bar lost its stripes and looked like developer storage (found on the Mac).

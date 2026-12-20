@@ -19,6 +19,7 @@
 import {
   CATEGORY_GROUP,
   CATEGORY_POSTURE,
+  scanIssues,
   storageAccounting,
   type CoverageReason,
   type History,
@@ -53,15 +54,6 @@ export const isProtectedCategory = (c: StorageCategory) =>
 
 export type OutcomeKind = 'completed' | 'partial' | 'cancelled' | 'failed' | 'empty';
 
-/** Reasons a folder was skipped on purpose (not a failure). */
-const BY_DESIGN: CoverageReason[] = [
-  'excluded',
-  'app-data-protected',
-  'needs-extended-access',
-  'system-protected',
-  'other-filesystem',
-];
-
 export interface ScanOutcome {
   kind: OutcomeKind;
   /** Locations the system refused to list (permission denied). */
@@ -76,16 +68,8 @@ export interface ScanOutcome {
 }
 
 export function scanOutcome(scan: ScanResult): ScanOutcome {
-  const inv = scan.inventory ?? null;
-  const deniedPaths = new Set(
-    scan.warnings.filter((w) => w.code === 'permission-denied').map((w) => w.path ?? ''),
-  );
-  const unscanned = inv?.unscannedCount ?? {};
-  const unreadable = deniedPaths.size + (unscanned['permission-denied'] ?? 0);
-  const skipped: ScanOutcome['skipped'] = {};
-  for (const r of BY_DESIGN) if (unscanned[r]) skipped[r] = unscanned[r];
-  const skippedTotal = Object.values(skipped).reduce((a, b) => a + (b ?? 0), 0);
-  const scannerErrors = scan.scanners.filter((s) => s.status === 'error').length;
+  // Same accounting as the CLI and the status line (contracts/accounting scanIssues).
+  const { unreadable, skipped, skippedTotal, scannerErrors, missing } = scanIssues(scan);
   const analysed = storageAccounting(scan).discoveredBytes;
   const kind: OutcomeKind =
     scan.status === 'failed'
@@ -97,14 +81,7 @@ export function scanOutcome(scan: ScanResult): ScanOutcome {
           : scan.partial || unreadable > 0 || scannerErrors > 0
             ? 'partial'
             : 'completed';
-  return {
-    kind,
-    unreadable,
-    skipped,
-    skippedTotal,
-    scannerErrors,
-    missing: unscanned.missing ?? 0,
-  };
+  return { kind, unreadable, skipped, skippedTotal, scannerErrors, missing };
 }
 
 // ------------------------------------------------------------------ figures

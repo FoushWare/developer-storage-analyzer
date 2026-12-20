@@ -33,7 +33,16 @@ export function ScanStatus({ go }: { go: (p: string) => void }) {
     live,
     error,
   });
-  const { state, kind, warnings } = line;
+  const { state, kind, issues } = line;
+  // Unreadable locations, failed scanners and scanner warnings are told apart, never
+  // added up into one number (same terms as the CLI and the scan report).
+  const issueParts = issues
+    ? [
+        issues.unreadable ? t('scan.cov.unreadable', { count: issues.unreadable }) : null,
+        issues.scannerErrors ? t('scan.cov.errors', { count: issues.scannerErrors }) : null,
+        issues.otherWarnings ? t('status.warnings', { count: issues.otherWarnings }) : null,
+      ].filter((x): x is string => Boolean(x))
+    : [];
   const parts: string[] = [t(line.key as MessageKey)];
   if (scan && line.timing) parts.push(duration(scan.durationMs), ago(scan.finishedAt));
   if (scan && line.age) parts.push(ago(scan.finishedAt));
@@ -73,7 +82,7 @@ export function ScanStatus({ go }: { go: (p: string) => void }) {
       >
         {parts.join(' · ')}
       </span>
-      {warnings > 0 && (
+      {issueParts.length > 0 && (
         <>
           {sep}
           <button
@@ -83,7 +92,7 @@ export function ScanStatus({ go }: { go: (p: string) => void }) {
             title={t('status.partialTip')}
             data-testid="scan-status-warnings"
           >
-            {t('status.warnings', { count: warnings })}
+            {issueParts.join(' · ')}
           </button>
         </>
       )}

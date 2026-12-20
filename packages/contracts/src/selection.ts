@@ -74,12 +74,16 @@ interface OpportunityItem extends SizedItem {
 const PERSONAL = new Set(['large-files', 'backups']);
 
 /**
- * Cleanup opportunities: the eligible items that are not personal files. Potential
- * savings and recommended cleanup are both measured over this one set, so the
- * recommended part can never exceed the whole.
+ * Cleanup opportunities: the eligible items that are not personal files and could free
+ * something (an item whose files are all shared, measured at 0 B reclaimable, saves
+ * nothing and stays in the inventory and the candidate list only). Unknown sizes stay in,
+ * counted as unknown. Potential savings and recommended cleanup are both measured over
+ * this one set, so the recommended part can never exceed the whole.
  */
 export function isCleanupOpportunity(c: OpportunityItem): boolean {
-  return c.eligible && !c.personalData && !PERSONAL.has(c.category);
+  return (
+    c.eligible && !c.personalData && !PERSONAL.has(c.category) && c.sizes.reclaimableBytes !== 0
+  );
 }
 
 /**

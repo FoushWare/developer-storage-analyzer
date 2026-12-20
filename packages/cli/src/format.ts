@@ -1,6 +1,7 @@
 import {
   CATEGORY_LABELS,
   redactPath,
+  scanIssues,
   storageAccounting,
   type Candidate,
   type CleanupPlan,
@@ -67,7 +68,7 @@ export function renderScanSummary(r: ScanResult, d: Display, verbose = false): s
   const status =
     r.status === 'completed'
       ? r.partial
-        ? s.yellow('completed with warnings')
+        ? s.yellow('partial')
         : s.green('completed')
       : s.yellow(r.status);
   lines.push(
@@ -83,7 +84,7 @@ export function renderScanSummary(r: ScanResult, d: Display, verbose = false): s
   lines.push(...renderCoverage(r, d));
   lines.push(
     `Found ${s.bold(String(r.totals.candidateCount))} items using ${s.bold(formatBytes(r.totals.allocatedBytes))} on disk · ` +
-      `estimated reclaimable ${s.bold(s.green(formatBytes(r.totals.reclaimableBytes)))} · ${r.projects.length} projects`,
+      `potential savings ${s.bold(s.green(formatBytes(r.totals.reclaimableBytes)))} (estimate) · ${r.projects.length} projects`,
   );
   if (r.totals.unknownSizeCount)
     lines.push(
@@ -145,17 +146,33 @@ export function renderScanSummary(r: ScanResult, d: Display, verbose = false): s
         `  ${pad(x.name, 34)} ${s.dim(`${x.status}${x.message ? `: ${x.message}` : ''}`)}`,
       );
   }
-  if (r.warningCount) {
+  // Same terms and accounting as the dashboard: unreadable locations, locations skipped on
+  // purpose, failed scanners and scanner warnings are listed apart, never added up.
+  const iss = scanIssues(r);
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const issueParts = [
+    iss.unreadable &&
+      plural(iss.unreadable, 'location could not be read', 'locations could not be read') +
+        ' (permission denied)',
+    iss.skippedTotal && plural(iss.skippedTotal, 'skipped on purpose', 'skipped on purpose'),
+    iss.scannerErrors && plural(iss.scannerErrors, 'scanner failed', 'scanners failed'),
+    iss.otherWarnings && plural(iss.otherWarnings, 'warning', 'warnings'),
+    iss.notes && plural(iss.notes, 'note', 'notes'),
+  ].filter((x): x is string => Boolean(x));
+  if (issueParts.length) {
     lines.push('');
     lines.push(
-      s.yellow(`${r.warningCount} warning(s)`) + (verbose ? '' : s.dim(' (use --verbose to list)')),
+      (r.partial
+        ? s.yellow(`Not complete: ${issueParts.join(' · ')}`)
+        : s.dim(issueParts.join(' · '))) +
+        (verbose || !r.warnings.length ? '' : s.dim(' (use --verbose to list)')),
     );
     if (verbose)
       for (const w of r.warnings)
         lines.push(s.dim(`  [${w.code}] ${showPath(w.path, d)} ${w.message}`));
   }
   lines.push('');
-  lines.push(s.dim('Estimated reclaimable space is an estimate. Nothing has been deleted.'));
+  lines.push(s.dim('Potential savings is an estimate. Nothing has been deleted.'));
   return lines.join('\n');
 }
 

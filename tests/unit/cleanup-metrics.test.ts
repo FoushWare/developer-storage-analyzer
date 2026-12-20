@@ -51,6 +51,7 @@ const items = [
   cand(`${H}/Library/Xcode/Archives`, 7000, { category: 'xcode', eligible: false }), // report-only
   cand(`${H}/Movies/big.mov`, 9000, { category: 'large-files', personalData: true }),
   cand(`${H}/unknown`, null, { category: 'other' }),
+  cand(`${H}/.cache/models/shared`, 0, { category: 'ai', shared: 5000 }), // saves nothing
 ];
 const rec = new Set([items[0]!.id, items[2]!.id]);
 const isRec = (c: Candidate) => rec.has(c.id);
@@ -106,6 +107,11 @@ describe('potential savings by category', () => {
     expect(rust.recommended).toEqual({ count: 1, bytes: 2000 });
     const caches = groups.find((g) => g.category === 'package-cache')!;
     expect(caches.methods).toEqual({ trash: 1, native: 1, delete: 0 });
+  });
+
+  it('hides categories and items that save nothing (0 B reclaimable)', () => {
+    expect(groups.some((g) => g.category === 'ai')).toBe(false);
+    expect(savingsSummary(items, isRec).opportunities.some((c) => c.category === 'ai')).toBe(false);
   });
 
   it('lists large personal files apart, for the user to choose', () => {

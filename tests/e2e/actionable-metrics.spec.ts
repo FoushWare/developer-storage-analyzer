@@ -162,3 +162,49 @@ test('journey: Overview → Potential savings → category → select → review
     .not.toBe(before);
   await page.context().close();
 });
+
+test('figures fit from 1440 px down to 768 px, in English and Arabic', async ({ browser }) => {
+  for (const locale of ['en', 'ar'] as const) {
+    const ctx = await browser.newContext({
+      baseURL: d.base,
+      storageState: d.storageState,
+      viewport: { width: 1440, height: 900 },
+    });
+    await ctx.addInitScript((l) => localStorage.setItem('dsa-locale', l), locale);
+    const page = await ctx.newPage();
+    // The longest hint: the Trash could not be listed (needs Extended Storage Access).
+    await page.route('**/api/scans/latest', async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      if (body?.inventory)
+        body.inventory.unscanned = [
+          ...body.inventory.unscanned,
+          {
+            path: `${body.inventory.roots[0]?.path ?? '/h'}/.Trash`,
+            reason: 'needs-extended-access',
+          },
+        ];
+      await route.fulfill({ response: res, json: body });
+    });
+    await page.goto('/#/overview');
+    await expect(page.getByTestId('metric-links')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('metric-trash')).toContainText('—');
+    for (const width of [1440, 1280, 1024, 768]) {
+      await page.setViewportSize({ width, height: 900 });
+      const r = await page.evaluate(() => {
+        const clipped = [...document.querySelectorAll('[data-testid="metric-links"] *')]
+          .filter((e) => e.children.length === 0 && (e.textContent ?? '').trim())
+          .filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)
+          .map((e) => e.textContent);
+        return {
+          clipped,
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+      expect(r.clipped, `${locale} ${width}px`).toEqual([]);
+      expect(r.overflow, `${locale} ${width}px`).toBeLessThanOrEqual(1);
+    }
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await ctx.close();
+  }
+});

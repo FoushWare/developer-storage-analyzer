@@ -116,6 +116,24 @@ describe('translate', () => {
     expect(f(100)).toBe('100 عنصر');
   });
 
+  it('Arabic counted nouns agree with every number (no "266 ملفات")', () => {
+    const p = (n: number) => translate('ar', 'opp.personal', { count: n, size: 'X' });
+    expect(p(1)).toBe('ملف شخصي كبير واحد (X)');
+    expect(p(2)).toBe('ملفان شخصيان كبيران (X)');
+    expect(p(7)).toBe('7 ملفات شخصية كبيرة (X)');
+    expect(p(266)).toBe('266 ملفًا شخصيًا كبيرًا (X)');
+    expect(p(300)).toBe('300 ملف شخصي كبير (X)');
+    // Every Arabic key that puts the count before a noun has all six forms.
+    const bases = new Set(
+      Object.keys(arDict)
+        .filter((k) => /_(few|many)$/.test(k))
+        .map((k) => k.replace(PLURAL, '')),
+    );
+    for (const b of bases)
+      for (const form of ['many', 'other'])
+        expect(arDict, `${b}_${form}`).toHaveProperty(`${b}_${form}`);
+  });
+
   it('English output is unchanged from the original dashboard wording', () => {
     expect(translate('en', 'live.warnings', { count: 1 })).toBe('1 warning so far');
     expect(translate('en', 'selection.summary', { count: 0, size: '0 B' })).toBe(
@@ -234,5 +252,22 @@ describe('plural fallback', () => {
     expect(s).toContain('51');
     expect(s).toBe(ar['cov.fdaWhy'].replace('{count}', '51'));
     expect(translate('ar', 'cov.cloudOnly', { count: 3, size: '1 MB' })).not.toMatch(/cloud/);
+  });
+});
+
+describe('Arabic item names', () => {
+  it('translates generic words and keeps technology names, paths and file names', async () => {
+    const { arabicItemName } = await import('../../apps/dashboard/src/i18n/itemNames.ts');
+    expect(arabicItemName('Corepack cache')).toBe('ذاكرة Corepack المؤقتة');
+    expect(arabicItemName('Simulator logs')).toBe('سجلات المحاكي');
+    expect(arabicItemName('Go build cache')).toBe('ذاكرة Go المؤقتة للبناء');
+    expect(arabicItemName('Go module cache')).toBe('ذاكرة Go المؤقتة للوحدات');
+    expect(arabicItemName('Composer cache (legacy location)')).toBe(
+      'ذاكرة Composer المؤقتة (الموقع القديم)',
+    );
+    expect(arabicItemName('Ollama models')).toBe('نماذج Ollama');
+    // Paths, project folders and file names are never changed.
+    for (const kept of ['web-app/node_modules', 'rusty/target', 'IMG_4190.jpg', 'next-site/.next'])
+      expect(arabicItemName(kept)).toBe(kept);
   });
 });

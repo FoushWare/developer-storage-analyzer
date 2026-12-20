@@ -1,4 +1,4 @@
-import type { ScanResult } from '@dsa/contracts';
+import { scanIssues, type ScanIssues, type ScanResult } from '@dsa/contracts';
 import { scanCoverage } from './scanCoverage.ts';
 
 export type ScanState = 'none' | 'running' | 'completed' | 'partial' | 'cancelled' | 'failed';
@@ -37,7 +37,8 @@ export interface StatusLine {
   timing: boolean;
   /** Age only (failed scan). */
   age: boolean;
-  warnings: number;
+  /** What kept a partial or cancelled scan from being complete (null otherwise). */
+  issues: ScanIssues | null;
   /** "View report" is offered: there is a finished scan or a failure to explain. */
   report: boolean;
 }
@@ -55,7 +56,7 @@ export function statusLine({ scan, live, error }: StatusInput): StatusLine {
       key: kind ? `status.running.${kind}` : 'status.runningAny',
       timing: false,
       age: false,
-      warnings: 0,
+      issues: null,
       report: false,
     };
   }
@@ -67,7 +68,7 @@ export function statusLine({ scan, live, error }: StatusInput): StatusLine {
           key: 'status.couldNotRun',
           timing: false,
           age: false,
-          warnings: 0,
+          issues: null,
           report: true,
         }
       : {
@@ -76,7 +77,7 @@ export function statusLine({ scan, live, error }: StatusInput): StatusLine {
           key: 'status.none',
           timing: false,
           age: false,
-          warnings: 0,
+          issues: null,
           report: false,
         };
   }
@@ -88,20 +89,7 @@ export function statusLine({ scan, live, error }: StatusInput): StatusLine {
     key: `status.${state}.${kind}`,
     timing: state !== 'failed',
     age: state === 'failed',
-    warnings: problemCount(scan),
+    issues: state === 'partial' || state === 'cancelled' ? scanIssues(scan) : null,
     report: true,
   };
-}
-
-/**
- * Warnings that made the scan partial: folders that could not be read and scanners that
- * failed. Notes such as "counted once" do not count, and a complete scan shows none.
- */
-export function problemCount(scan: ScanResult): number {
-  if (!scan.partial) return 0;
-  const n =
-    scan.warnings.filter((w) => w.code === 'permission-denied').length +
-    (scan.inventory?.unscannedCount['permission-denied'] ?? 0) +
-    scan.scanners.filter((s) => s.status === 'error').length;
-  return n || scan.warningCount;
 }

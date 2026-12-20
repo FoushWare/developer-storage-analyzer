@@ -348,11 +348,13 @@ export function CleanupMetricsStrip({ scan, go }: { scan: ScanResult; go: (p: st
         >
           <Icon name={i.icon} size={16} className="muted shrink-0" />
           <span className="min-w-0 flex-1">
-            <span className="flex items-baseline justify-between gap-2">
-              <span className="muted truncate text-xs font-medium">{i.label}</span>
+            <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+              <span className="muted text-xs font-medium">{i.label}</span>
               <span className="tabular text-sm font-semibold">{i.value}</span>
             </span>
-            <span className="subtle block truncate text-xs">{i.hint}</span>
+            <span className="subtle line-clamp-2 block text-xs" title={i.hint}>
+              {i.hint}
+            </span>
           </span>
           <Icon name="chevron" size={14} className="subtle shrink-0 rtl:rotate-180" />
         </button>
