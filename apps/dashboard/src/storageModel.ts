@@ -26,7 +26,7 @@ import {
   type StorageCategory,
   type StorageGroup,
 } from '@dsa/contracts';
-import { outermostOnly, selectionEstimate } from '@dsa/contracts/selection';
+import { outermostOnly, savingsSummary } from '@dsa/contracts/selection';
 
 // ------------------------------------------------------------------ colours and icons
 
@@ -124,16 +124,18 @@ export function scanFigures(scan: ScanResult, recommended: ReadonlySet<string>):
   const acct = storageAccounting(scan);
   const items = outermostOnly(scan.candidates);
   const sum = (l: typeof items) => l.reduce((a, c) => a + (c.sizes.allocatedBytes ?? 0), 0);
-  const cands = items.filter((c) => c.eligible);
-  const rec = scan.candidates.filter((c) => recommended.has(c.id));
+  // Potential savings and Recommended cleanup come from one rule (savingsSummary), so the
+  // recommended part is always contained in the potential savings.
+  const s = savingsSummary(scan.candidates, (c) => recommended.has(c.id));
+  const opp = outermostOnly(s.opportunities);
   return {
     inventoried: acct.inventoried,
     analysedBytes: acct.discoveredBytes,
     analysedFiles: acct.discoveredFiles,
     recognised: { count: items.length, bytes: sum(items) },
-    candidates: { count: cands.length, bytes: sum(cands) },
-    reclaimableBytes: scan.totals.reclaimableBytes,
-    recommended: { count: rec.length, bytes: selectionEstimate(rec).bytes },
+    candidates: { count: opp.length, bytes: sum(opp) },
+    reclaimableBytes: s.potential.bytes,
+    recommended: { count: s.recommended.items.length, bytes: s.recommended.bytes },
     trashBytes: acct.trashBytes,
     largest: acct.byCategory
       .filter((c) => c.allocatedBytes > 0)
@@ -210,6 +212,8 @@ export interface ExplorerTarget {
   scope: ExplorerScope;
   category?: StorageCategory | null;
   path?: string | null;
+  /** Cleanup candidates: only the opportunities that make up Potential savings. */
+  opportunities?: boolean;
 }
 const OPEN_KEY = 'dsa-explorer-open';
 

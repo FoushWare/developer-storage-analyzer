@@ -20,6 +20,7 @@ import { StorageBrowser } from '../components/StorageBrowser';
 import { storageAccounting } from '@dsa/contracts';
 import { takeExplorerTarget, type ExplorerScope, type ExplorerTarget } from '../storageModel';
 import { OriginBadge, SelectionControls } from '../components/Recommended';
+import { SavingsBreakdown } from '../components/SavingsBreakdown';
 import { StorageTreemap } from '../components/StorageTreemap';
 import { currentLocale, intlLocale, useT, type MessageKey } from '../i18n';
 
@@ -109,7 +110,11 @@ export function Explorer({ go }: { go: (p: string) => void }) {
         {scope === 'files' ? (
           <FileBrowser onDetails={setDetail} />
         ) : scope === 'candidates' ? (
-          <CandidatesView go={go} onDetails={setDetail} />
+          <CandidatesView
+            go={go}
+            onDetails={setDetail}
+            opportunities={target?.scope === 'candidates' && Boolean(target.opportunities)}
+          />
         ) : (
           <StorageBrowser
             scope={scope}
@@ -128,16 +133,21 @@ export function Explorer({ go }: { go: (p: string) => void }) {
 function CandidatesView({
   go,
   onDetails: setDetail,
+  opportunities = false,
 }: {
   go: (p: string) => void;
   onDetails: (c: Candidate) => void;
+  /** Opened from Potential savings: only the opportunities it is made of. */
+  opportunities?: boolean;
 }) {
-  const { scan, selection, toggle, setSelection, originOf, live } = useStore();
+  const { scan, selection, toggle, setSelection, originOf, live, recommended } = useStore();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
   const [risk, setRisk] = useState('');
   const [minSize, setMinSize] = useState(0);
-  const [eligibleOnly, setEligibleOnly] = useState(false);
+  const [eligibleOnly, setEligibleOnly] = useState(opportunities);
+  // From the savings breakdown: recommended only (true), the rest (false) or all (null).
+  const [recOnly, setRecOnly] = useState<boolean | null>(null);
   const [sort, setSort] = useState<SortKey>('size');
   const [group, setGroup] = useState<'none' | 'category' | 'project'>('none');
   const [view, setView] = useState<'table' | 'treemap'>('table');
@@ -157,7 +167,8 @@ function CandidatesView({
         (!cat || c.category === cat) &&
         (!risk || c.risk === risk) &&
         (c.sizes.allocatedBytes ?? 0) >= minSize &&
-        (!eligibleOnly || c.eligible),
+        (!eligibleOnly || c.eligible) &&
+        (!eligibleOnly || recOnly === null || recommended.has(c.id) === recOnly),
     );
     const order: Record<RiskLevel, number> = { low: 0, medium: 1, high: 2, protected: 3 };
     list.sort((a, b) =>
@@ -170,7 +181,7 @@ function CandidatesView({
             : (b.sizes.allocatedBytes ?? -1) - (a.sizes.allocatedBytes ?? -1),
     );
     return list;
-  }, [scan, q, cat, risk, minSize, eligibleOnly, sort]);
+  }, [scan, q, cat, risk, minSize, eligibleOnly, recOnly, recommended, sort]);
 
   const groups = useMemo(() => {
     if (group === 'none') return [{ key: 'all', label: '', items: rows }];
@@ -256,6 +267,36 @@ function CandidatesView({
       </nav>
 
       <div className="flex min-w-0 flex-col gap-3">
+        {eligibleOnly && scan && (
+          <>
+            <SavingsBreakdown
+              candidates={scan.candidates}
+              recommended={recommended}
+              onShow={(v) => setRecOnly(v)}
+            />
+            <p className="flex flex-wrap items-center gap-2 text-sm" data-testid="savings-showing">
+              <span className="muted">
+                {t(
+                  recOnly === true
+                    ? 'savings.showing.rec'
+                    : recOnly === false
+                      ? 'savings.showing.review'
+                      : 'savings.showing.all',
+                )}
+              </span>
+              <button
+                className="linklike"
+                onClick={() => {
+                  setEligibleOnly(false);
+                  setRecOnly(null);
+                }}
+                data-testid="savings-show-all"
+              >
+                {t('savings.showAll')}
+              </button>
+            </p>
+          </>
+        )}
         <div className="card flex flex-col gap-3 p-3" role="search">
           <div className="flex flex-wrap items-center gap-2">
             <SearchField

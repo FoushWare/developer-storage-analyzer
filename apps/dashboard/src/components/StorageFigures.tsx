@@ -1,5 +1,5 @@
-import { selectionEstimate } from '@dsa/contracts/selection';
-import { outermostOnly } from '@dsa/contracts/selection';
+import { outermostOnly, savingsSummary } from '@dsa/contracts/selection';
+import { openExplorer } from '../storageModel';
 import { storageAccounting, type ScanResult, type StorageGroup } from '@dsa/contracts';
 import type { MessageKey } from '../i18n';
 import { useMemo } from 'react';
@@ -191,7 +191,7 @@ export const GROUPS: Array<{ id: StorageGroup; key: MessageKey; color: string }>
  * be recovered (an estimate). Selected storage lives in the cleanup bar; measured recovered
  * storage in Cleanup and History; media and personal storage in the storage map.
  */
-export function StorageKpis({ scan }: { scan: ScanResult }) {
+export function StorageKpis({ scan, go }: { scan: ScanResult; go: (p: string) => void }) {
   const { disk, session, recommended } = useStore();
   const t = useT();
   const d = !session?.presentation && disk ? disk : null;
@@ -202,7 +202,8 @@ export function StorageKpis({ scan }: { scan: ScanResult }) {
     ? acct.discoveredBytes
     : items.reduce((a, c) => a + (c.sizes.allocatedBytes ?? 0), 0);
   const ratio = d ? acct.discoveryRatio : null;
-  const rec = selectionEstimate(scan.candidates.filter((c) => recommended.has(c.id)));
+  // One rule for both figures: the recommended part is always inside potential savings.
+  const savings = savingsSummary(scan.candidates, (c) => recommended.has(c.id));
   return (
     <div className="grid gap-3 sm:grid-cols-3" data-testid="kpis">
       <Kpi
@@ -232,13 +233,15 @@ export function StorageKpis({ scan }: { scan: ScanResult }) {
         icon="sparkle"
         tone="good"
         label={t('kpi.savings')}
-        value={bytes(scan.totals.reclaimableBytes)}
+        value={bytes(savings.potential.bytes)}
         hint={
-          rec.bytes > 0
-            ? t('kpi.savingsHint', { size: bytes(rec.bytes) })
+          savings.recommended.bytes > 0
+            ? t('kpi.savingsHint', { size: bytes(savings.recommended.bytes) })
             : t('kpi.savingsEstimate')
         }
         testId="kpi-reclaimable"
+        onClick={() => openExplorer(go, { scope: 'candidates', opportunities: true })}
+        actionLabel={t('kpi.savingsOpen', { size: bytes(savings.potential.bytes) })}
       />
     </div>
   );

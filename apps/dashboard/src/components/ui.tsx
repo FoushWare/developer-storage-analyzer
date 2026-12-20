@@ -322,6 +322,8 @@ export function Kpi({
   hint,
   tone = 'accent',
   testId,
+  onClick,
+  actionLabel,
 }: {
   icon: IconName;
   label: string;
@@ -329,6 +331,9 @@ export function Kpi({
   hint?: ReactNode;
   tone?: 'accent' | 'good' | 'warning' | 'neutral' | 'personal';
   testId?: string;
+  /** Makes the whole card a button that opens what the figure is made of. */
+  onClick?: () => void;
+  actionLabel?: string;
 }) {
   const color =
     tone === 'good'
@@ -342,8 +347,13 @@ export function Kpi({
             : 'var(--accent)';
   const ink =
     tone === 'good' ? 'var(--good-ink)' : tone === 'accent' ? 'var(--accent-ink)' : 'var(--ink)';
+  const Tag = onClick ? 'button' : 'div';
   return (
-    <div className="card kpi" data-testid={testId}>
+    <Tag
+      className={`card kpi${onClick ? ' kpi-link' : ''}`}
+      data-testid={testId}
+      {...(onClick ? { type: 'button' as const, onClick, title: actionLabel } : {})}
+    >
       <span
         className="kpi-icon"
         style={{ background: `color-mix(in srgb, ${color} 16%, transparent)`, color }}
@@ -357,7 +367,10 @@ export function Kpi({
         </div>
         {hint && <div className="subtle line-clamp-2 text-xs">{hint}</div>}
       </div>
-    </div>
+      {onClick && (
+        <Icon name="chevron" size={16} className="subtle ms-auto shrink-0 rtl:rotate-180" />
+      )}
+    </Tag>
   );
 }
 

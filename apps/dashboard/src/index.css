@@ -749,6 +749,15 @@ input[type='radio'] {
     padding: 0.875rem 1rem;
     min-width: 0;
   }
+  .kpi-link {
+    width: 100%;
+    text-align: start;
+    cursor: pointer;
+    transition: border-color 0.12s ease;
+  }
+  .kpi-link:hover {
+    border-color: var(--good);
+  }
   .kpi-icon {
     display: grid;
     place-items: center;

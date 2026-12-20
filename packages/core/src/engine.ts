@@ -12,6 +12,7 @@ import type {
   Totals,
 } from '@dsa/contracts';
 import { NEVER_AUTO_SELECT_CATEGORIES, PERSONAL_CATEGORIES, SCHEMA_VERSION } from '@dsa/contracts';
+import { isCleanupOpportunity, reclaimableTotal } from '@dsa/contracts/selection';
 import type { CommandRunner } from './command.ts';
 import { CancelledError, isCancelled, Limiter, throwIfAborted } from './concurrency.ts';
 import { randomId, stableId } from './ids.ts';
@@ -600,6 +601,9 @@ export function computeTotals(candidates: Candidate[]): Totals {
     risk.allocatedBytes += alloc;
     risk.reclaimableBytes += recl;
   }
+  // Potential savings: eligible non-personal items, nested items counted once. The same
+  // rule the dashboard uses for Potential savings and Recommended cleanup (v0.5.1).
+  totals.reclaimableBytes = reclaimableTotal(candidates.filter(isCleanupOpportunity)).bytes;
   return totals;
 }
 

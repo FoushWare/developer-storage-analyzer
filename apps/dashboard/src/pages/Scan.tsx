@@ -801,6 +801,7 @@ function Results({
                 hint={t('scan.fig.reclaimableHint', { count: fig.candidates.count })}
                 tone="good"
                 testId="fig-reclaimable"
+                onClick={() => openExplorer(go, { scope: 'candidates', opportunities: true })}
               />
               <Figure
                 label={t('terms.recommended')}

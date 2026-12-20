@@ -66,6 +66,14 @@ const STATES: Array<{ name: string; go: (page: Page) => Promise<void> }> = [
       await expect(page.getByTestId('storage-browser')).toBeVisible();
     },
   },
+  {
+    name: 'explorer potential savings breakdown',
+    go: async (page) => {
+      await page.goto('/#/overview');
+      await page.getByTestId('kpi-reclaimable').click();
+      await expect(page.getByTestId('savings-breakdown')).toBeVisible();
+    },
+  },
 ];
 
 for (const locale of ['en', 'ar'] as const) {

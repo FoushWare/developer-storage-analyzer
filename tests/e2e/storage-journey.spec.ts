@@ -190,3 +190,42 @@ test('the Ready state: four modes, Smart Scan recommended, details folded away',
   expect(by).toBeLessThanOrEqual(1);
   await page.context().close();
 });
+
+test('Potential savings opens the opportunities it is made of; recommended is part of it', async ({
+  browser,
+}) => {
+  const page = await open(browser, '/#/overview');
+  const kpi = page.getByTestId('kpi-reclaimable');
+  await expect(kpi).toBeVisible({ timeout: 30_000 });
+  const potential = (await kpi.locator('.t-figure').innerText()).trim();
+  await kpi.click();
+  await expect(page).toHaveURL(/#\/explorer$/);
+  await expect(page.getByTestId('sb-scope-candidates')).toHaveAttribute('aria-selected', 'true');
+  const breakdown = page.getByTestId('savings-breakdown');
+  await expect(breakdown).toBeVisible();
+  // The breakdown shows the same figure as the Overview card.
+  await expect(breakdown.getByTestId('savings-total')).toHaveText(potential);
+  // Recommended only: every row is recommended; nothing personal or ineligible.
+  await breakdown.getByTestId('savings-recommended').click();
+  await expect(page.getByTestId('savings-showing')).toContainText('recommended');
+  // Back to everything.
+  await page.getByTestId('savings-show-all').click();
+  await expect(breakdown).toHaveCount(0);
+  // The Scan results figure opens the same view.
+  await page.goto('/#/scan');
+  await expect(page.getByTestId('fig-reclaimable')).toContainText(potential);
+  await page.getByTestId('fig-reclaimable').getByRole('button').click();
+  await expect(page.getByTestId('savings-breakdown')).toBeVisible();
+  // API figures agree: recommended never exceeds potential savings.
+  const scan = await api(page, '/api/scans/latest');
+  const rec = (
+    scan.candidates as Array<{
+      recommendation: { recommended: boolean };
+      sizes: { reclaimableBytes: number | null };
+    }>
+  )
+    .filter((c) => c.recommendation.recommended)
+    .reduce((a, c) => a + (c.sizes.reclaimableBytes ?? 0), 0);
+  expect(rec).toBeLessThanOrEqual(scan.totals.reclaimableBytes);
+  await page.context().close();
+});
