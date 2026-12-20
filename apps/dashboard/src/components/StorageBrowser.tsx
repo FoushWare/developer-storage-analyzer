@@ -41,7 +41,7 @@ import { Empty, Modal, Notice, SearchField, ToolbarSelect, ViewToggle } from './
 import { Icon } from './Icon';
 import { RevealButton } from './RevealButton';
 import { MediaThumb, thumbnailable } from './MediaThumb';
-import { useWindow } from './virtual';
+import { useWindow } from './VirtualWindow';
 import { ExtendedAccessControl } from './ExtendedAccess';
 
 const MIN_SIZES = [0, 10e6, 100e6, 1e9, 10e9];
