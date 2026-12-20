@@ -4,9 +4,9 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
-## [0.5.1-beta.2] - candidate, not published
+## [0.5.1] - 2026-12-20
 
-Combined v0.5.1 release candidate: the Scan Journey & Visual Explorer (0.5.1-beta.1 below), the restart notice from PR #139 and the fixes below, verified together. Review candidate only: not published, no tag. No change to safety rules, risk levels, cleanup or permissions. Release notes draft: `docs/release/v0.5.1-beta.2-notes.md`.
+Scan Journey, Visual Explorer and Actionable Storage Metrics (milestone 12, #133–#138), published under the npm `latest` dist-tag. This is the final planned feature release: the project now enters maintenance mode. It combines the 0.5.1-beta.1 and 0.5.1-beta.2 review candidates (never published; 0.5.1-beta.1 is listed below) and the restart notice from PR #139. No change to safety rules, risk levels, cleanup methods or permissions. Upgrading from 0.5.0 keeps settings, history and the data folder. Release notes: `docs/release/v0.5.1-notes.md`.
 
 ### Added (actionable storage metrics)
 
@@ -37,7 +37,7 @@ Combined v0.5.1 release candidate: the Scan Journey & Visual Explorer (0.5.1-bet
 - The Scan page guidance end-to-end test failed intermittently on master: a mocked response was disposed while the browser context closed.
 - Release gate: the lazy list chunk was renamed to `VirtualWindow` so it matches the package chunk rule.
 
-## [0.5.1-beta.1] - candidate, not published
+## [0.5.1-beta.1] - review candidate, not published (included in 0.5.1)
 
 Scan Journey & Visual Explorer (milestone 12, #133–#138). Review candidate only: not published, no tag. No change to safety rules, risk levels, cleanup or permissions; report-only storage never becomes a cleanup candidate. Release notes draft: `docs/release/v0.5.1-beta.1-notes.md`.
 
