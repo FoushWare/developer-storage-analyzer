@@ -165,6 +165,7 @@ test('a partial scan says why: unreadable locations are not "0 warnings"', async
   await cov.getByTestId('results-coverage-details').click();
   await expect(page.getByTestId('scan-report')).toBeVisible();
   await expect(page.getByTestId('partial-reason')).toBeVisible();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
   await ctx.close();
 });
 
