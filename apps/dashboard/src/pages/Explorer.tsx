@@ -113,7 +113,12 @@ export function Explorer({ go }: { go: (p: string) => void }) {
           <CandidatesView
             go={go}
             onDetails={setDetail}
-            opportunities={target?.scope === 'candidates' && Boolean(target.opportunities)}
+            opportunities={
+              target?.scope === 'candidates' &&
+              Boolean(target.opportunities || target.recommendedOnly)
+            }
+            initialCategory={target?.scope === 'candidates' ? (target.candidateCategory ?? '') : ''}
+            initialRecOnly={target?.scope === 'candidates' && target.recommendedOnly ? true : null}
           />
         ) : (
           <StorageBrowser
@@ -134,20 +139,24 @@ function CandidatesView({
   go,
   onDetails: setDetail,
   opportunities = false,
+  initialCategory = '',
+  initialRecOnly = null,
 }: {
   go: (p: string) => void;
   onDetails: (c: Candidate) => void;
   /** Opened from Potential savings: only the opportunities it is made of. */
   opportunities?: boolean;
+  initialCategory?: string;
+  initialRecOnly?: boolean | null;
 }) {
   const { scan, selection, toggle, setSelection, originOf, live, recommended } = useStore();
   const [q, setQ] = useState('');
-  const [cat, setCat] = useState('');
+  const [cat, setCat] = useState(initialCategory);
   const [risk, setRisk] = useState('');
   const [minSize, setMinSize] = useState(0);
   const [eligibleOnly, setEligibleOnly] = useState(opportunities);
   // From the savings breakdown: recommended only (true), the rest (false) or all (null).
-  const [recOnly, setRecOnly] = useState<boolean | null>(null);
+  const [recOnly, setRecOnly] = useState<boolean | null>(initialRecOnly);
   const [sort, setSort] = useState<SortKey>('size');
   const [group, setGroup] = useState<'none' | 'category' | 'project'>('none');
   const [view, setView] = useState<'table' | 'treemap'>('table');
@@ -273,6 +282,12 @@ function CandidatesView({
               candidates={scan.candidates}
               recommended={recommended}
               onShow={(v) => setRecOnly(v)}
+              onCategory={(c) => {
+                setCat(c);
+                setRecOnly(null);
+              }}
+              onDetails={setDetail}
+              go={go}
             />
             <p className="flex flex-wrap items-center gap-2 text-sm" data-testid="savings-showing">
               <span className="muted">

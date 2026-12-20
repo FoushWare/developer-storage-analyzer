@@ -8,8 +8,10 @@
  * - Recognised items: what the scanners identified by name (caches, build output, large
  *   personal files…). A subset of the analysed storage, never added to it.
  * - Cleanup candidates: recognised items the safety policy allows to clean.
- * - Estimated reclaimable: the safety policy's estimate for the cleanup candidates.
- * - Recommended cleanup: low-risk candidates the recommendation picked (an estimate).
+ * - Potential savings: the estimated reclaimable space of the cleanup opportunities
+ *   (eligible, not personal files), nested items counted once.
+ * - Recommended cleanup: the verified low-risk part of it (an estimate).
+ * - Selected: what the user picked for review (nested items counted once).
  * - Measured recovered: free space measured after a real cleanup (History).
  *
  * Nothing here turns report-only inventory into a cleanup candidate.
@@ -26,7 +28,7 @@ import {
   type StorageCategory,
   type StorageGroup,
 } from '@dsa/contracts';
-import { outermostOnly, savingsSummary } from '@dsa/contracts/selection';
+import { outermostOnly, savingsSummary, selectionEstimate } from '@dsa/contracts/selection';
 
 // ------------------------------------------------------------------ colours and icons
 
@@ -214,6 +216,10 @@ export interface ExplorerTarget {
   path?: string | null;
   /** Cleanup candidates: only the opportunities that make up Potential savings. */
   opportunities?: boolean;
+  /** Cleanup candidates: only the recommended part of Potential savings. */
+  recommendedOnly?: boolean;
+  /** Cleanup candidates: one candidate category (rail filter). */
+  candidateCategory?: string | null;
 }
 const OPEN_KEY = 'dsa-explorer-open';
 
@@ -236,4 +242,121 @@ export function takeExplorerTarget(): ExplorerTarget | null {
   } catch {
     return null;
   }
+}
+
+// ------------------------------------------------------------------ cleanup opportunities
+
+type OppCandidate = ScanResult['candidates'][number];
+
+export interface OpportunityGroup {
+  category: OppCandidate['category'];
+  /** Reclaimable bytes of the group's items (outermost only, so groups add up to the total). */
+  bytes: number;
+  /** Items whose reclaimable size could not be measured (never counted as 0). */
+  unknown: number;
+  items: OppCandidate[];
+  recommended: { count: number; bytes: number };
+  risks: { low: number; medium: number; high: number };
+  methods: { trash: number; native: number; delete: number };
+}
+
+/**
+ * Potential savings by category, from the same rule as the figure itself
+ * (savingsSummary): eligible, non-personal items, nested ones counted once. The groups'
+ * bytes add up exactly to the Potential savings shown on every page.
+ */
+export function opportunityGroups(
+  candidates: readonly OppCandidate[],
+  isRecommended: (c: OppCandidate) => boolean,
+): { total: number; groups: OpportunityGroup[] } {
+  const s = savingsSummary(candidates, isRecommended);
+  const outer = outermostOnly(s.opportunities);
+  const by = new Map<OppCandidate['category'], OpportunityGroup>();
+  for (const c of outer) {
+    let g = by.get(c.category);
+    if (!g) {
+      g = {
+        category: c.category,
+        bytes: 0,
+        unknown: 0,
+        items: [],
+        recommended: { count: 0, bytes: 0 },
+        risks: { low: 0, medium: 0, high: 0 },
+        methods: { trash: 0, native: 0, delete: 0 },
+      };
+      by.set(c.category, g);
+    }
+    const b = c.sizes.reclaimableBytes;
+    if (b == null) g.unknown++;
+    else g.bytes += b;
+    g.items.push(c);
+    if (isRecommended(c)) {
+      g.recommended.count++;
+      g.recommended.bytes += b ?? 0;
+    }
+    if (c.risk === 'low' || c.risk === 'medium' || c.risk === 'high') g.risks[c.risk]++;
+    if (
+      c.cleanup.method === 'trash' ||
+      c.cleanup.method === 'native' ||
+      c.cleanup.method === 'delete'
+    )
+      g.methods[c.cleanup.method]++;
+  }
+  const groups = [...by.values()].sort((a, b) => b.bytes - a.bytes);
+  for (const g of groups)
+    g.items.sort((a, b) => (b.sizes.reclaimableBytes ?? -1) - (a.sizes.reclaimableBytes ?? -1));
+  return { total: s.potential.bytes, groups };
+}
+
+/** Large personal files: eligible for the Trash only, never preselected, not in Potential savings. */
+export function personalOpportunities(candidates: readonly OppCandidate[]) {
+  const items = outermostOnly(candidates.filter((c) => c.eligible && c.personalData));
+  return {
+    count: items.length,
+    bytes: items.reduce((a, c) => a + (c.sizes.allocatedBytes ?? 0), 0),
+  };
+}
+
+export interface CleanupMetrics {
+  potential: { bytes: number; count: number };
+  recommended: { bytes: number; count: number };
+  selected: { bytes: number; count: number; unknown: number };
+  /** The last real cleanup: measured recovery (null when not measured) and what went to the Trash. */
+  recovered: {
+    measuredBytes: number | null;
+    movedToTrashBytes: number;
+    at: string;
+  } | null;
+  trashBytes: number | null;
+}
+
+/**
+ * The cleanup figures, all from the same scan snapshot and rules: Potential savings ⊇
+ * Recommended cleanup; Selected is what the user picked (nested items once); Recovered is
+ * measured after a real cleanup and never inferred from an estimate.
+ */
+export function cleanupMetrics(
+  scan: ScanResult,
+  recommended: ReadonlySet<string>,
+  selection: ReadonlySet<string>,
+  history: History | null,
+): CleanupMetrics {
+  const s = savingsSummary(scan.candidates, (c) => recommended.has(c.id));
+  const sel = selectionEstimate(scan.candidates.filter((c) => selection.has(c.id)));
+  const last = [...(history?.cleanups ?? [])]
+    .filter((c) => !c.dryRun && c.succeeded > 0)
+    .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0];
+  return {
+    potential: { bytes: s.potential.bytes, count: outermostOnly(s.opportunities).length },
+    recommended: { bytes: s.recommended.bytes, count: s.recommended.items.length },
+    selected: { bytes: sel.bytes, count: selection.size, unknown: sel.unknown },
+    recovered: last
+      ? {
+          measuredBytes: last.measuredRecoveredBytes,
+          movedToTrashBytes: last.breakdown.movedToTrashBytes,
+          at: last.startedAt,
+        }
+      : null,
+    trashBytes: storageAccounting(scan).trashBytes,
+  };
 }

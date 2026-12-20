@@ -1,0 +1,164 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { startDashboard, type Dashboard } from './launch-helper.ts';
+import { waitScanIdle } from './scan-helper.ts';
+
+/**
+ * v0.5.1 Actionable storage metrics, on a synthetic fixture: every cleanup figure opens what
+ * it is made of, Potential savings breaks down by category, and the journey Overview →
+ * Potential savings → category → inspect → select → review → confirm → results keeps the
+ * selection and refreshes the figures. Cleanup only touches the fixture home.
+ */
+test.describe.configure({ mode: 'serial' });
+
+let d: Dashboard;
+test.beforeAll(async () => {
+  d = await startDashboard();
+});
+test.afterAll(async () => d?.close());
+
+async function open(browser: Browser, url = '/#/overview'): Promise<Page> {
+  const ctx = await browser.newContext({
+    baseURL: d.base,
+    storageState: d.storageState,
+    viewport: { width: 1360, height: 900 },
+  });
+  const page = await ctx.newPage();
+  await page.goto(url);
+  await waitScanIdle(page);
+  await expect(page.getByTestId('kpi-reclaimable')).toBeVisible({ timeout: 30_000 });
+  return page;
+}
+const figure = async (page: Page, id: string) =>
+  (await page.getByTestId(id).locator('.t-figure').innerText()).trim();
+
+test('every cleanup figure opens what it is made of', async ({ browser }) => {
+  const page = await open(browser);
+  const scope = (s: string) => page.getByTestId(`sb-scope-${s}`);
+
+  await page.getByTestId('kpi-discovered').click();
+  await expect(page).toHaveURL(/#\/explorer$/);
+  await expect(scope('all')).toHaveAttribute('aria-selected', 'true');
+
+  await page.goto('/#/overview');
+  await page.getByTestId('metric-recommended').click();
+  await expect(scope('candidates')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('savings-showing')).toContainText('recommended');
+  const rows = page.locator('table.data tbody tr');
+  expect(await rows.count()).toBeGreaterThan(0);
+  for (const r of await rows.all()) await expect(r).toContainText('Recommended');
+
+  await page.goto('/#/overview');
+  await page.getByTestId('metric-selected').click();
+  await expect(page).toHaveURL(/#\/cleanup$/);
+
+  await page.goto('/#/overview');
+  await expect(page.getByTestId('metric-recovered')).toContainText('No cleanup yet');
+  await page.getByTestId('metric-recovered').click();
+  await expect(page).toHaveURL(/#\/history$/);
+
+  await page.goto('/#/overview');
+  await page.getByTestId('metric-trash').click();
+  await expect(scope('trash')).toHaveAttribute('aria-selected', 'true');
+
+  // The Scan results figures open the same places.
+  await page.goto('/#/scan');
+  await page.getByTestId('fig-analysed').getByRole('button').click();
+  await expect(scope('all')).toHaveAttribute('aria-selected', 'true');
+  await page.goto('/#/scan');
+  await page.getByTestId('fig-recommended').getByRole('button').click();
+  await expect(page.getByTestId('savings-showing')).toContainText('recommended');
+  await page.context().close();
+});
+
+test('Potential savings breaks down by category and adds up to the figure', async ({ browser }) => {
+  const page = await open(browser);
+  const potential = await figure(page, 'kpi-reclaimable');
+  // The Overview card lists the largest opportunities from the same rule.
+  const card = page.getByTestId('opportunities');
+  await expect(card.getByTestId('opportunities-all')).toContainText(potential);
+  await expect(card.getByTestId('opportunity').first()).toBeVisible();
+  await page.getByTestId('kpi-reclaimable').click();
+  const b = page.getByTestId('savings-breakdown');
+  await expect(b.getByTestId('savings-total')).toHaveText(potential);
+  const more = b.getByTestId('savings-categories-more');
+  if (await more.isVisible()) await more.click();
+  const cats = b.getByTestId('savings-category');
+  expect(await cats.count()).toBeGreaterThan(1);
+  // Each category: size, item count, risk, method; personal files are listed apart.
+  for (const c of await cats.all()) {
+    await expect(c).toContainText(/\d+ items?/);
+    await expect(c).toContainText(/Trash|tool|deleted/);
+    await expect(c).toContainText(/risk|Risk/);
+  }
+  await expect(b.getByTestId('savings-also')).toContainText('not in this estimate');
+  // Expand a category: its items, with details and Reveal.
+  const node = b.locator('[data-testid="savings-category"][data-category="node"]');
+  await node.getByTestId('savings-category-toggle').click();
+  await expect(node.getByTestId('savings-category-toggle')).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  const items = node.getByTestId('savings-category-items');
+  await expect(items.getByRole('checkbox').first()).toBeVisible();
+  await expect(items.getByRole('button', { name: /^Details for / }).first()).toBeVisible();
+  await expect(items.getByRole('button', { name: /^Reveal .* in Finder$/ }).first()).toBeVisible();
+  // "Show in the list" filters the table to that category.
+  await node.getByTestId('savings-category-show').click();
+  await expect(page.getByTestId('category-rail').locator('[data-category="node"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.context().close();
+});
+
+test('journey: Overview → Potential savings → category → select → review → confirm → results', async ({
+  browser,
+}) => {
+  const page = await open(browser);
+  const before = await figure(page, 'kpi-reclaimable');
+  // Start from an empty selection so only the user's pick is cleaned.
+  await page.getByTestId('kpi-reclaimable').click();
+  await page.getByRole('button', { name: 'Select none' }).click();
+  await expect(page.getByTestId('selection-summary').first()).toHaveText(/^0 selected/);
+  // Overview → a category of the largest opportunities.
+  await page.goto('/#/overview');
+  await page.getByTestId('opportunities').locator('[data-category="node"]').click();
+  await expect(page.getByTestId('category-rail').locator('[data-category="node"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // Inspect the category in the breakdown and select one item.
+  const node = page.locator('[data-testid="savings-category"][data-category="node"]');
+  await node.getByTestId('savings-category-toggle').click();
+  const box = node.getByTestId('savings-category-items').getByRole('checkbox').first();
+  const name = ((await box.getAttribute('aria-label')) ?? '').replace(/^Select /, '');
+  await box.check();
+  await expect(page.getByTestId('selection-summary').first()).toHaveText(/^1 selected/);
+  // The selection survives filters and navigation.
+  await page.getByLabel('Search', { exact: true }).fill('zzz-no-match');
+  await page.goto('/#/media');
+  await page.goto('/#/overview');
+  await expect(page.getByTestId('metric-selected')).toContainText('1 item to review');
+  // Selected → the cleanup selection → review → confirm.
+  await page.getByTestId('metric-selected').click();
+  await expect(page.getByRole('button', { name: `Reveal ${name} in Finder` })).toBeVisible();
+  await page.getByTestId('open-review').click();
+  const review = page.getByTestId('cleanup-review');
+  await expect(review.getByRole('radio', { name: /Move to Trash/ })).toBeChecked();
+  await review.getByTestId('review-confirm').click();
+  // Optional restart note, dismissable; it never claims to free space or empty the Trash.
+  const restart = page.getByRole('dialog', { name: 'Cleanup finished' });
+  await expect(restart).toBeVisible();
+  await expect(restart).toContainText('optional');
+  await restart.getByRole('button', { name: 'Got it' }).click();
+  await expect(restart).toBeHidden();
+  await expect(page.getByRole('heading', { name: /Result: completed/ })).toBeVisible();
+  // Results: moved to the Trash is told apart from measured recovery; figures refresh.
+  await page.goto('/#/overview');
+  await expect(page.getByTestId('metric-recovered')).toContainText('moved to the Trash');
+  await expect(page.getByTestId('metric-selected')).toContainText('Nothing selected yet');
+  await expect
+    .poll(async () => figure(page, 'kpi-reclaimable'), { timeout: 10_000 })
+    .not.toBe(before);
+  await page.context().close();
+});

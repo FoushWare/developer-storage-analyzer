@@ -31,3 +31,15 @@ export const CATEGORY_ICON: Record<StorageCategory, IconName> = {
   'developer-projects': 'projects',
   other: 'file',
 };
+
+/** One icon per cleanup family (developer categories), next to its colour. */
+export const FAMILY_ICON: Record<string, IconName> = {
+  js: 'package',
+  caches: 'archive',
+  build: 'cpu',
+  mobile: 'monitor',
+  ai: 'sparkle',
+  lang: 'projects',
+  tools: 'sliders',
+  other: 'folder',
+};

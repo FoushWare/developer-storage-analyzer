@@ -76,6 +76,8 @@ test('english, dark', async ({ page }) => {
   await page.goto('/#/overview');
   await scrollTo(page, 'media-overview');
   await shot(page, 'media-breakdown-en');
+  await scrollTo(page, 'opportunities');
+  await shot(page, 'opportunities-en');
 
   // Scan page: the results of the last scan, then the four scan modes.
   await page.goto('/#/scan');
@@ -94,6 +96,13 @@ test('english, dark', async ({ page }) => {
   await page.getByTestId('kpi-reclaimable').click();
   await expect(page.getByTestId('savings-breakdown')).toBeVisible();
   await shot(page, 'potential-savings-en');
+  const cat = page.getByTestId('savings-category').first();
+  await cat.getByTestId('savings-category-toggle').click();
+  await cat.scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, 0));
+  await scrollTo(page, 'savings-categories');
+  await page.mouse.move(2, 2);
+  await shot(page, 'savings-category-en');
   await page.goto('/#/projects');
   await shot(page, 'projects-en');
 
@@ -157,6 +166,11 @@ test('arabic, dark', async ({ page }) => {
   await page.goto('/#/media');
   await expect(page.getByTestId('media-card').first()).toBeVisible();
   await shot(page, 'media-ar');
+  await page.goto('/#/overview');
+  await page.getByTestId('kpi-reclaimable').click();
+  await expect(page.getByTestId('savings-breakdown')).toBeVisible();
+  await page.mouse.move(2, 2);
+  await shot(page, 'potential-savings-ar');
 });
 
 test('arabic, light', async ({ page }) => {

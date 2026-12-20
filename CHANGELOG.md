@@ -8,6 +8,12 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 Combined v0.5.1 release candidate: the Scan Journey & Visual Explorer (0.5.1-beta.1 below), the restart notice from PR #139 and the fixes below, verified together. Review candidate only: not published, no tag. No change to safety rules, risk levels, cleanup or permissions. Release notes draft: `docs/release/v0.5.1-beta.2-notes.md`.
 
+### Added (actionable storage metrics)
+
+- **Every cleanup figure opens what it is made of.** Overview: Analyzed opens the Explorer and Potential savings its opportunities; a row under the figures shows Recommended (recommended items only), Selected (the Cleanup page), Recovered (History; measured, with what went to the Trash shown apart) and Trash. The Scan results figures open the same places.
+- **Potential savings by category**: each category with its icon and colour, a proportional bar, reclaimable size, number of items, how many are recommended, the cleanup method and the risk mix. A category opens its items with selection, Details and Reveal, Select the recommended items, and Show in the list. Large personal files and unused apps are linked apart, never counted in the estimate.
+- **Largest cleanup opportunities** on the Overview, from the same rule, each opening its category in the Explorer.
+
 ### Changed
 
 - **One Potential savings figure.** The Overview KPI, the Scan results, the Explorer and the CLI totals now use one rule: the reclaimable space of every cleanup opportunity (eligible, not a personal file), each counted once. Recommended cleanup is always part of it. "Estimated reclaimable" is now called Potential savings everywhere, in English and Arabic.

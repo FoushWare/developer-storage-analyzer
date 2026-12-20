@@ -72,6 +72,9 @@ const STATES: Array<{ name: string; go: (page: Page) => Promise<void> }> = [
       await page.goto('/#/overview');
       await page.getByTestId('kpi-reclaimable').click();
       await expect(page.getByTestId('savings-breakdown')).toBeVisible();
+      // One category open: its items with selection, details and Reveal.
+      await page.getByTestId('savings-category-toggle').first().click();
+      await expect(page.getByTestId('savings-category-items')).toBeVisible();
     },
   },
 ];

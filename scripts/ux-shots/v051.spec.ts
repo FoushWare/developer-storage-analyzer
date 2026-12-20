@@ -144,6 +144,14 @@ for (const theme of ['dark', 'light'] as const)
       await page.getByTestId('savings-breakdown').waitFor();
       await page.waitForTimeout(300);
       await page.screenshot({ path: f('09b-potential-savings') });
+      await page.getByTestId('savings-category-toggle').first().click();
+      await page.getByTestId('savings-category-items').waitFor();
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: f('09c-savings-category'), fullPage: true });
+      await page.goto('/#/overview');
+      await page.getByTestId('opportunities').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: f('01b-overview-opportunities') });
 
       // Extended Storage Access: macOS, access verified, setting off.
       await page.route('**/api/session', async (route) => {

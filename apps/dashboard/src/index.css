@@ -756,7 +756,15 @@ input[type='radio'] {
     transition: border-color 0.12s ease;
   }
   .kpi-link:hover {
-    border-color: var(--good);
+    border-color: var(--accent);
+  }
+  .metric-link {
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: border-color 0.12s ease;
+  }
+  .metric-link:hover {
+    border-color: var(--accent);
   }
   .kpi-icon {
     display: grid;

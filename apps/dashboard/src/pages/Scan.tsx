@@ -794,6 +794,7 @@ function Results({
                     : t('scan.fig.recognisedHint', { count: fig.recognised.count })
                 }
                 testId="fig-analysed"
+                onClick={() => openExplorer(go, { scope: fig.inventoried ? 'all' : 'candidates' })}
               />
               <Figure
                 label={t('terms.reclaimable')}
@@ -809,6 +810,11 @@ function Results({
                 hint={t('scan.fig.recommendedHint', { count: fig.recommended.count })}
                 tone="accent"
                 testId="fig-recommended"
+                onClick={
+                  fig.recommended.count > 0
+                    ? () => openExplorer(go, { scope: 'candidates', recommendedOnly: true })
+                    : undefined
+                }
               />
               <Figure
                 label={t('trash.title')}
