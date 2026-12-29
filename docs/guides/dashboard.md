@@ -11,6 +11,12 @@ npx developer-storage-analyzer dashboard --port 4874 --no-open
 
 The CLI prints a one-time launch link (`http://127.0.0.1:<port>/auth/<token>`). Opening it starts a browser session; the link cannot be reused. Press Ctrl+C in the terminal to stop the server. If the port is busy, the next ten ports are tried, then a random free port.
 
+## Why Developer can be larger than Potential savings
+
+Open **Potential savings** to see eligible items by category. **Recommended cleanup** includes only the low-risk subset that meets the recommendation rules. Tool commands that cannot be undone through the Trash require a manual choice.
+
+Under **Review developer files and media**, open a category to inspect measured files. Choose **Choose project folders** to check which paths the project scanners cover. When the inventory lists dependency or build folders outside those paths, you can add their parent projects for this scan. Save recurring locations in **Settings → Scan roots**. Choose **Choose media folders** to change personal file coverage. Neither action selects files for cleanup.
+
 ## Scan on launch
 
 When you open the dashboard it starts one **read-only deep storage scan**, without visiting the Scan page. `dsa dashboard` prints the scope in the terminal before the browser opens, and the Scan page shows it in the last scan report:

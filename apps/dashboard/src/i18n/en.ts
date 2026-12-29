@@ -1793,6 +1793,13 @@ export const en = {
   'metric.recoveredNone': 'No cleanup yet',
   'metric.recoveredAt': 'Measured · last cleanup {ago}',
   'metric.recoveredTrash': '{size} moved to the Trash · {ago}',
+  'opp.review': 'Review developer files and media',
+  'opp.scope':
+    'These sizes show disk usage. Only eligible items count toward potential savings. Check your project folders to find dependencies and build files. Review personal files separately.',
+  'opp.projects': 'Choose project folders',
+  'opp.media': 'Choose media folders',
+  'opp.suggest':
+    'These folders contain project files outside the current scan locations. Add a folder for this scan or save it in Settings → Scan roots for future scans.',
   'opp.title': 'Largest cleanup opportunities',
   'opp.all': 'See all {size}',
   'opp.none': 'No cleanup opportunities in this scan.',

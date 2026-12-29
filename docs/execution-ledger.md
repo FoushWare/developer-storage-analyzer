@@ -213,3 +213,9 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 | 2026-12-12 | Browser caches opt-in and never preselected; running browser raises risk (#86)        | Deleting a live cache can break tabs; browsing data stays the user's pick |
 | 2026-12-14 | Dashboard launch scan is a full storage scan by default (media included)              | Maintainer's UX decision; read-only, never auto-selected, Trash-only      |
 | 2026-12-14 | Release the redesign as stable 0.4.0 (`latest`), then maintenance mode                | Maintainer accepted the UX on the Mac; no more features planned           |
+
+### Maintenance — project scan coverage
+
+On `fix/project-scan-coverage`, Overview links measured developer and media categories to Explorer and opens folder configuration. Inventory can suggest projects outside the configured roots from node_modules, .venv, .gradle and .next folders. Adding a folder requires an explicit choice. Cleanup eligibility and recommendations are unchanged.
+
+Local verification passed with 463 unit tests, 5 actionable metrics browser tests using Chrome, type checking, lint, build and 16 packaging checks.

@@ -337,3 +337,36 @@ export function cleanupMetrics(
     trashBytes: storageAccounting(scan).trashBytes,
   };
 }
+
+// Inventory can see dependency folders beyond the project scanner's configured roots.
+// Suggest only the immediate project, never the home folder or a shared ancestor.
+export function suggestedProjects(
+  directories: readonly { path: string; allocatedBytes: number }[],
+  roots: string[],
+  home?: string,
+) {
+  const normalize = (p: string) => p.replaceAll('\\', '/').replace(/\/$/, '');
+  const covered = roots.map((root) =>
+    normalize(home && /^~(\/|$)/.test(root) ? home + root.slice(1) : root),
+  );
+  const projects = new Set<string>();
+  const markers = new Set(['node_modules', '.venv', '.gradle', '.next']);
+  for (const { path } of [...directories].sort((a, b) => b.allocatedBytes - a.allocatedBytes)) {
+    const parts = normalize(path).split('/');
+    const marker = parts.pop();
+    if (
+      !marker ||
+      !markers.has(marker) ||
+      parts.length < 3 ||
+      parts.some(
+        (p) => p.startsWith('.') || p === 'node_modules' || p === 'Library' || p.endsWith('.app'),
+      )
+    )
+      continue;
+    const parent = parts.join('/');
+    if (home && (parent === normalize(home) || normalize(home).startsWith(parent + '/'))) continue;
+    if (covered.some((root) => parent === root || parent.startsWith(root + '/'))) continue;
+    projects.add(path.slice(0, -(marker.length + 1)));
+  }
+  return [...projects];
+}
