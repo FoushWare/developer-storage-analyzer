@@ -1,3 +1,4 @@
+import { suggestedProjects } from '../storageModel';
 import { CATEGORY_ICON } from '../components/categoryIcons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScanMode, ScanResult } from '@dsa/contracts';
@@ -194,7 +195,11 @@ export function Scan({ go }: { go: (p: string) => void }) {
       initialMode={setup?.mode ?? initial.mode}
       // "Change folders" on the Media page, or "Choose media folders" in the report,
       // land here to change them: the folders are in Advanced options.
-      openAdvanced={Boolean(setup) || (initial.handoff && initial.mode === 'media')}
+      openAdvanced={
+        Boolean(setup) ||
+        (initial.handoff && initial.mode === 'media') ||
+        (initial.handoff && initial.mode === 'developer')
+      }
       onBack={scan ? () => setView('results') : undefined}
     />
   );
@@ -211,8 +216,14 @@ function Ready({
   openAdvanced: boolean;
   onBack?: () => void;
 }) {
-  const { startScan, error, settings, scanners, session } = useStore();
+  const { scan, startScan, error, settings, scanners, session } = useStore();
   const [roots, setRoots] = useState<string[]>([]);
+  const [rootsLoaded, setRootsLoaded] = useState(false);
+  const suggestions = useMemo(
+    () =>
+      suggestedProjects(scan?.inventory?.directories ?? [], roots, session?.homeDir).slice(0, 5),
+    [scan, roots, session?.homeDir],
+  );
   const [newRoot, setNewRoot] = useState('');
   // Every category starts ticked: what is ticked is exactly what runs.
   const [cats, setCats] = useState<string[]>(() => [...PICKABLE]);
@@ -223,7 +234,16 @@ function Ready({
   const t = useT();
 
   useEffect(() => {
-    api.defaultRoots().then((r) => setRoots(r.roots));
+    let active = true;
+    setRootsLoaded(false);
+    api.defaultRoots().then((r) => {
+      if (!active) return;
+      setRoots(r.roots);
+      setRootsLoaded(true);
+    });
+    return () => {
+      active = false;
+    };
   }, [settings]);
   useEffect(() => localStorage.setItem(MODE_KEY, mode), [mode]);
 
@@ -434,6 +454,24 @@ function Ready({
                   {t('scanPage.addFolder')}
                 </button>
               </form>
+              {rootsLoaded && suggestions.length > 0 && (
+                <div className="flex flex-col gap-2" data-testid="project-suggestions">
+                  <p className="muted text-xs">{t('opp.suggest')}</p>
+                  {suggestions.map((path) => (
+                    <button
+                      key={path}
+                      type="button"
+                      className="btn btn-sm min-w-0"
+                      onClick={() => setRoots([...roots, path])}
+                    >
+                      <Icon name="plus" size={14} />
+                      <code className="truncate" dir="ltr">
+                        {dp(path)}
+                      </code>
+                    </button>
+                  ))}
+                </div>
+              )}
             </SubSection>
           )}
 

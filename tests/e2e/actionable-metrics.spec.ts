@@ -208,3 +208,21 @@ test('figures fit from 1440 px down to 768 px, in English and Arabic', async ({ 
     await ctx.close();
   }
 });
+
+test('review measured storage and configure project and media scans', async ({ browser }) => {
+  const page = await open(browser);
+  await page
+    .getByTestId('storage-review')
+    .locator('button[data-testid^="inspect-"]')
+    .first()
+    .click();
+  await expect(page.getByTestId('sb-scope-all')).toHaveAttribute('aria-selected', 'true');
+  for (const mode of ['developer', 'media']) {
+    await page.goto('/#/overview');
+    await page.getByTestId('configure-' + mode).click();
+    await expect(page.getByTestId('scan-advanced-options')).toHaveJSProperty('open', true);
+    if (mode === 'developer')
+      await expect(page.getByTestId('scan-project-locations')).toBeVisible();
+  }
+  await page.context().close();
+});

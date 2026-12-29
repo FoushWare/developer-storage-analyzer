@@ -4,11 +4,13 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
-## [0.5.1] - 2026-12-20
+## [0.5.1] - 2026-12-30
 
-Scan Journey, Visual Explorer and Actionable Storage Metrics (milestone 12, #133–#138), published under the npm `latest` dist-tag. This is the final planned feature release: the project now enters maintenance mode. It combines the 0.5.1-beta.1 and 0.5.1-beta.2 review candidates (never published; 0.5.1-beta.1 is listed below) and the restart notice from PR #139. No change to safety rules, risk levels, cleanup methods or permissions. Upgrading from 0.5.0 keeps settings, history and the data folder. Release notes: `docs/release/v0.5.1-notes.md`.
+Scan Journey, Visual Explorer and Actionable Storage Metrics (milestone 12, #133–#138), targeting the npm `latest` dist-tag. This is the final planned feature release: the project now enters maintenance mode. It combines the 0.5.1-beta.1 and 0.5.1-beta.2 review candidates (never published; 0.5.1-beta.1 is listed below) and the restart notice from PR #139. No change to safety rules, risk levels, cleanup methods or permissions. Upgrading from 0.5.0 keeps settings, history and the data folder. Release notes: `docs/release/v0.5.1-notes.md`.
 
 ### Added (actionable storage metrics)
+
+- Inspect developer and media categories directly from Overview and choose scan folders. Project suggestions use the last inventory and require explicit selection.
 
 - **Every cleanup figure opens what it is made of.** Overview: Analyzed opens the Explorer and Potential savings its opportunities; a row under the figures shows Recommended (recommended items only), Selected (the Cleanup page), Recovered (History; measured, with what went to the Trash shown apart) and Trash. The Scan results figures open the same places.
 - **Potential savings by category**: each category with its icon and colour, a proportional bar, reclaimable size, number of items, how many are recommended, the cleanup method and the risk mix. A category opens its items with selection, Details and Reveal, Select the recommended items, and Show in the list. Large personal files and unused apps are linked apart, never counted in the estimate.
