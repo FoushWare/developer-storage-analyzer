@@ -123,7 +123,7 @@ export function Overview({ go }: { go: (page: string) => void }) {
         <StorageFigures scan={scan} go={go} />
         <StorageKpis scan={scan} go={go} />
         <CleanupMetricsStrip scan={scan} go={go} />
-        <TrashCard />
+        <TrashCard go={go} />
         <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
           <Section
             title={t('map.where')}

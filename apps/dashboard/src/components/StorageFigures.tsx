@@ -209,7 +209,7 @@ export function StorageKpis({ scan, go }: { scan: ScanResult; go: (p: string) =>
     <div className="grid gap-3 sm:grid-cols-3" data-testid="kpis">
       <Kpi
         icon="disk"
-        tone="neutral"
+        tone="good"
         label={t('overview.available')}
         value={d ? bytes(d.freeBytes) : '—'}
         hint={d ? t('kpi.ofCapacity', { total: bytes(d.totalBytes) }) : undefined}
@@ -234,7 +234,7 @@ export function StorageKpis({ scan, go }: { scan: ScanResult; go: (p: string) =>
       />
       <Kpi
         icon="sparkle"
-        tone="good"
+        tone="accent"
         label={t('kpi.savings')}
         value={bytes(savings.potential.bytes)}
         hint={

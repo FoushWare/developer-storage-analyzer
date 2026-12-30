@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-30
+
+- Guide Trash and candidate review independently with pausable hints, Finder preview and remeasurement on return.
+
 ## [0.5.3] - 2026-12-30
 
 - Separate current free space, measured Trash, and estimated free space after manually emptying Trash. Review in Finder and refresh measurements on demand.
