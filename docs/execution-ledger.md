@@ -231,3 +231,9 @@ For 0.5.2, local lint, formatting, type checks, build, 464 tests and 16 package 
 ### 0.5.3 · #142
 
 Follow-up to #143 (ee19eda). Local build, 469 tests and 11 targeted Chrome journeys passed with synthetic fixtures. Screenshots in docs/images/maintenance-142 cover cleanup progress, completion, savings groups and the Trash card in both languages and themes. Finder handoff was simulated. No real Trash or restart action was performed.
+
+### 0.5.4 · #145 · fix/guided-cleanup-145 → master
+
+Guided cleanup uses the existing same-volume Trash measurement, candidate policy and Finder handoff. The 6-second orbit changes copy halfway through, then rests for 12 seconds. User interaction suspends it. The details disclosure never invokes Finder by itself. Recheck on focus and after 3, 10 and 30 seconds following a requested handoff. Reduced motion and saved dismissal retain manual review.
+
+Local synthetic evidence includes the 469-test suite, 16 package checks, scan UX, candidate review and Trash browser scenarios. See docs/images/guided-145 for fixture views. No real Finder action, emptying or restart. The PR and issue record the final CI and release runs.
