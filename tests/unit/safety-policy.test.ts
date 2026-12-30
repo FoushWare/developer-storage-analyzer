@@ -31,6 +31,8 @@ describe('path policy', () => {
     ['/Users/dev/Documents', 'protected'],
     ['/Users/dev/Library', 'protected'],
     ['/Users/dev/Library/Caches', 'protected'],
+    ['/Users/dev/.Trash/project/node_modules', 'already moved'],
+    ['/Volumes/Work/code/.Trashes/501/project/node_modules', 'external Trash'],
     ['/Users/dev/.ssh', 'protected'],
     ['/Users/dev/.ssh/keys-cache', 'credential'],
     ['/Users/dev/Projects/a/.git', 'protected name'],

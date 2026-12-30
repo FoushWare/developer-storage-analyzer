@@ -18,7 +18,12 @@ import {
   ScanRequest,
   SettingsPatch,
 } from '@dsa/contracts';
-import { createCommandRunner, normalizeAbsolute, type CommandRunner } from '@dsa/core';
+import {
+  trashSnapshot,
+  createCommandRunner,
+  normalizeAbsolute,
+  type CommandRunner,
+} from '@dsa/core';
 import {
   checkRequestOrigin,
   CSRF_HEADER,
@@ -150,6 +155,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const { app } = opts;
   const runner = opts.runner ?? createCommandRunner();
   const launchTokens = new Set<string>();
+  let measuring: ReturnType<typeof trashSnapshot> | undefined;
   const sessions = new Map<string, { csrf: string; createdAt: number; afterUntil?: number }>();
   const sseClients = new Set<ServerResponse>();
   const limiter = new RateLimiter(600, 10_000);
@@ -293,6 +299,21 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         return send(res, 200, app.listScanners(await app.getSettings()));
       case 'GET /api/access':
         return send(res, 200, await app.checkStorageAccess());
+      case 'GET /api/trash-snapshot': {
+        const settings = await app.getSettings();
+        if (app.platform.platform === 'darwin' && !settings.extendedStorageAccess) {
+          return send(res, 200, {
+            disk: await app.platform.diskUsage(app.platform.homeDir),
+            trash: { status: 'unavailable', size: null, reclaimable: null },
+          });
+        }
+        measuring ??= trashSnapshot(app.platform, settings.exclusions).finally(() => {
+          measuring = undefined;
+        });
+        const trash = await measuring;
+        const disk = await app.platform.diskUsage(app.platform.homeDir);
+        return send(res, 200, { trash, disk });
+      }
       case 'GET /api/disk':
         return send(res, 200, await app.platform.diskUsage(app.platform.homeDir));
       case 'GET /api/scans/default-roots':
@@ -334,7 +355,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
           z.object({ action: z.enum(['trash', 'restart']) }).strict(),
           await readJson(req),
         );
-        if (!session.afterUntil || session.afterUntil < Date.now())
+        if (action === 'restart' && (!session.afterUntil || session.afterUntil < Date.now()))
           return fail(res, 409, 'unavailable', 'No recent cleanup');
         const opened = await app.afterCleanup(action);
         if (opened && action === 'restart') delete session.afterUntil;

@@ -1,3 +1,4 @@
+import { TrashCard } from '../components/TrashCard';
 import { ProjectSavings } from '../components/ProjectSavings';
 import { outermostOnly, savingsSummary } from '@dsa/contracts/selection';
 import { CATEGORY_GROUP, storageAccounting } from '@dsa/contracts';
@@ -122,50 +123,7 @@ export function Overview({ go }: { go: (page: string) => void }) {
         <StorageFigures scan={scan} go={go} />
         <StorageKpis scan={scan} go={go} />
         <CleanupMetricsStrip scan={scan} go={go} />
-        {scan.inventory && (
-          <section className="card flex flex-col gap-3 p-4" data-testid="storage-review">
-            <h2 className="t-section">{t('opp.review')}</h2>
-            <ProjectSavings go={go} />
-            <p className="muted text-sm">{t('opp.scope')}</p>
-            <div className="flex flex-wrap gap-2">
-              {storageAccounting(scan)
-                .byCategory.filter(
-                  (c) =>
-                    c.allocatedBytes > 0 &&
-                    ['developer', 'media'].includes(CATEGORY_GROUP[c.category]),
-                )
-                .map((c) => (
-                  <button
-                    key={c.category}
-                    className="btn btn-sm"
-                    type="button"
-                    data-testid={'inspect-' + c.category}
-                    onClick={() => openExplorer(go, { scope: 'all', category: c.category })}
-                  >
-                    {scatLabel(t, c.category)} · {bytes(c.allocatedBytes)}{' '}
-                    <Icon name="arrowRight" size={13} className="rtl:-scale-x-100" />
-                  </button>
-                ))}
-            </div>
-            <div className="flex flex-wrap gap-4 text-sm">
-              {(['developer', 'media'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  className="linklike"
-                  data-testid={'configure-' + mode}
-                  onClick={() => {
-                    sessionStorage.setItem('dsa-scan-mode', mode);
-                    go('scan');
-                  }}
-                >
-                  {t(mode === 'developer' ? 'opp.projects' : 'opp.media')}
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
-
+        <TrashCard />
         <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
           <Section
             title={t('map.where')}
@@ -287,6 +245,50 @@ export function Overview({ go }: { go: (page: string) => void }) {
             </div>
           </section>
         </div>
+
+        {scan.inventory && (
+          <section className="card flex flex-col gap-3 p-4" data-testid="storage-review">
+            <h2 className="t-section">{t('opp.review')}</h2>
+            <ProjectSavings go={go} />
+            <p className="muted text-sm">{t('opp.scope')}</p>
+            <div className="flex flex-wrap gap-2">
+              {storageAccounting(scan)
+                .byCategory.filter(
+                  (c) =>
+                    c.allocatedBytes > 0 &&
+                    ['developer', 'media'].includes(CATEGORY_GROUP[c.category]),
+                )
+                .map((c) => (
+                  <button
+                    key={c.category}
+                    className="btn btn-sm"
+                    type="button"
+                    data-testid={'inspect-' + c.category}
+                    onClick={() => openExplorer(go, { scope: 'all', category: c.category })}
+                  >
+                    {scatLabel(t, c.category)} · {bytes(c.allocatedBytes)}{' '}
+                    <Icon name="arrowRight" size={13} className="rtl:-scale-x-100" />
+                  </button>
+                ))}
+            </div>
+            <div className="flex flex-wrap gap-4 text-sm">
+              {(['developer', 'media'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className="linklike"
+                  data-testid={'configure-' + mode}
+                  onClick={() => {
+                    sessionStorage.setItem('dsa-scan-mode', mode);
+                    go('scan');
+                  }}
+                >
+                  {t(mode === 'developer' ? 'opp.projects' : 'opp.media')}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         <OpportunitiesCard scan={scan} go={go} />
 

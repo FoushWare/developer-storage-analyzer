@@ -13,3 +13,4 @@ export * from './size.ts';
 export * from './store.ts';
 export * from './classify.ts';
 export * from './inventory.ts';
+export * from './trashSnapshot.ts';

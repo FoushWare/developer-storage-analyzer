@@ -83,6 +83,15 @@ export const api = {
   checkRoots: (roots: string[]) =>
     request<RootCheckResult>('POST', '/api/settings/check-roots', { roots }),
   scanners: () => request<ScannerInfo[]>('GET', '/api/scanners'),
+  trashSnapshot: () =>
+    request<{
+      disk: DiskUsage | null;
+      trash: {
+        status: 'measured' | 'unavailable' | 'other-volume' | 'partial';
+        size: number | null;
+        reclaimable: number | null;
+      };
+    }>('GET', '/api/trash-snapshot'),
   disk: () => request<DiskUsage | null>('GET', '/api/disk'),
   /** Read-only Extended Storage Access check (macOS). */
   access: () => request<StorageAccessStatus>('GET', '/api/access'),

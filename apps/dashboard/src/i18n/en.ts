@@ -1585,6 +1585,32 @@ export const en = {
   'sb.scopeDesc.trash':
     'Files already in the Trash still use disk space until the Trash is emptied in Finder. This app never empties it.',
   'sb.scopeDesc.files': 'Browse folders live and measure any folder on demand (read-only).',
+  'capacity.open': 'Open Trash to empty…',
+  'capacity.stale':
+    'The storage map still shows the last scan. Rescan to update folder sizes and restored items.',
+  'capacity.now': 'Available now',
+  'capacity.size': 'In Trash on this volume',
+  'capacity.future': 'Est. available after emptying',
+  'capacity.warning': 'Moving items to Trash does not free space. Review them before emptying it.',
+  'capacity.loading': 'Checking disk and Trash…',
+  'capacity.caveat':
+    'Excludes cleanup candidates and shared hard links. APFS snapshots, clones and compression may affect recovery.',
+  'capacity.partial': 'Trash measurement incomplete. Refresh to try again.',
+  'capacity.other': 'Trash is on a different volume. No estimate is available.',
+  'capacity.unavailable': 'Measurement unavailable. Check access and refresh.',
+  'capacity.error': 'Finder could not open Trash. Open it from the Dock.',
+  'capacity.refresh': 'Refresh free space and Trash',
+  'capacity.rescan': 'Scan again after restoring or emptying',
+  'capacity.confirm': 'Review Trash in Finder?',
+  'capacity.review':
+    'Finder will open without deleting anything. Emptying Trash in Finder permanently deletes all items in it, including unrelated files.',
+  'capacity.atScan': 'Trash at last scan',
+  'capacity.dependencies': 'Dependencies & build outputs',
+  'capacity.dev': 'Developer tools & caches',
+  'capacity.more': 'Other cleanup items',
+  'capacity.media': 'Media & personal files',
+  'capacity.separate':
+    'Review previously moved items from the last scan. They are excluded from potential savings.',
   'trash.title': 'Trash',
   'trash.stillUsesSpace':
     'Files in the Trash still use disk space until you empty the Trash in Finder.',

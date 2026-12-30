@@ -371,3 +371,22 @@ export function suggestedProjects(
   }
   return [...projects];
 }
+
+// No candidate estimates enter this projection. The volume may still retain
+// shared APFS blocks, so only a subsequent measurement shows the actual change.
+export function afterEmptying(
+  disk: { freeBytes: number; totalBytes: number } | null,
+  trash: { status: string; reclaimable: number | null },
+) {
+  if (
+    !disk ||
+    trash.status !== 'measured' ||
+    trash.reclaimable === null ||
+    ![disk.freeBytes, disk.totalBytes, trash.reclaimable].every(
+      (n) => Number.isFinite(n) && n >= 0,
+    ) ||
+    disk.freeBytes > disk.totalBytes
+  )
+    return null;
+  return Math.min(disk.totalBytes, disk.freeBytes + trash.reclaimable);
+}

@@ -5,7 +5,12 @@ import { outermostOnly, reclaimableTotal, savingsSummary } from '@dsa/contracts/
 import { bytes, CATEGORY_LABELS, familyOf } from '../format';
 import { useT, type MessageKey } from '../i18n';
 import { useStore } from '../store';
-import { opportunityGroups, personalOpportunities, type OpportunityGroup } from '../storageModel';
+import {
+  openExplorer,
+  opportunityGroups,
+  personalOpportunities,
+  type OpportunityGroup,
+} from '../storageModel';
 import { FAMILY_ICON } from './categoryIcons';
 import { Icon } from './Icon';
 import { RevealButton } from './RevealButton';
@@ -147,6 +152,14 @@ export function SavingsBreakdown({
         onDetails={onDetails}
       />
       <AlsoYourChoice candidates={candidates} go={go} />
+      {go && (
+        <section>
+          <h3 className="t-section">{t('trash.title')}</h3>
+          <button className="linklike text-sm" onClick={() => openExplorer(go, { scope: 'trash' })}>
+            {t('capacity.separate')}
+          </button>
+        </section>
+      )}
       <p className="subtle flex items-center gap-1.5 text-xs">
         <Icon name="info" size={13} />
         {t('savings.note')}
@@ -174,43 +187,79 @@ function OpportunityCategories({
   onDetails?: (c: Candidate) => void;
 }) {
   const t = useT();
-  const { groups, total } = useMemo(
-    () => opportunityGroups(candidates, (c) => recommended.has(c.id)),
-    [candidates, recommended],
-  );
+  const sections = ['dependencies', 'developer', 'other'] as const;
+  const { grouped, total } = useMemo(() => {
+    const savings = savingsSummary(candidates, (c) => recommended.has(c.id));
+    // Deduplicate across sections before splitting mixed ecosystems such as Python.
+    const bySection: Record<'developer' | 'dependencies' | 'other', Candidate[]> = {
+      developer: [],
+      dependencies: [],
+      other: [],
+    };
+    for (const c of outermostOnly(savings.opportunities)) {
+      if (
+        c.artifactKind === 'dependencies' ||
+        c.artifactKind === 'build' ||
+        c.category === 'node' ||
+        c.category === 'build-artifacts'
+      )
+        bySection.dependencies.push(c);
+      else if (
+        ['other', 'design', 'app-leftovers', 'browser-caches', 'backups'].includes(c.category)
+      )
+        bySection.other.push(c);
+      else bySection.developer.push(c);
+    }
+    const group = (items: Candidate[]) =>
+      opportunityGroups(items, (c) => recommended.has(c.id)).groups;
+    return {
+      grouped: {
+        developer: group(bySection.developer),
+        dependencies: group(bySection.dependencies),
+        other: group(bySection.other),
+      },
+      total: savings.potential.bytes,
+    };
+  }, [candidates, recommended]);
   const [open, setOpen] = useState<string | null>(null);
-  const [all, setAll] = useState(false);
-  if (groups.length === 0) return null;
-  const shown = all ? groups : groups.slice(0, 6);
   return (
-    <div className="flex flex-col gap-1" data-testid="savings-categories">
-      <h3 className="muted text-xs font-semibold uppercase tracking-wide">
-        {t('savings.byCategory')}
-      </h3>
-      <ul className="flex flex-col">
-        {shown.map((g) => (
-          <CategoryRow
-            key={g.category}
-            g={g}
-            total={total}
-            open={open === g.category}
-            onToggle={() => setOpen(open === g.category ? null : g.category)}
-            onCategory={onCategory}
-            onDetails={onDetails}
-            recommended={recommended}
-          />
-        ))}
-      </ul>
-      {groups.length > shown.length && (
-        <button
-          type="button"
-          className="linklike self-start text-xs"
-          onClick={() => setAll(true)}
-          data-testid="savings-categories-more"
-        >
-          {t('savings.cat.moreCategories', { count: groups.length - shown.length })}
-        </button>
-      )}
+    <div data-testid="savings-categories">
+      {sections.map((key) => {
+        const list = grouped[key];
+        if (!list.length) return null;
+        const count = list.reduce((n, g) => n + g.items.length, 0);
+        const size = list.reduce((n, g) => n + g.bytes, 0);
+        return (
+          <section key={key} className="mt-3">
+            <h3 className="t-section">
+              {t(
+                key === 'dependencies'
+                  ? 'capacity.dependencies'
+                  : key === 'other'
+                    ? 'capacity.more'
+                    : 'capacity.dev',
+              )}
+            </h3>
+            <p className="muted text-xs">
+              {t('savings.cat.items', { count })} · {bytes(size)}
+            </p>
+            <ul>
+              {list.map((g) => (
+                <CategoryRow
+                  key={g.category}
+                  g={g}
+                  total={total}
+                  open={open === g.items[0]!.id}
+                  onToggle={() => setOpen(open === g.items[0]!.id ? null : g.items[0]!.id)}
+                  onCategory={onCategory}
+                  onDetails={onDetails}
+                  recommended={recommended}
+                />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
     </div>
   );
 }
@@ -240,7 +289,7 @@ function CategoryRow({
   const recIds = g.items.filter((c) => recommended.has(c.id)).map((c) => c.id);
   const allRecSelected = recIds.length > 0 && recIds.every((id) => selection.has(id));
   const methods = (['trash', 'native', 'delete'] as const).filter((m) => g.methods[m] > 0);
-  const panel = `opp-${g.category}`;
+  const panel = `opp-${g.items[0]!.id}`;
   return (
     <li
       className="border-t py-2"
@@ -387,7 +436,8 @@ function AlsoYourChoice({
   if (!go) return null;
   return (
     <div className="panel-quiet flex flex-col gap-1.5 p-3 text-sm" data-testid="savings-also">
-      <span className="font-medium">{t('savings.also.title')}</span>
+      <h3 className="t-section">{t('capacity.media')}</h3>
+      <span>{t('savings.also.title')}</span>
       {personal.count > 0 && (
         <button
           type="button"

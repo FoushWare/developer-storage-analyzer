@@ -198,3 +198,7 @@ Open **Potential savings** and expand **Additional project folders to check** to
 The progress bar counts completed actions, including failures and skips. An animated bar means the dashboard is waiting for execution updates or the final report. **Stop after current action** allows the current operation to finish.
 
 On macOS, **Open Trash** lets you review moved items in Finder. Emptying the Trash is a separate manual action that also affects unrelated items in it. **Restart Mac…** asks for confirmation before requesting the system dialog. A restart is optional and does not empty the Trash.
+
+### Checking space after cleanup
+
+Overview shows current available space separately from potential savings. Open Trash to review files in Finder. Empty it manually only after checking everything inside. Refresh the card after restoring or emptying items, then rescan to refresh the storage map. The estimate excludes future cleanup and shared hard links. Missing or incomplete readings leave the projection unavailable.
