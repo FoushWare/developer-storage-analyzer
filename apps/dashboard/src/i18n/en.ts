@@ -1600,7 +1600,7 @@ export const en = {
   'capacity.unavailable': 'Measurement unavailable. Check access and refresh.',
   'capacity.error': 'Finder could not open Trash. Open it from the Dock.',
   'capacity.refresh': 'Refresh free space and Trash',
-  'capacity.rescan': 'Rescan files after restoring or emptying',
+  'capacity.rescan': 'Scan again after restoring or emptying',
   'capacity.confirm': 'Review Trash in Finder?',
   'capacity.review':
     'Finder will open without deleting anything. Emptying Trash in Finder permanently deletes all items in it, including unrelated files.',
