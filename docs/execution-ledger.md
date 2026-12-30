@@ -237,3 +237,9 @@ Follow-up to #143 (ee19eda). Local build, 469 tests and 11 targeted Chrome journ
 Guided cleanup uses the existing same-volume Trash measurement, candidate policy and Finder handoff. The 6-second orbit changes copy halfway through, then rests for 12 seconds. User interaction suspends it. The details disclosure never invokes Finder by itself. Recheck on focus and after 3, 10 and 30 seconds following a requested handoff. Reduced motion and saved dismissal retain manual review.
 
 Local synthetic evidence includes the 469-test suite, 16 package checks, scan UX, candidate review and Trash browser scenarios. See docs/images/guided-145 for fixture views. No real Finder action, emptying or restart. The PR and issue record the final CI and release runs.
+
+### #147 · review/overview-147 → master · review only
+
+Replaces the animated guide. Inventory counts allocated file categories, separately from deduplicated eligible developer estimates. Existing global selection and Finder confirmation remain. The 90-day bucket is a modification hint only. The inventory cannot reliably split individual SDKs, package managers or Docker resources. No new scanners or cleanup privileges.
+
+Local evidence includes format, lint, types, 471 tests, 16 package checks and 33 focused browser cases with axe. The final fixture run also checks complete coverage without actions. See docs/images/overview-147 for the CLI dashboard before and after. Run pnpm build followed by pnpm exec playwright test overview147 --headed for an isolated review. No release or merge authorized.

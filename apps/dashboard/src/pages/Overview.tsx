@@ -1,3 +1,4 @@
+import { DeveloperOverview } from '../components/DeveloperOverview';
 import { TrashCard } from '../components/TrashCard';
 import { ProjectSavings } from '../components/ProjectSavings';
 import { outermostOnly, savingsSummary } from '@dsa/contracts/selection';
@@ -26,7 +27,7 @@ import { LaunchScope } from '../components/LaunchScope';
 import { ScanStatus } from '../components/ScanStatus';
 import { MediaOverview } from '../components/MediaOverview';
 import type { Candidate } from '@dsa/contracts';
-import { CleanupMetricsStrip, StorageFigures, StorageKpis } from '../components/StorageFigures';
+import { CleanupMetricsStrip, StorageFigures } from '../components/StorageFigures';
 import { OpportunitiesCard } from '../components/Opportunities';
 import { StorageSunburst } from '../components/StorageSunburst';
 import { InventoryMap } from '../components/InventoryMap';
@@ -121,9 +122,9 @@ export function Overview({ go }: { go: (page: string) => void }) {
         aria-busy={Boolean(live)}
       >
         <StorageFigures scan={scan} go={go} />
-        <StorageKpis scan={scan} go={go} />
-        <CleanupMetricsStrip scan={scan} go={go} />
         <TrashCard go={go} />
+        <DeveloperOverview scan={scan} go={go} inspect={setDetail} />
+        <CleanupMetricsStrip scan={scan} go={go} />
         <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
           <Section
             title={t('map.where')}
@@ -254,9 +255,7 @@ export function Overview({ go }: { go: (page: string) => void }) {
             <div className="flex flex-wrap gap-2">
               {storageAccounting(scan)
                 .byCategory.filter(
-                  (c) =>
-                    c.allocatedBytes > 0 &&
-                    ['developer', 'media'].includes(CATEGORY_GROUP[c.category]),
+                  (c) => c.allocatedBytes > 0 && CATEGORY_GROUP[c.category] === 'media',
                 )
                 .map((c) => (
                   <button

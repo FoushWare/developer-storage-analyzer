@@ -175,3 +175,39 @@ it('keeps a Trash move distinct from measured recovery and from remaining candid
   expect(afterEmptying(disk, { status: 'measured', reclaimable: 5e9 })).toBe(15e9);
   expect(disk.freeBytes).toBe(10e9);
 });
+
+import { developerGroups } from '../../apps/dashboard/src/developerModel.ts';
+it('limits developer opportunities to classified eligible, disjoint items even in partial scans', () => {
+  const s = scan([
+    cand('/npm', 30, { category: 'package-cache' }),
+    cand('/npm/nested', 10),
+    cand('/pnpm', null, { category: 'package-cache' }),
+    cand('/browser', 12, { category: 'browser-caches' }),
+    cand('/personal', 20, { personalData: true }),
+    cand('/db', 10, { eligible: false }),
+    cand('/source', 10, { risk: 'protected' }),
+    cand('/app', 30, { category: 'app-leftovers' }),
+    cand('/vol', 20, { category: 'docker', resourceId: 'docker:volumes' }),
+  ]);
+  s.partial = true;
+  const { items, groups } = developerGroups(s);
+  expect(items.map((c) => c.path)).toEqual(['/npm', '/pnpm']);
+  expect(groups.get('packages')).toHaveLength(2);
+  expect(developerGroups(scan([])).items).toEqual([]);
+});
+it('keeps project age separate from risk and includes only supported Docker candidates', () => {
+  const project = { id: 'old', root: '/old', name: 'old' };
+  const s = scan([
+    cand('/old/node_modules', 42, { project, risk: 'medium' }),
+    cand('/new/node_modules', 12, { project: { ...project, id: 'new' } }),
+    cand('/docker', 99, { category: 'docker', resourceId: 'docker:build-cache' }),
+  ]);
+  s.finishedAt = '2026-12-30T00:00:00Z';
+  s.projects = [
+    { ...project, lastModifiedAt: '2026-01-01T00:00:00Z' } as ScanResult['projects'][number],
+  ];
+  const { groups } = developerGroups(s);
+  expect(groups.get('older')?.[0]?.risk).toBe('medium');
+  expect(groups.get('deps')).toHaveLength(1);
+  expect(groups.get('docker')).toHaveLength(1);
+});
