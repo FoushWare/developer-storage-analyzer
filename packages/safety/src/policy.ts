@@ -87,6 +87,12 @@ export function checkPathPolicy(
   }
   if (normalized !== p) return { ok: false, reason: 'Path is not in canonical form' };
 
+  const trash = opts.platform.trashDir;
+  if (
+    (trash && (isWithin(normalized, trash) || isWithin(trash, normalized))) ||
+    normalized.split(path.sep).some((part) => /^\.trash(es)?$/i.test(part))
+  )
+    return { ok: false, reason: 'Trash cannot be a cleanup target' };
   const allowed = [opts.platform.homeDir, ...(opts.allowedRoots ?? [])];
   if (!allowed.some((root) => isWithin(normalized, root) && normalized !== root)) {
     return { ok: false, reason: 'Outside the approved cleanup roots' };

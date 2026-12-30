@@ -91,6 +91,14 @@ test('Potential savings breaks down by category and adds up to the figure', asyn
   await page.getByTestId('kpi-reclaimable').click();
   const b = page.getByTestId('savings-breakdown');
   await expect(b.getByTestId('savings-total')).toHaveText(potential);
+  for (const name of [
+    'Dependencies & build outputs',
+    'Developer tools & caches',
+    'Media & personal files',
+    'Trash',
+  ])
+    await expect(b.getByRole('heading', { name, exact: true })).toBeVisible();
+  if (process.env.DSA_SHOTS) await b.screenshot({ path: process.env.DSA_SHOTS + '/groups.png' });
   const more = b.getByTestId('savings-categories-more');
   if (await more.isVisible()) await more.click();
   const cats = b.getByTestId('savings-category');
@@ -167,6 +175,8 @@ test('journey: Overview → Potential savings → category → select → review
   await review.getByTestId('review-confirm').click();
   try {
     await expect(review.getByRole('progressbar')).toBeVisible();
+    if (process.env.DSA_SHOTS)
+      await review.screenshot({ path: process.env.DSA_SHOTS + '/progress.png' });
   } finally {
     release();
   }
@@ -174,6 +184,8 @@ test('journey: Overview → Potential savings → category → select → review
   const restart = page.getByRole('dialog', { name: 'Cleanup finished' });
   await expect(restart).toBeVisible();
   await expect(restart).toContainText('optional');
+  if (process.env.DSA_SHOTS)
+    await restart.screenshot({ path: process.env.DSA_SHOTS + '/finished.png' });
   await expect(restart.getByRole('button', { name: 'Open Trash' })).toBeVisible();
   page.once('dialog', (dialog) => dialog.dismiss());
   await restart.getByRole('button', { name: /Restart Mac/ }).click();
@@ -184,6 +196,7 @@ test('journey: Overview → Potential savings → category → select → review
   // Results: moved to the Trash is told apart from measured recovery; figures refresh.
   await page.goto('/#/overview');
   await expect(page.getByTestId('metric-recovered')).toContainText('moved to the Trash');
+  await expect(page.getByTestId('stale-inventory')).toBeVisible();
   await expect(page.getByTestId('metric-selected')).toContainText('Nothing selected yet');
   await expect
     .poll(async () => figure(page, 'kpi-reclaimable'), { timeout: 10_000 })

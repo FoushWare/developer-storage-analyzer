@@ -227,3 +227,7 @@ Branch `fix/cleanup-feedback-projects`. The cleanup dialog follows execution eve
 Local validation uses synthetic project and cleanup fixtures and a fake system runner. Native restart and Trash actions were not executed.
 
 For 0.5.2, local lint, formatting, type checks, build, 464 tests and 16 package checks passed. Six focused Chrome journeys passed before the manifest bump. The release gate runs the complete browser suite.
+
+### 0.5.3 · #142
+
+Follow-up to #143 (ee19eda). Local build, 469 tests and 11 targeted Chrome journeys passed with synthetic fixtures. Screenshots in docs/images/maintenance-142 cover cleanup progress, completion, savings groups and the Trash card in both languages and themes. Finder handoff was simulated. No real Trash or restart action was performed.

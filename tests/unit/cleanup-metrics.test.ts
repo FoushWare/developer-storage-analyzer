@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Candidate, History, ScanResult } from '@dsa/contracts';
-import { computeTotals } from '@dsa/core';
+import { computeTotals, reconcileScanAfterCleanup } from '@dsa/core';
 import { savingsSummary } from '@dsa/contracts/selection';
 import {
+  afterEmptying,
   cleanupMetrics,
   opportunityGroups,
   personalOpportunities,
@@ -159,4 +160,18 @@ describe('cleanup metrics from one snapshot', () => {
       at: '2026-12-02T10:00:00Z',
     });
   });
+});
+
+it('keeps a Trash move distinct from measured recovery and from remaining candidates', () => {
+  const moved = cand('/work/old/node_modules', 2e9);
+  const remaining = cand('/work/api/target', 3e9);
+  const before = scan([moved, remaining]);
+  const disk = { freeBytes: 10e9, totalBytes: 100e9 };
+  expect(computeTotals(before.candidates).reclaimableBytes).toBe(5e9);
+  expect(afterEmptying(disk, { status: 'measured', reclaimable: 3e9 })).toBe(13e9);
+  const after = reconcileScanAfterCleanup({ ...before, projects: [] }, new Set([moved.id]));
+  expect(after.candidates.map((c) => c.id)).toEqual([remaining.id]);
+  expect(after.totals.reclaimableBytes).toBe(3e9);
+  expect(afterEmptying(disk, { status: 'measured', reclaimable: 5e9 })).toBe(15e9);
+  expect(disk.freeBytes).toBe(10e9);
 });

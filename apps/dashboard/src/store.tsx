@@ -77,6 +77,7 @@ interface Store {
   settings: Settings | null;
   scanners: ScannerInfo[];
   disk: DiskUsage | null;
+  updateDisk: (disk: DiskUsage | null) => void;
   scan: ScanResult | null;
   history: History | null;
   live: LiveScan | null;
@@ -328,7 +329,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setLive(null);
         const [r, h, d] = await Promise.all([api.latestScan(), api.history(), api.disk()]);
         if (stopped) return;
-        if (r?.scanId !== scanRef.current?.scanId) applyScan(r);
+        if (
+          r?.scanId !== scanRef.current?.scanId ||
+          r?.candidates.length !== scanRef.current?.candidates.length
+        )
+          applyScan(r);
         setHistory(h);
         setDisk(d);
       } catch {
@@ -432,6 +437,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       settings,
       scanners,
       disk,
+      updateDisk: setDisk,
       scan: shownScan,
       history,
       live,
@@ -562,13 +568,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           r.results.filter((x) => x.status === 'succeeded').map((x) => x.candidateId),
         );
         setPlan(null);
-        const [latest, h, d] = await Promise.all([api.latestScan(), api.history(), api.disk()]);
-        scanRef.current = latest;
-        setScan(latest);
-        setHistory(h);
-        setDisk(d);
-        const present = new Set(latest?.candidates.map((c) => c.id) ?? []);
-        setSel((s) => new Set([...s].filter((id) => !cleaned.has(id) && present.has(id))));
+        setSel((s) => new Set([...s].filter((id) => !cleaned.has(id))));
+        const [latest, h, d] = await Promise.allSettled([
+          api.latestScan(),
+          api.history(),
+          api.disk(),
+        ]);
+        if (latest.status === 'fulfilled') applyScan(latest.value);
+        else setError(String(latest.reason));
+        if (h.status === 'fulfilled') setHistory(h.value);
+        else setError(String(h.reason));
+        setDisk(d.status === 'fulfilled' ? d.value : null);
       },
       async setPrivacyMode(on) {
         setSettings(await api.saveSettings({ privacyMode: on }));

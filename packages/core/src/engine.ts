@@ -650,9 +650,7 @@ function buildProjects(
         dependencyBytes: sum((c) => kinds.get(c.id) === 'dependencies'),
         buildBytes: sum((c) => (kinds.get(c.id) ?? 'build') === 'build'),
         cacheBytes: sum((c) => kinds.get(c.id) === 'cache'),
-        reclaimableBytes: own
-          .filter((c) => c.eligible)
-          .reduce((a, c) => a + (c.sizes.reclaimableBytes ?? 0), 0),
+        reclaimableBytes: reclaimableTotal(own.filter(isCleanupOpportunity)).bytes,
         lastModifiedAt: p.lastModifiedMs ? new Date(p.lastModifiedMs).toISOString() : null,
         hasGit: p.hasGit,
         activitySignals: signals,
@@ -696,9 +694,7 @@ export function reconcileScanAfterCleanup(
       dependencyBytes: sub('dependencies', p.dependencyBytes, false),
       buildBytes: sub('build', p.buildBytes, true),
       cacheBytes: sub('cache', p.cacheBytes, false),
-      reclaimableBytes: own
-        .filter((c) => c.eligible)
-        .reduce((a, c) => a + (c.sizes.reclaimableBytes ?? 0), 0),
+      reclaimableBytes: reclaimableTotal(own.filter(isCleanupOpportunity)).bytes,
       candidateIds: own.map((c) => c.id),
     };
   });

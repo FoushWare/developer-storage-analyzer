@@ -326,7 +326,7 @@ export function CleanupMetricsStrip({ scan, go }: { scan: ScanResult; go: (p: st
     {
       id: 'trash',
       icon: 'trash',
-      label: t('trash.title'),
+      label: t('capacity.atScan'),
       value: m.trashBytes === null ? '—' : bytes(m.trashBytes),
       hint: m.trashBytes === null ? t('scan.fig.trashUnknown') : t('scan.fig.trashHint'),
       onClick: () => openExplorer(go, { scope: 'trash' }),

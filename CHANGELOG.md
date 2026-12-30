@@ -4,6 +4,11 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-30
+
+- Separate current free space, measured Trash, and estimated free space after manually emptying Trash. Review in Finder and refresh measurements on demand.
+- Group project output, developer tools, other opportunities and personal files for review. Exclude Trash targets from cleanup and count nested project candidates once.
+
 ## [0.5.2] - 2026-12-30
 
 - Show cleanup progress and a shorter result notice with optional macOS Trash and restart dialog actions.

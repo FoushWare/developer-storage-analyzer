@@ -1,3 +1,4 @@
+import { TrashCard } from '../components/TrashCard';
 import { ProjectSavings } from '../components/ProjectSavings';
 import { outermostOnly, savingsSummary } from '@dsa/contracts/selection';
 import { CATEGORY_GROUP, storageAccounting } from '@dsa/contracts';
@@ -122,6 +123,7 @@ export function Overview({ go }: { go: (page: string) => void }) {
         <StorageFigures scan={scan} go={go} />
         <StorageKpis scan={scan} go={go} />
         <CleanupMetricsStrip scan={scan} go={go} />
+        <TrashCard />
         {scan.inventory && (
           <section className="card flex flex-col gap-3 p-4" data-testid="storage-review">
             <h2 className="t-section">{t('opp.review')}</h2>
