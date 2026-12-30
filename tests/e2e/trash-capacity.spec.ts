@@ -49,18 +49,10 @@ for (const [locale, theme, width] of [
       await page.goto('/#/overview');
       await waitScanIdle(page);
       const card = page.getByTestId('trash-card');
-      const step = card.getByTestId('guide-1');
-      if (width === 1440 && locale === 'en') {
-        await expect(step).toContainText('Review before you act', { timeout: 15000 });
-        if (process.env.DSA_SHOTS)
-          await card.screenshot({ path: process.env.DSA_SHOTS + '/orbit.png' });
-        await expect(step).toHaveAttribute('aria-expanded', 'true', { timeout: 15000 });
-        expect(launches).toBe(0);
-        await expect(card.getByRole('button', { name: 'Preview Trash' })).toBeVisible();
-      } else {
-        await expect(step.locator('svg[viewBox="0 0 64 32"]')).toHaveCount(0);
-        await step.click();
-      }
+      const step = card.getByTestId('trash-review');
+      await expect(step).toHaveAttribute('aria-expanded', 'false');
+      expect(launches).toBe(0);
+      await step.click();
       const future = card.getByTestId('capacity.future');
       await expect(future).not.toHaveText('—', { timeout: 30000 });
       await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
@@ -118,7 +110,7 @@ test('default access avoids measuring protected Trash and unsupported hosts hide
   }
 });
 
-test('manual review pauses flight, measured changes reopen Trash, later persists', async ({
+test('manual review and confirmation, hide empty Trash and restore after measured changes', async ({
   browser,
 }) => {
   const ctx = await browser.newContext({ baseURL: d.base, storageState: d.storageState });
@@ -140,13 +132,7 @@ test('manual review pauses flight, measured changes reopen Trash, later persists
     });
     await page.goto('/#/overview');
     await waitScanIdle(page);
-    const step = page.getByTestId('guide-1');
-    const plane = step.locator('svg[viewBox="0 0 64 32"]').locator('..');
-    await expect(plane).toHaveAttribute('style', /rotate/);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(plane).toHaveCount(0);
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await expect(plane).toHaveAttribute('style', /rotate/);
+    const step = page.getByTestId('trash-review');
     await step.focus();
     await page.keyboard.press('Enter');
     const preview = page.getByRole('button', { name: 'Preview Trash' });
@@ -154,26 +140,19 @@ test('manual review pauses flight, measured changes reopen Trash, later persists
     await expect.poll(() => opened).toBe(1);
     await page.getByRole('button', { name: /Open Trash to empty/ }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    const angle = await plane.getAttribute('style');
-    await page.waitForTimeout(350);
-    expect(await plane.getAttribute('style')).toBe(angle);
     await page.keyboard.press('Escape');
     expect(opened).toBe(1);
     size = 0;
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await expect(step).toContainText('Trash is empty');
-    await expect(plane).toHaveCount(0);
+    await expect(step).toHaveCount(0);
     size = 2e9;
     await page.getByRole('button', { name: /Refresh free/ }).click();
     await expect(step).toContainText('2.0 GB');
+    await step.click();
     await expect(page.getByTestId('capacity.now')).toContainText('10.0 GB');
     await expect(page.getByTestId('capacity.future')).toContainText('12.0 GB');
     await expect(step).toHaveAttribute('aria-expanded', 'true');
-    await page.getByRole('button', { name: 'Hide hints' }).click();
-    await page.reload();
-    await expect(page.getByRole('button', { name: 'Enable hints' })).toBeVisible();
-    await expect(plane).toHaveCount(0);
-    await page.getByTestId('guide-2').click();
+    await page.getByTestId('kpi-reclaimable').click();
     await expect(page).toHaveURL(/explorer/);
   } finally {
     await ctx.close();

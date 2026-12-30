@@ -237,3 +237,19 @@ Follow-up to #143 (ee19eda). Local build, 469 tests and 11 targeted Chrome journ
 Guided cleanup uses the existing same-volume Trash measurement, candidate policy and Finder handoff. The 6-second orbit changes copy halfway through, then rests for 12 seconds. User interaction suspends it. The details disclosure never invokes Finder by itself. Recheck on focus and after 3, 10 and 30 seconds following a requested handoff. Reduced motion and saved dismissal retain manual review.
 
 Local synthetic evidence includes the 469-test suite, 16 package checks, scan UX, candidate review and Trash browser scenarios. See docs/images/guided-145 for fixture views. No real Finder action, emptying or restart. The PR and issue record the final CI and release runs.
+
+### #147 · review/overview-147 → master · review only
+
+Replaces the animated guide. Inventory counts allocated file categories, separately from deduplicated eligible developer estimates. Existing global selection and Finder confirmation remain. The 90-day bucket is a modification hint only. The inventory cannot reliably split individual SDKs, package managers or Docker resources. No new scanners or cleanup privileges.
+
+Local evidence includes format, lint, types, 471 tests, 16 package checks and 33 focused browser cases with axe. The final fixture run also checks complete coverage without actions. See docs/images/overview-147 for the CLI dashboard before and after. Run pnpm build followed by pnpm exec playwright test overview147 --headed for an isolated review. No release or merge authorized.
+
+Follow-up review on PR #148 (2026-12-30): distinguish targeted/partial/in-progress scan coverage from a broad completed scope in Developer potential savings. A partial empty result is not a measured zero; a broad empty result refers only to scanned locations. The developer selection estimate and count are scoped to eligible developer opportunities; the global review action explicitly counts other selected items and opens the existing confirmation journey without executing it. No scanner, cleanup policy, package version or release changes.
+
+Linux fixture validation: 473 unit/integration/security tests, typecheck, lint, production build, 16 package checks and the focused Overview browser journey (1440px English and 390px Arabic, global mixed selection, targeted empty state and mobile review navigation) passed. Screenshots `after1440.png`, `after390.png`, `details1440.png` and `details390.png` were regenerated from the actual bundled dashboard, using disposable fixture files and Chromium 158 because the Playwright download was unavailable in this environment. The narrow details capture uses a taller viewport to show the entire panel above the fixed global selection bar. No real Finder, Trash or permanent deletion performed.
+
+The additional browser regression run passed 23 cases (actionable metrics, scanning, Trash and accessibility setup); the dark-theme axe audit revealed insufficient contrast in the existing shared navigation selection badge, so the badge now uses the existing accessible primary fill token (white text contrast 5.67:1 in dark, 4.76:1 in light). Rebuilt and reran the focused Overview journey successfully, recapturing the actual desktop/mobile screenshots after this fix.
+
+### 0.5.5 · #147 / #148
+
+Maintainer approved publication after review. Coverage and shared selection refinements affect presentation only. The mobile fixture previously returned on a hash change before the cleanup view mounted. It now verifies the Arabic cleanup heading and restored selection. The bundled fixture journey passed three consecutive runs in Chrome without screenshot timing or longer timeouts. Release evidence belongs on #148 and #147.

@@ -1,3 +1,4 @@
+import { openExplorer } from '../storageModel';
 import { useMemo } from 'react';
 import { storageAccounting, type ScanResult } from '@dsa/contracts';
 import { useStore } from '../store';
@@ -44,7 +45,7 @@ export function StorageCoverage({ scan, go }: { scan: ScanResult; go: (p: string
 
   return (
     <div
-      className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3 text-sm"
+      className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3 text-sm"
       style={{ borderColor: 'var(--hair)' }}
       data-testid="storage-coverage"
       data-coverage={a.coverage}
@@ -54,7 +55,14 @@ export function StorageCoverage({ scan, go }: { scan: ScanResult; go: (p: string
       </span>
       {!a.inventoried ? (
         <>
-          <span className="muted">{t('cov.quickOnly')}</span>
+          <button
+            className="linklike"
+            data-testid="kpi-discovered"
+            onClick={() => openExplorer(go, { scope: 'candidates' })}
+          >
+            {t('cov.quickOnly')} ·{' '}
+            <span className="t-figure !text-sm">{bytes(a.discoveredBytes)}</span>
+          </button>
           <button
             className="btn btn-sm btn-primary"
             disabled={Boolean(live)}
@@ -68,20 +76,25 @@ export function StorageCoverage({ scan, go }: { scan: ScanResult; go: (p: string
         </>
       ) : (
         <>
-          <span className="tabular" data-testid="coverage-discovered">
-            {a.usedBytes !== null && !hideDisk
-              ? t('cov.analyzedOf', {
-                  discovered: bytes(a.discoveredBytes),
-                  used: bytes(a.usedBytes),
-                })
-              : t('cov.analyzed', { discovered: bytes(a.discoveredBytes) })}
-            {ratio !== null && (
-              <span className="muted" data-testid="coverage-ratio">
-                {' '}
-                ({pct(ratio)}%)
-              </span>
-            )}
-          </span>
+          <button
+            className="linklike tabular"
+            data-testid="kpi-discovered"
+            onClick={() => openExplorer(go, { scope: 'all' })}
+          >
+            <span data-testid="coverage-discovered">
+              {t('kpi.analyzed')}{' '}
+              <span className="t-figure !text-sm">{bytes(a.discoveredBytes)}</span>
+              {a.usedBytes !== null && !hideDisk && (
+                <> {tr('kpi.ofCapacity', { total: bytes(a.usedBytes) })}</>
+              )}
+              {ratio !== null && (
+                <span className="muted" data-testid="coverage-ratio">
+                  {' '}
+                  ({pct(ratio)}%)
+                </span>
+              )}
+            </span>
+          </button>
           {partial && (
             <span
               className="chip text-xs"
@@ -92,16 +105,6 @@ export function StorageCoverage({ scan, go }: { scan: ScanResult; go: (p: string
               <Icon name="info" size={12} />
               {t('cov.partial')}
             </span>
-          )}
-          {a.coverage === 'low' && kind !== 'disk' && (
-            <button
-              className="linklike"
-              disabled={Boolean(live)}
-              onClick={() => rescan('disk')}
-              data-testid="coverage-low"
-            >
-              {t('cov.lowDeep')}
-            </button>
           )}
           {details}
           {session?.platform === 'darwin' && (

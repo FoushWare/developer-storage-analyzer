@@ -203,8 +203,10 @@ On macOS, **Open Trash** lets you review moved items in Finder. Emptying the Tra
 
 Overview shows current available space separately from potential savings. Open Trash to review files in Finder. Empty it manually only after checking everything inside. Refresh the card after restoring or emptying items, then rescan to refresh the storage map. The estimate excludes future cleanup and shared hard links. Missing or incomplete readings leave the projection unavailable.
 
-### Guided cleanup
+### Developer storage and potential savings
 
-You can start with either numbered step. The amber figure still occupies disk space. Expand it to compare the estimated capacity after emptying with the green reading. Preview Trash opens Finder on macOS. Only empty Trash yourself after checking all its contents. Return to the dashboard to remeasure, or use Refresh free space and Trash. The change shown compares readings from this visit and includes unrelated disk activity.
+The left panel counts allocated bytes from inventory categories once. Counts refer to files. A targeted scan may not have a file inventory. Use the category links to inspect specific paths.
 
-The blue figure opens eligible items outside Trash. Moving an item to Trash can increase the amber figure while leaving free space unchanged. Hide hints stops the flight until you enable hints again. System reduced motion keeps the controls static.
+The right panel counts eligible developer candidates only. The 90-day label describes the project's last recorded modification and never changes eligibility. Expand a group to read regeneration instructions, inspect an item or change its selection. The coverage message distinguishes targeted, partial and in-progress scans; an empty result does not imply that unscanned locations are clean. Developer selected counts only eligible developer opportunities. The separate scope summary states how many other items are selected. **Review all selected (all categories)** opens the shared selection, including any other categories selected elsewhere, without executing cleanup.
+
+Smart actions depend on scan coverage, eligible opportunities and measured Trash. Preview opens Finder on macOS. Emptying remains manual. Refresh on return to compare measured space with the estimate.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Candidate, History, ScanResult } from '@dsa/contracts';
 import { computeTotals, reconcileScanAfterCleanup } from '@dsa/core';
-import { savingsSummary } from '@dsa/contracts/selection';
+import { reclaimableTotal, savingsSummary } from '@dsa/contracts/selection';
 import {
   afterEmptying,
   cleanupMetrics,
@@ -174,4 +174,86 @@ it('keeps a Trash move distinct from measured recovery and from remaining candid
   expect(after.totals.reclaimableBytes).toBe(3e9);
   expect(afterEmptying(disk, { status: 'measured', reclaimable: 5e9 })).toBe(15e9);
   expect(disk.freeBytes).toBe(10e9);
+});
+
+import {
+  developerCoverage,
+  developerGroups,
+  developerSelection,
+} from '../../apps/dashboard/src/developerModel.ts';
+it('limits developer opportunities to classified eligible, disjoint items even in partial scans', () => {
+  const s = scan([
+    cand('/npm', 30, { category: 'package-cache' }),
+    cand('/npm/nested', 10),
+    cand('/pnpm', null, { category: 'package-cache' }),
+    cand('/browser', 12, { category: 'browser-caches' }),
+    cand('/personal', 20, { personalData: true }),
+    cand('/db', 10, { eligible: false }),
+    cand('/source', 10, { risk: 'protected' }),
+    cand('/app', 30, { category: 'app-leftovers' }),
+    cand('/vol', 20, { category: 'docker', resourceId: 'docker:volumes' }),
+  ]);
+  s.partial = true;
+  const { items, groups } = developerGroups(s);
+  expect(items.map((c) => c.path)).toEqual(['/npm', '/pnpm']);
+  expect(groups.get('packages')).toHaveLength(2);
+  expect(developerGroups(scan([])).items).toEqual([]);
+});
+it('keeps project age separate from risk and includes only supported Docker candidates', () => {
+  const project = { id: 'old', root: '/old', name: 'old' };
+  const s = scan([
+    cand('/old/node_modules', 42, { project, risk: 'medium' }),
+    cand('/new/node_modules', 12, { project: { ...project, id: 'new' } }),
+    cand('/docker', 99, { category: 'docker', resourceId: 'docker:build-cache' }),
+  ]);
+  s.finishedAt = '2026-12-30T00:00:00Z';
+  s.projects = [
+    { ...project, lastModifiedAt: '2026-01-01T00:00:00Z' } as ScanResult['projects'][number],
+  ];
+  const { groups } = developerGroups(s);
+  expect(groups.get('older')?.[0]?.risk).toBe('medium');
+  expect(groups.get('deps')).toHaveLength(1);
+  expect(groups.get('docker')).toHaveLength(1);
+});
+
+it('distinguishes targeted, incomplete and broad developer coverage', () => {
+  const s = scan([]);
+  expect(developerCoverage(s)).toBe('targeted');
+  const inventory = {
+    complete: true,
+    roots: [],
+    totals: { allocatedBytes: 90, logicalBytes: 90, files: 1 },
+    categories: {},
+    unscanned: [],
+    unscannedCount: {},
+  } as unknown as NonNullable<ScanResult['inventory']>;
+  const broad = {
+    ...s,
+    inventory,
+    disk: { totalBytes: 100, usedBytes: 95, freeBytes: 5, mount: '/' },
+  };
+  expect(developerCoverage(broad)).toBe('broad');
+  expect(developerCoverage({ ...broad, partial: true })).toBe('partial');
+  expect(developerCoverage({ ...broad, status: 'cancelled' })).toBe('partial');
+  expect(developerCoverage({ ...broad, mode: 'media' })).toBe('targeted');
+  expect(developerCoverage({ ...broad, disk: null })).toBe('partial');
+  expect(developerCoverage({ ...broad, inventory: { ...inventory, complete: false } })).toBe(
+    'partial',
+  );
+  expect(
+    developerCoverage({
+      ...broad,
+      inventory: { ...inventory, unscannedCount: { 'permission-denied': 1 } },
+    }),
+  ).toBe('partial');
+});
+
+it('counts developer and other selections without modifying the shared selection', () => {
+  const { eligible } = developerGroups(scan(items));
+  const selection = new Set([items[0]!.id, items[1]!.id, items[7]!.id, items[8]!.id]);
+  const { selected, otherCount } = developerSelection(eligible, selection);
+  expect(selected.map((c) => c.id)).toEqual([items[0]!.id, items[1]!.id]);
+  expect(otherCount).toBe(2);
+  expect(reclaimableTotal(selected).bytes).toBe(1000);
+  expect(selection.size).toBe(4);
 });

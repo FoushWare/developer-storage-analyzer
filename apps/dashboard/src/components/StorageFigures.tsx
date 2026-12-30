@@ -1,4 +1,4 @@
-import { outermostOnly, savingsSummary } from '@dsa/contracts/selection';
+import { outermostOnly } from '@dsa/contracts/selection';
 import { cleanupMetrics, openExplorer } from '../storageModel';
 import { storageAccounting, type ScanResult, type StorageGroup } from '@dsa/contracts';
 import type { MessageKey } from '../i18n';
@@ -7,8 +7,9 @@ import { useStore } from '../store';
 import { ago, bytes } from '../format';
 import { useT } from '../i18n';
 import { Icon } from './Icon';
-import { Kpi } from './ui';
+
 import { measuredLabel } from './Recovery';
+import { openScanReport } from './ScanStatus';
 import { StorageCoverage } from './StorageCoverage';
 
 /**
@@ -49,7 +50,7 @@ export function StorageFigures({ scan, go }: { scan: ScanResult; go: (p: string)
   const unresolved = d ? Math.max(0, left) : 0;
 
   return (
-    <section aria-labelledby="figures-h" data-testid="storage-figures" className="card p-4 md:p-5">
+    <section aria-labelledby="figures-h" data-testid="storage-figures" className="card p-3">
       <div className="flex flex-wrap items-center gap-4">
         <span
           className="grid h-12 w-12 shrink-0 place-items-center rounded-xl"
@@ -74,22 +75,12 @@ export function StorageFigures({ scan, go }: { scan: ScanResult; go: (p: string)
                 : t('overview.unavailable')}
           </p>
         </div>
-        {usedPct !== null && (
+        {d && (
           <div className="text-end">
-            <div
-              className="tabular text-3xl font-bold leading-none"
-              style={{
-                color:
-                  usedPct >= 90
-                    ? 'var(--critical-ink)'
-                    : usedPct >= 75
-                      ? 'var(--warning-ink)'
-                      : 'var(--ink)',
-              }}
-            >
-              {usedPct}%
-            </div>
-            <div className="muted mt-1 text-xs">{t('figures.diskUsed')}</div>
+            <strong className="t-figure text-xl" style={{ color: 'var(--good-ink)' }}>
+              {bytes(d.freeBytes)}
+            </strong>
+            <p className="muted text-xs">{t('overview.available')}</p>
           </div>
         )}
       </div>
@@ -97,7 +88,7 @@ export function StorageFigures({ scan, go }: { scan: ScanResult; go: (p: string)
       {d && groups && (
         <>
           <div
-            className="meter mt-4"
+            className="meter mt-2"
             style={{ height: 14 }}
             role="img"
             aria-label={[
@@ -120,18 +111,20 @@ export function StorageFigures({ scan, go }: { scan: ScanResult; go: (p: string)
             {shown.map((g) => (
               <Key key={g.id} color={g.color} label={t(g.key, { size: bytes(g.size) })} />
             ))}
-            <Key unanalysed label={t('figures.keyUnresolved', { size: bytes(unresolved) })} />
-            <Key
-              color="var(--surface-3)"
-              label={t('figures.keyFree', { size: bytes(d.freeBytes) })}
-            />
+            {unresolved > 0 && (
+              <li>
+                <button className="linklike underline" onClick={() => openScanReport(go)}>
+                  {t('figures.keyUnresolved', { size: bytes(unresolved) })}
+                </button>
+              </li>
+            )}
           </ul>
         </>
       )}
       {d && !groups && (
         <>
           <div
-            className="meter mt-4"
+            className="meter mt-2"
             style={{ height: 14 }}
             role="img"
             aria-label={t('figures.barAria', {
@@ -166,10 +159,6 @@ export function StorageFigures({ scan, go }: { scan: ScanResult; go: (p: string)
               label={t('figures.keyPersonal', { size: bytes(personal) })}
             />
             <Key unanalysed label={t('figures.keyOther', { size: bytes(other) })} />
-            <Key
-              color="var(--surface-3)"
-              label={t('figures.keyFree', { size: bytes(d.freeBytes) })}
-            />
           </ul>
         </>
       )}
@@ -186,69 +175,6 @@ export const GROUPS: Array<{ id: StorageGroup; key: MessageKey; color: string }>
   { id: 'system', key: 'figures.keySystem', color: 'var(--cat-6)' },
   { id: 'other', key: 'figures.keyOtherFiles', color: 'var(--cat-other)' },
 ];
-
-/**
- * Three figures under the disk card: what is free, what the scan analysed, and what could
- * be recovered (an estimate). Selected storage lives in the cleanup bar; measured recovered
- * storage in Cleanup and History; media and personal storage in the storage map.
- */
-export function StorageKpis({ scan, go }: { scan: ScanResult; go: (p: string) => void }) {
-  const { disk, session, recommended } = useStore();
-  const t = useT();
-  const d = !session?.presentation && disk ? disk : null;
-  const acct = useMemo(() => storageAccounting({ ...scan, disk: d ?? scan.disk }), [scan, d]);
-  const items = outermostOnly(scan.candidates);
-  // Deep scans: everything measured (inventory); targeted scans: the items found.
-  const analysed = acct.inventoried
-    ? acct.discoveredBytes
-    : items.reduce((a, c) => a + (c.sizes.allocatedBytes ?? 0), 0);
-  const ratio = d ? acct.discoveryRatio : null;
-  // One rule for both figures: the recommended part is always inside potential savings.
-  const savings = savingsSummary(scan.candidates, (c) => recommended.has(c.id));
-  return (
-    <div className="grid gap-3 sm:grid-cols-3" data-testid="kpis">
-      <Kpi
-        icon="disk"
-        tone="good"
-        label={t('overview.available')}
-        value={d ? bytes(d.freeBytes) : '—'}
-        hint={d ? t('kpi.ofCapacity', { total: bytes(d.totalBytes) }) : undefined}
-        testId="kpi-available"
-      />
-      <Kpi
-        icon="layers"
-        label={t('kpi.analyzed')}
-        value={bytes(analysed)}
-        testId="kpi-discovered"
-        onClick={() => openExplorer(go, { scope: acct.inventoried ? 'all' : 'candidates' })}
-        actionLabel={t('kpi.analyzedOpen', { size: bytes(analysed) })}
-        hint={
-          ratio !== null
-            ? t('kpi.analyzedOfUsed', {
-                pct: ratio < 0.1 ? Math.round(ratio * 1000) / 10 : Math.round(ratio * 100),
-              })
-            : acct.inventoried
-              ? t('cov.files', { count: (acct.discoveredFiles ?? 0).toLocaleString() })
-              : t('kpi.analyzedQuick')
-        }
-      />
-      <Kpi
-        icon="sparkle"
-        tone="accent"
-        label={t('kpi.savings')}
-        value={bytes(savings.potential.bytes)}
-        hint={
-          savings.recommended.bytes > 0
-            ? t('kpi.savingsHint', { size: bytes(savings.recommended.bytes) })
-            : t('kpi.savingsEstimate')
-        }
-        testId="kpi-reclaimable"
-        onClick={() => openExplorer(go, { scope: 'candidates', opportunities: true })}
-        actionLabel={t('kpi.savingsOpen', { size: bytes(savings.potential.bytes) })}
-      />
-    </div>
-  );
-}
 
 function Key({
   color,

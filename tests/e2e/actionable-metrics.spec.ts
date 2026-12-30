@@ -252,11 +252,7 @@ test('figures fit from 1440 px down to 768 px, in English and Arabic', async ({ 
 
 test('review measured storage and configure project and media scans', async ({ browser }) => {
   const page = await open(browser);
-  await page
-    .getByTestId('storage-review')
-    .locator('button[data-testid^="inspect-"]')
-    .first()
-    .click();
+  await page.getByTestId('dev-usage').locator('button[data-testid^="inspect-"]').first().click();
   await expect(page.getByTestId('sb-scope-all')).toHaveAttribute('aria-selected', 'true');
   for (const mode of ['developer', 'media']) {
     await page.goto('/#/overview');
