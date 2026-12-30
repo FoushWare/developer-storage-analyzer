@@ -255,14 +255,22 @@ export function Modal({
   );
 }
 
-export function ProgressBar({ indeterminate, value }: { indeterminate?: boolean; value?: number }) {
+export function ProgressBar({
+  indeterminate,
+  value,
+  label,
+}: {
+  indeterminate?: boolean;
+  value?: number;
+  label?: string;
+}) {
   const t = useT();
   return (
     <div
       className="relative h-2 w-full overflow-hidden rounded-full"
       style={{ background: 'var(--surface-2)' }}
       role="progressbar"
-      aria-label={t('scan.progress')}
+      aria-label={label ?? t('scan.progress')}
       aria-valuemin={indeterminate ? undefined : 0}
       aria-valuemax={indeterminate ? undefined : 100}
       aria-valuenow={indeterminate ? undefined : value}

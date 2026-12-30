@@ -18,6 +18,7 @@
  */
 import {
   CATEGORY_GROUP,
+  PROJECT_HINTS,
   CATEGORY_POSTURE,
   scanIssues,
   storageAccounting,
@@ -350,13 +351,13 @@ export function suggestedProjects(
     normalize(home && /^~(\/|$)/.test(root) ? home + root.slice(1) : root),
   );
   const projects = new Set<string>();
-  const markers = new Set(['node_modules', '.venv', '.gradle', '.next']);
+
   for (const { path } of [...directories].sort((a, b) => b.allocatedBytes - a.allocatedBytes)) {
     const parts = normalize(path).split('/');
     const marker = parts.pop();
     if (
       !marker ||
-      !markers.has(marker) ||
+      !PROJECT_HINTS.has(marker) ||
       parts.length < 3 ||
       parts.some(
         (p) => p.startsWith('.') || p === 'node_modules' || p === 'Library' || p.endsWith('.app'),

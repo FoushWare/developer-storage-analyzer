@@ -150,7 +150,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const { app } = opts;
   const runner = opts.runner ?? createCommandRunner();
   const launchTokens = new Set<string>();
-  const sessions = new Map<string, { csrf: string; createdAt: number }>();
+  const sessions = new Map<string, { csrf: string; createdAt: number; afterUntil?: number }>();
   const sseClients = new Set<ServerResponse>();
   const limiter = new RateLimiter(600, 10_000);
   let port = opts.port;
@@ -329,15 +329,25 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       }
       case 'POST /api/plans':
         return send(res, 201, await app.createPlan(parse(PlanRequest, await readJson(req))));
+      case 'POST /api/after-cleanup': {
+        const { action } = parse(
+          z.object({ action: z.enum(['trash', 'restart']) }).strict(),
+          await readJson(req),
+        );
+        if (!session.afterUntil || session.afterUntil < Date.now())
+          return fail(res, 409, 'unavailable', 'No recent cleanup');
+        const opened = await app.afterCleanup(action);
+        if (opened && action === 'restart') delete session.afterUntil;
+        return send(res, 200, { opened });
+      }
       case 'POST /api/executions': {
         const approval = parse(Approval, await readJson(req));
         executionController = new AbortController();
         try {
-          return send(
-            res,
-            200,
-            await app.executePlan(approval, { signal: executionController.signal }),
-          );
+          const report = await app.executePlan(approval, { signal: executionController.signal });
+          if (!approval.dryRun && report.results.some((r) => r.status === 'succeeded'))
+            session.afterUntil = Date.now() + 600000;
+          return send(res, 200, report);
         } finally {
           executionController = null;
         }
@@ -391,8 +401,12 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
           200,
           await app.planAppRemoval(parse(AppRemovalRequest, await readJson(req))),
         );
-      case 'POST /api/applications/remove':
-        return send(res, 200, await app.removeApps(parse(AppRemovalApproval, await readJson(req))));
+      case 'POST /api/applications/remove': {
+        const report = await app.removeApps(parse(AppRemovalApproval, await readJson(req)));
+        if (report.results.some((r) => r.status === 'moved-to-trash'))
+          session.afterUntil = Date.now() + 600000;
+        return send(res, 200, report);
+      }
       case 'POST /api/duplicates':
         return send(
           res,

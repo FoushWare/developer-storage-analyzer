@@ -1,3 +1,4 @@
+import { ProjectSavings } from '../components/ProjectSavings';
 import { useMemo, useState } from 'react';
 import type { Candidate } from '@dsa/contracts';
 import { outermostOnly, reclaimableTotal, savingsSummary } from '@dsa/contracts/selection';
@@ -63,6 +64,7 @@ export function SavingsBreakdown({
   const pct = (b: number) => (total > 0 ? Math.max(b > 0 ? 1 : 0, (b / total) * 100) : 0);
   return (
     <section className="card flex flex-col gap-3 p-4" data-testid="savings-breakdown">
+      {go && <ProjectSavings go={go} />}
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="t-section">{t('savings.title')}</h2>
         <span className="text-sm">

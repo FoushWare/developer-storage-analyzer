@@ -1,23 +1,42 @@
+import { useEffect, useState } from 'react';
 import { Modal } from './ui';
-import { Icon } from './Icon';
 import { useT } from '../i18n';
+import { useStore } from '../store';
+import { bytes } from '../format';
+import { api } from '../api';
 
-/**
- * Shown once after a cleanup that changed something: the system and other apps can keep
- * showing the old free space until the computer restarts. Nothing is restarted for the
- * user; the dialog only says so.
- */
 export function RestartNotice({
   open,
   onClose,
   movedToTrash,
+  trashBytes,
 }: {
   open: boolean;
   onClose: () => void;
-  /** Something went to the Trash: that space is only freed once the Trash is emptied. */
   movedToTrash: boolean;
+  trashBytes?: number;
 }) {
   const t = useT();
+  const { session } = useStore();
+  const mac = session?.platform === 'darwin';
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [open]);
+  const launch = async (action: 'trash' | 'restart') => {
+    if (action === 'restart' && !window.confirm(t('after.confirm'))) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const r = await api.afterCleanup(action);
+      setFailed(!r.opened);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <Modal
       open={open}
@@ -25,24 +44,33 @@ export function RestartNotice({
       title={t('restart.title')}
       testId="restart-notice"
       footer={
-        <button className="btn btn-primary" onClick={onClose} autoFocus>
-          {t('restart.ok')}
-        </button>
+        <>
+          {mac && (
+            <button className="btn" disabled={busy} onClick={() => launch('restart')}>
+              {t('after.restart')}
+            </button>
+          )}
+          <button className="btn" onClick={onClose} autoFocus>
+            {t('restart.ok')}
+          </button>
+          {mac && movedToTrash && (
+            <button className="btn btn-primary" disabled={busy} onClick={() => launch('trash')}>
+              {t('after.open')}
+            </button>
+          )}
+        </>
       }
     >
-      <div className="flex gap-3">
-        <span
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full"
-          style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-          aria-hidden="true"
-        >
-          <Icon name="refresh" size={20} />
-        </span>
-        <div className="flex flex-col gap-2">
-          <p>{t('restart.body')}</p>
-          {movedToTrash && <p className="muted">{t('restart.trash')}</p>}
+      {movedToTrash && (
+        <div className="mb-3">
+          <strong>
+            {trashBytes ? t('after.amount', { size: bytes(trashBytes) }) : t('after.moved')}
+          </strong>
+          <p>{t('restart.trash')}</p>
         </div>
-      </div>
+      )}
+      <p className="muted text-sm">{t('restart.body')}</p>
+      {failed && <p role="alert">{t('after.failed')}</p>}
     </Modal>
   );
 }

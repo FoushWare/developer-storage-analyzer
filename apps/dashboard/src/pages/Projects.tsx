@@ -16,7 +16,7 @@ export function Projects({ go }: { go: (p: string) => void }) {
   const { scan, selection, setSelection, live } = useStore();
   const [detail, setDetail] = useState<Candidate | null>(null);
   const [q, setQ] = useState('');
-  const [sort, setSort] = useState<'reclaimable' | 'name' | 'modified'>('reclaimable');
+  const [sort, setSort] = useState<'reclaimable' | 'name' | 'modified' | 'oldest'>('reclaimable');
   const [view, setViewState] = useState<'list' | 'grid'>(
     () => (localStorage.getItem('dsa-projects-view') as 'list' | 'grid') ?? 'list',
   );
@@ -37,9 +37,12 @@ export function Projects({ go }: { go: (p: string) => void }) {
     return list.sort((a, b) =>
       sort === 'name'
         ? a.name.localeCompare(b.name)
-        : sort === 'modified'
-          ? Date.parse(b.lastModifiedAt ?? '0') - Date.parse(a.lastModifiedAt ?? '0')
-          : b.reclaimableBytes - a.reclaimableBytes,
+        : sort === 'oldest'
+          ? (a.lastModifiedAt ? Date.parse(a.lastModifiedAt) : Infinity) -
+            (b.lastModifiedAt ? Date.parse(b.lastModifiedAt) : Infinity)
+          : sort === 'modified'
+            ? Date.parse(b.lastModifiedAt ?? '0') - Date.parse(a.lastModifiedAt ?? '0')
+            : b.reclaimableBytes - a.reclaimableBytes,
     );
   }, [scan, q, sort]);
   if (!scan && live)
@@ -88,6 +91,7 @@ export function Projects({ go }: { go: (p: string) => void }) {
         >
           <option value="reclaimable">{t('projects.sortReclaimable')}</option>
           <option value="name">{t('projects.sortName')}</option>
+          <option value="oldest">{t('after.oldest')}</option>
           <option value="modified">{t('projects.sortModified')}</option>
         </ToolbarSelect>
         <ViewToggle

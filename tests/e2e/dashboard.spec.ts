@@ -526,7 +526,7 @@ test('cleanup review, dry run, and safe fixture cleanup to Trash', async ({ page
   await expect(restart).toContainText('Restarting your computer is optional');
   await expect(restart).toContainText("doesn't free more space");
   await expect(restart).toContainText("Restarting doesn't empty it.");
-  await expect(restart.getByRole('button')).toHaveCount(2); // Got it + the dialog's close
+  await expect(restart.getByRole('button', { name: 'Open Trash' })).toBeVisible();
   await shot(page, 'restart-notice');
   await restart.getByRole('button', { name: 'Got it' }).click();
   await expect(restart).toBeHidden();

@@ -1,3 +1,4 @@
+import { ProjectSavings } from '../components/ProjectSavings';
 import { outermostOnly, savingsSummary } from '@dsa/contracts/selection';
 import { CATEGORY_GROUP, storageAccounting } from '@dsa/contracts';
 import { scatLabel } from '../components/StorageBrowser';
@@ -124,6 +125,7 @@ export function Overview({ go }: { go: (page: string) => void }) {
         {scan.inventory && (
           <section className="card flex flex-col gap-3 p-4" data-testid="storage-review">
             <h2 className="t-section">{t('opp.review')}</h2>
+            <ProjectSavings go={go} />
             <p className="muted text-sm">{t('opp.scope')}</p>
             <div className="flex flex-wrap gap-2">
               {storageAccounting(scan)

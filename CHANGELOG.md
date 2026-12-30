@@ -4,6 +4,11 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-30
+
+- Show cleanup progress and a shorter result notice with optional macOS Trash and restart dialog actions.
+- Show project savings, scan additional project folders on request and sort by oldest modification.
+
 ## [0.5.1] - 2026-12-30
 
 Scan Journey, Visual Explorer and Actionable Storage Metrics (milestone 12, #133–#138), targeting the npm `latest` dist-tag. This is the final planned feature release: the project now enters maintenance mode. It combines the 0.5.1-beta.1 and 0.5.1-beta.2 review candidates (never published; 0.5.1-beta.1 is listed below) and the restart notice from PR #139. No change to safety rules, risk levels, cleanup methods or permissions. Upgrading from 0.5.0 keeps settings, history and the data folder. Release notes: `docs/release/v0.5.1-notes.md`.

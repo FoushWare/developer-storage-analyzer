@@ -105,6 +105,8 @@ export const api = {
     }
   },
   createPlan: (req: PlanRequest) => request<CleanupPlan>('POST', '/api/plans', req),
+  afterCleanup: (action: 'trash' | 'restart') =>
+    request<{ opened: boolean }>('POST', '/api/after-cleanup', { action }),
   execute: (approval: Approval) => request<ExecutionReport>('POST', '/api/executions', approval),
   cancelExecution: () => request<{ cancelled: boolean }>('POST', '/api/executions/cancel', {}),
   applications: (refresh = false) =>

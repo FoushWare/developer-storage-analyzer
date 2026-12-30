@@ -10,7 +10,7 @@
  * Browsers without Web Locks or BroadcastChannel fall back to one stream per visible tab.
  */
 
-export type LiveEventType = 'hello' | 'scan' | 'scan-settled';
+export type LiveEventType = 'hello' | 'scan' | 'scan-settled' | 'cleanup';
 export interface LiveEvent {
   type: LiveEventType;
   data: unknown;
@@ -24,7 +24,7 @@ export interface EventsOptions {
 
 const LOCK = 'dsa-live-events';
 const CHANNEL = 'dsa-live-events';
-const TYPES: LiveEventType[] = ['hello', 'scan', 'scan-settled'];
+const TYPES: LiveEventType[] = ['hello', 'scan', 'scan-settled', 'cleanup'];
 
 /** Counts the event streams this page opened (read by the multi-tab tests). */
 function countStream(delta: number) {

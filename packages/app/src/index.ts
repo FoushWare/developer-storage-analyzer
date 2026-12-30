@@ -33,7 +33,7 @@ import {
   type StorageAccessStatus,
   type SettingsPatch,
 } from '@dsa/contracts';
-import { createPlan, executePlan, moveToTrash, PLAN_TTL_MS } from '@dsa/cleanup';
+import { openAftercare, createPlan, executePlan, moveToTrash, PLAN_TTL_MS } from '@dsa/cleanup';
 import {
   BrowseError,
   browseDirectory,
@@ -140,6 +140,17 @@ export class App {
   private launchScanId: string | null = null;
   private lastScan: ScanResult | null = null;
   private executing = false;
+  async afterCleanup(action: 'trash' | 'restart') {
+    if (
+      this.platform.platform !== 'darwin' ||
+      process.platform !== 'darwin' ||
+      this.platform.isolatedHome ||
+      this.active ||
+      this.executing
+    )
+      throw new AppError('unavailable', 'System action unavailable', 409);
+    return openAftercare(action, this.runner);
+  }
   private readonly now: () => Date;
   private readonly caskroomDirs: readonly string[];
   private inventory: ApplicationInventory | null = null;
