@@ -85,9 +85,6 @@ export function TrashCard({ go }: { go: (page: string) => void }) {
     ? savingsSummary(scan.candidates, (c) => recommended.has(c.id)).potential
     : null;
   const potential = estimate?.bytes ?? 0;
-  const estimateText = estimate?.unknown
-    ? (potential ? bytes(potential) + ' + ' : '') + t('common.unknown')
-    : bytes(potential);
   useEffect(() => {
     if (!pending) {
       show(false);
@@ -150,12 +147,21 @@ export function TrashCard({ go }: { go: (page: string) => void }) {
       {estimate && (potential > 0 || estimate.unknown > 0) && (
         <button
           className="btn btn-sm"
+          style={{ maxWidth: '100%', flexWrap: 'wrap', whiteSpace: 'normal', height: 'auto' }}
           data-testid="kpi-reclaimable"
           onClick={() => openExplorer(go, { scope: 'candidates', opportunities: true })}
         >
           <Icon name="sparkle" size={16} />
-          {ar ? 'كل الفئات' : 'All categories'} · {t('kpi.savings')} ·{' '}
-          <span className="t-figure !text-sm">{estimateText}</span>
+          <span>
+            {ar ? 'كل الفئات' : 'All categories'} · {t('kpi.savings')}
+          </span>
+          <span className="t-figure !text-sm">
+            {' '}
+            {potential ? bytes(potential) : t('common.unknown')}
+          </span>
+          {estimate.unknown > 0 && potential > 0 && (
+            <small>+ {t('selection.unknown', { count: estimate.unknown })}</small>
+          )}
         </button>
       )}
       {delta != null && delta !== 0 && (
