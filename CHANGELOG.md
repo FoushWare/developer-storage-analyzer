@@ -4,6 +4,11 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-30
+
+- Replace the guided sequence with independent Overview actions. Compare inventoried developer storage and eligible developer savings side by side.
+- Clarify incomplete scans and show how many items outside developer categories are included in global review.
+
 ## [0.5.4] - 2026-12-30
 
 - Guide Trash and candidate review independently with pausable hints, Finder preview and remeasurement on return.

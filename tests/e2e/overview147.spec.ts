@@ -53,8 +53,15 @@ test('overview groups in both directions', async ({ browser }) => {
       if (width === 390) {
         await savings.getByTestId('dev-review-global').click();
         await expect(page).toHaveURL(/#\/cleanup$/);
+        // Hash navigation can precede the lazy page mount. Wait for the actual
+        // review before returning so we don't toggle the previous disclosure shut.
+        await expect(savings).toHaveCount(0);
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'التنظيف', exact: true }),
+        ).toBeVisible();
         await page.goto('/#/overview');
         await savings.locator('summary').first().click();
+        await expect(item).toBeChecked();
       }
       if ((await item.isChecked()) !== checked) await item.click();
       if (width === 1440) {
