@@ -1,4 +1,4 @@
-import type { Candidate, ScanResult } from '@dsa/contracts';
+import { storageAccounting, type Candidate, type ScanResult } from '@dsa/contracts';
 import { isCleanupOpportunity, outermostOnly } from '@dsa/contracts/selection';
 
 // Explicit scanner categories only. Project age is a review hint, never a safety rule.
@@ -53,4 +53,23 @@ export function developerGroups(scan: Pick<ScanResult, 'projects' | 'candidates'
     groups.set(key, list);
   }
   return { items, groups, eligible };
+}
+
+/** Broad coverage still describes only scanned locations, not every byte on disk. */
+export function developerCoverage(scan: ScanResult): 'targeted' | 'partial' | 'broad' {
+  if (!scan.inventory || scan.mode === 'media' || scan.mode === 'developer') return 'targeted';
+  const accounting = storageAccounting(scan);
+  return scan.status === 'completed' &&
+    !scan.partial &&
+    scan.inventory.complete &&
+    accounting.notAnalysedTotal === 0 &&
+    accounting.coverage === 'broad'
+    ? 'broad'
+    : 'partial';
+}
+
+/** Selection is global; only eligible developer opportunities contribute to this estimate. */
+export function developerSelection(eligible: Candidate[], selection: ReadonlySet<string>) {
+  const selected = eligible.filter((c) => selection.has(c.id));
+  return { selected, otherCount: selection.size - selected.length };
 }

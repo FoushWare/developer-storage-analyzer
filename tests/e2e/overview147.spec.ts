@@ -42,30 +42,83 @@ test('overview groups in both directions', async ({ browser }) => {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
       ).toBeLessThanOrEqual(1);
-      await item.click();
-      if (process.env.OV_SHOT)
+      if (!(await item.isChecked())) await item.click();
+      await expect(savings.getByTestId('dev-review-global')).toBeVisible();
+      if (process.env.OV_SHOT) {
+        // A taller narrow viewport keeps the full panel above the fixed selection bar.
+        if (width === 390) await page.setViewportSize({ width, height: 1200 });
         await savings.screenshot({ path: 'docs/images/overview-147/details' + width + '.png' });
+        if (width === 390) await page.setViewportSize({ width, height: 900 });
+      }
+      if (width === 390) {
+        await savings.getByTestId('dev-review-global').click();
+        await expect(page).toHaveURL(/#\/cleanup$/);
+        await page.goto('/#/overview');
+        await savings.locator('summary').first().click();
+      }
+      if ((await item.isChecked()) !== checked) await item.click();
       if (width === 1440) {
         const disk = { totalBytes: 100e6, freeBytes: 98e6, usedBytes: 2e6, mount: '/' };
         await page.route('**/api/disk', (r) => r.fulfill({ json: disk }));
         await page.route('**/api/trash-snapshot', (r) =>
           r.fulfill({ json: { disk, trash: { status: 'measured', size: 0, reclaimable: 0 } } }),
         );
+        let empty = false;
+        let targeted = false;
         await page.route('**/api/scans/latest', async (r) => {
           const res = await r.fetch();
+          const scan = await res.json();
+          const dev = scan.candidates.find(
+            (c: { category: string; eligible: boolean }) => c.category === 'node' && c.eligible,
+          );
+          const other = {
+            ...dev,
+            id: 'other-scope-fixture',
+            category: 'browser-caches',
+            displayName: 'Other scope fixture',
+            path: '/fixture/other-cache',
+          };
           await r.fulfill({
             response: res,
             json: {
-              ...(await res.json()),
-              candidates: [],
+              ...scan,
+              candidates: empty ? [] : [dev, other],
               disk,
+              ...(targeted ? { inventory: null, mode: 'developer' } : {}),
               partial: false,
               status: 'completed',
             },
           });
         });
         await page.reload();
-        await expect(savings).toContainText('No eligible developer items');
+        // Select both fixture items through the actual UI, never executing a plan.
+        await savings.locator('summary').first().click();
+        await savings.getByRole('checkbox').first().check();
+        await page.getByTestId('kpi-reclaimable').click();
+        const otherCategory = page.locator(
+          '[data-testid="savings-category"][data-category="browser-caches"]',
+        );
+        await otherCategory.getByTestId('savings-category-toggle').click();
+        await otherCategory.getByRole('checkbox', { name: /Other scope fixture/ }).check();
+        await page.goto('/#/overview');
+        await expect(savings.getByTestId('dev-selection-count')).toContainText(
+          'Developer opportunities selected: 1 · Other items selected: 1',
+        );
+        await expect(savings.getByTestId('dev-review-global')).toContainText('all categories');
+        await savings.getByTestId('dev-review-global').click();
+        await expect(page).toHaveURL(/#\/cleanup$/);
+        await expect(
+          page.getByRole('button', { name: 'Deselect Other scope fixture' }),
+        ).toBeVisible();
+        await page.goto('/#/overview');
+        empty = true;
+        targeted = true;
+        await page.reload();
+        await expect(savings.getByTestId('dev-empty')).toContainText('in scanned locations');
+        await expect(savings.getByTestId('dev-coverage')).toContainText('Targeted scan only');
+        targeted = false;
+        await page.reload();
+        await expect(savings.getByTestId('dev-empty')).toContainText('No eligible developer items');
         await expect(page.getByTestId('trash-card')).toHaveCount(0);
       }
       await ctx.close();

@@ -207,6 +207,6 @@ Overview shows current available space separately from potential savings. Open T
 
 The left panel counts allocated bytes from inventory categories once. Counts refer to files. A targeted scan may not have a file inventory. Use the category links to inspect specific paths.
 
-The right panel counts eligible developer candidates only. The 90-day label describes the project's last recorded modification and never changes eligibility. Expand a group to read regeneration instructions, inspect an item or change its selection. Review all selected opens the shared selection, including any other categories selected elsewhere.
+The right panel counts eligible developer candidates only. The 90-day label describes the project's last recorded modification and never changes eligibility. Expand a group to read regeneration instructions, inspect an item or change its selection. The coverage message distinguishes targeted, partial and in-progress scans; an empty result does not imply that unscanned locations are clean. Developer selected counts only eligible developer opportunities. The separate scope summary states how many other items are selected. **Review all selected (all categories)** opens the shared selection, including any other categories selected elsewhere, without executing cleanup.
 
 Smart actions depend on scan coverage, eligible opportunities and measured Trash. Preview opens Finder on macOS. Emptying remains manual. Refresh on return to compare measured space with the estimate.

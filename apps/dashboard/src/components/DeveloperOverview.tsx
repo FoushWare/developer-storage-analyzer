@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { CATEGORY_GROUP, storageAccounting, type ScanResult, type Candidate } from '@dsa/contracts';
 import { reclaimableTotal } from '@dsa/contracts/selection';
-import { developerGroups } from '../developerModel';
+import { developerCoverage, developerGroups, developerSelection } from '../developerModel';
 import { useStore } from '../store';
 import { useI18n } from '../i18n';
 import { bytes } from '../format';
@@ -10,6 +10,7 @@ import { scatLabel } from './StorageBrowser';
 import { RiskBadge } from './ui';
 import { CATEGORY_ICON } from './categoryIcons';
 import { Icon } from './Icon';
+import { openScanReport } from './ScanStatus';
 
 export function DeveloperOverview({
   scan,
@@ -20,7 +21,7 @@ export function DeveloperOverview({
   go: (page: string) => void;
   inspect: (c: Candidate) => void;
 }) {
-  const { selection, toggle } = useStore();
+  const { selection, toggle, disk, live } = useStore();
   const { t, dir } = useI18n();
   const panel = useRef<HTMLElement>(null);
   const ar = dir === 'rtl';
@@ -29,6 +30,8 @@ export function DeveloperOverview({
     .sort((a, b) => b.allocatedBytes - a.allocatedBytes);
   const total = rows.reduce((sum, r) => sum + r.allocatedBytes, 0);
   const { groups, items, eligible } = developerGroups(scan);
+  const coverage = developerCoverage({ ...scan, disk: disk ?? scan.disk });
+  const { selected, otherCount } = developerSelection(eligible, selection);
   const estimate = (list: Candidate[]) => {
     const m = reclaimableTotal(list);
     return m.unknown
@@ -103,11 +106,38 @@ export function DeveloperOverview({
           {ar ? 'التوفير المحتمل للمطوّرين' : 'Developer potential savings'}
         </h2>
         <strong className="t-figure text-2xl" style={{ color: 'var(--good-ink)' }}>
-          {items.length ? estimate(items) : '—'}
+          {items.length ? estimate(items) : !live && coverage === 'broad' ? bytes(0) : '—'}
         </strong>
+        {(coverage !== 'broad' || live) && (
+          <div
+            className="muted flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
+            data-testid="dev-coverage"
+          >
+            <span>
+              {live
+                ? ar
+                  ? 'الفحص جارٍ. الأرقام من آخر فحص.'
+                  : 'Scan in progress. Figures are from the last scan.'
+                : coverage === 'targeted'
+                  ? ar
+                    ? 'الفحص محدود النطاق؛ قد توجد فرص أخرى.'
+                    : 'Targeted scan only; more opportunities may exist.'
+                  : ar
+                    ? 'التغطية جزئية؛ قد توجد فرص أخرى في المواقع غير المفحوصة.'
+                    : 'Partial coverage; unscanned locations may contain more opportunities.'}
+            </span>
+            {!live && (
+              <button className="linklike" onClick={() => openScanReport(go)}>
+                {t('cov.scanDetails')}
+              </button>
+            )}
+          </div>
+        )}
         {items.length === 0 ? (
-          <p className="muted text-sm">
-            {ar ? 'لم يُعثر على عناصر تطوير مؤهلة' : 'No eligible developer items found'}
+          <p className="muted text-sm" data-testid="dev-empty">
+            {ar
+              ? 'لم يُعثر على عناصر تطوير مؤهلة في المواقع التي تم فحصها.'
+              : 'No eligible developer items found in scanned locations.'}
           </p>
         ) : (
           <>
@@ -115,7 +145,7 @@ export function DeveloperOverview({
               {[
                 [ar ? 'مخاطر منخفضة' : 'Low risk', items.filter((c) => c.risk === 'low')],
                 [ar ? 'مراجعة يدوية' : 'Manual review', items.filter((c) => c.risk !== 'low')],
-                [t('metric.selected'), eligible.filter((c) => selection.has(c.id))],
+                [ar ? 'تطوير محدد' : 'Developer selected', selected],
               ].map(([label, list]) => (
                 <div className="panel-quiet min-w-0 break-words p-2" key={String(label)}>
                   <dt className="muted">{String(label)}</dt>
@@ -176,12 +206,28 @@ export function DeveloperOverview({
             >
               {ar ? 'عرض كل العناصر' : 'Show all items'}
             </button>
-            {selection.size > 0 && (
-              <button className="btn btn-primary" onClick={() => go('cleanup')}>
-                {ar ? 'مراجعة كل المحدد' : 'Review all selected'} ({selection.size})
-              </button>
-            )}
           </>
+        )}
+        {selection.size > 0 && (
+          <div
+            className="flex flex-wrap items-center gap-2 border-t pt-3"
+            style={{ borderColor: 'var(--hair)' }}
+            data-testid="dev-selection-scope"
+          >
+            <p className="muted w-full text-xs" data-testid="dev-selection-count">
+              {ar
+                ? `فرص تطوير محددة: ${selected.length} · عناصر أخرى محددة: ${otherCount}`
+                : `Developer opportunities selected: ${selected.length} · Other items selected: ${otherCount}`}
+            </p>
+            <button
+              className="btn btn-primary max-w-full whitespace-normal"
+              data-testid="dev-review-global"
+              onClick={() => go('cleanup')}
+            >
+              {ar ? 'مراجعة كل المحدد (كل الفئات)' : 'Review all selected (all categories)'} ·{' '}
+              {selection.size}
+            </button>
+          </div>
         )}
       </section>
     </div>
