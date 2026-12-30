@@ -219,3 +219,11 @@ Stability and release infrastructure. Cycles run in order; cycle 2 (`release:0.2
 On `fix/project-scan-coverage`, Overview links measured developer and media categories to Explorer and opens folder configuration. Inventory can suggest projects outside the configured roots from node_modules, .venv, .gradle and .next folders. Adding a folder requires an explicit choice. Cleanup eligibility and recommendations are unchanged.
 
 Local verification passed with 463 unit tests, 5 actionable metrics browser tests using Chrome, type checking, lint, build and 16 packaging checks.
+
+### Maintenance — cleanup feedback and project savings
+
+Branch `fix/cleanup-feedback-projects`. The cleanup dialog follows execution events for the approved plan. Finder and the macOS restart confirmation are explicit actions after a successful change. Isolated test homes cannot request system actions. The project subtotal uses the same eligible outermost items as Potential savings. Users can inspect additional project roots, run a Smart Scan with those roots and sort projects by oldest modification.
+
+Local validation uses synthetic project and cleanup fixtures and a fake system runner. Native restart and Trash actions were not executed.
+
+For 0.5.2, local lint, formatting, type checks, build, 464 tests and 16 package checks passed. Six focused Chrome journeys passed before the manifest bump. The release gate runs the complete browser suite.

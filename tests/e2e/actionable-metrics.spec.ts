@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { startDashboard, type Dashboard } from './launch-helper.ts';
 import { waitScanIdle } from './scan-helper.ts';
@@ -12,7 +14,16 @@ test.describe.configure({ mode: 'serial' });
 
 let d: Dashboard;
 test.beforeAll(async () => {
-  d = await startDashboard();
+  d = await startDashboard([], async ({ home }) => {
+    const project = path.join(home, 'Archive', 'extra-project');
+    await fs.mkdir(path.join(project, 'node_modules', 'pkg'), { recursive: true });
+    await fs.writeFile(path.join(project, 'package.json'), '{}');
+    await fs.writeFile(path.join(project, 'package-lock.json'), '{}');
+    await fs.writeFile(
+      path.join(project, 'node_modules', 'pkg', 'index.js'),
+      Buffer.alloc(3000000, 1),
+    );
+  });
 });
 test.afterAll(async () => d?.close());
 
@@ -145,11 +156,28 @@ test('journey: Overview → Potential savings → category → select → review
   await page.getByTestId('open-review').click();
   const review = page.getByTestId('cleanup-review');
   await expect(review.getByRole('radio', { name: /Move to Trash/ })).toBeChecked();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/executions', async (route) => {
+    await gate;
+    await route.continue();
+  });
   await review.getByTestId('review-confirm').click();
+  try {
+    await expect(review.getByRole('progressbar')).toBeVisible();
+  } finally {
+    release();
+  }
   // Optional restart note, dismissable; it never claims to free space or empty the Trash.
   const restart = page.getByRole('dialog', { name: 'Cleanup finished' });
   await expect(restart).toBeVisible();
   await expect(restart).toContainText('optional');
+  await expect(restart.getByRole('button', { name: 'Open Trash' })).toBeVisible();
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await restart.getByRole('button', { name: /Restart Mac/ }).click();
+  await expect(restart).toBeVisible();
   await restart.getByRole('button', { name: 'Got it' }).click();
   await expect(restart).toBeHidden();
   await expect(page.getByRole('heading', { name: /Result: completed/ })).toBeVisible();
@@ -224,5 +252,32 @@ test('review measured storage and configure project and media scans', async ({ b
     if (mode === 'developer')
       await expect(page.getByTestId('scan-project-locations')).toBeVisible();
   }
+  await page.context().close();
+});
+
+test('checks dependencies outside project roots and updates potential savings', async ({
+  browser,
+}) => {
+  const page = await open(browser);
+  const before = await figure(page, 'kpi-reclaimable');
+  const box = page.getByTestId('project-savings');
+  await box.locator('summary').click();
+  await expect(box).toContainText('extra-project');
+  const settled = page.waitForResponse(
+    (r) => r.url().includes('/api/scans') && r.request().method() === 'POST',
+  );
+  await box.getByRole('button', { name: 'Scan with these folders' }).click();
+  await settled;
+  await waitScanIdle(page);
+  await page.goto('/#/overview');
+  await expect(page.getByTestId('project-savings').locator('summary')).toHaveCount(0);
+  await expect.poll(() => figure(page, 'kpi-reclaimable')).not.toEqual(before);
+  await page.getByTestId('kpi-reclaimable').click();
+  await page
+    .getByTestId('project-savings')
+    .getByRole('button', { name: /included in potential savings/ })
+    .click();
+  await expect(page.getByTestId('project-list')).toContainText('extra-project');
+  await page.getByRole('combobox', { name: 'Sort by' }).selectOption('oldest');
   await page.context().close();
 });

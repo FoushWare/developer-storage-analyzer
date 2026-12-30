@@ -188,3 +188,13 @@ See [threat model](../security/threat-model.md) for details.
 ## Accessibility
 
 Light and dark themes, a skip link, keyboard-reachable navigation, labelled form controls, risk shown with icon and text (never colour alone), a table alternative for every chart, and reduced-motion support.
+
+## Checking older projects
+
+Open **Potential savings** and expand **Additional project folders to check** to inspect the suggested locations. **Scan with these folders** runs a new Smart Scan with up to 64 project roots in total. It does not save new defaults. Eligible dependencies and generated output appear in the new estimate. Open the project subtotal and sort by **Oldest modified first** to review individual projects. Modification dates alone cannot establish whether a project is still in use.
+
+## During and after cleanup
+
+The progress bar counts completed actions, including failures and skips. An animated bar means the dashboard is waiting for execution updates or the final report. **Stop after current action** allows the current operation to finish.
+
+On macOS, **Open Trash** lets you review moved items in Finder. Emptying the Trash is a separate manual action that also affects unrelated items in it. **Restart Mac…** asks for confirmation before requesting the system dialog. A restart is optional and does not empty the Trash.

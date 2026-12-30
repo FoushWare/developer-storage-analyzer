@@ -1181,3 +1181,11 @@ export const MeasureResult = z.object({
   unreadableEntries: z.number(),
 });
 export type MeasureResult = z.infer<typeof MeasureResult>;
+
+/** Folder names that can suggest a project root for an explicit scanner pass. */
+export const PROJECT_HINTS: ReadonlySet<string> = new Set([
+  'node_modules',
+  '.venv',
+  '.gradle',
+  '.next',
+]);

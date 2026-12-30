@@ -1,3 +1,4 @@
+import { PROJECT_HINTS } from '@dsa/contracts';
 import fs from 'node:fs/promises';
 import type { Dirent, Stats } from 'node:fs';
 import path from 'node:path';
@@ -365,7 +366,12 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
       here.incomplete ||= ch.incomplete;
       for (const [k, v] of ch.cats) here.cats.set(k, (here.cats.get(k) ?? 0) + v);
     }
-    if (here.allocatedBytes >= keepBytes || depth <= 1) {
+    // Retain project hints under the same global cap, even for small dependencies.
+    if (
+      here.allocatedBytes >= keepBytes ||
+      depth <= 1 ||
+      (here.allocatedBytes > 0 && PROJECT_HINTS.has(name))
+    ) {
       let top: StorageCategory | null = null;
       let best = -1;
       for (const [k, v] of here.cats)

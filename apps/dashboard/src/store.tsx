@@ -346,6 +346,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       url: `/api/events?csrf=${encodeURIComponent(api.csrf())}`,
       onResync: () => void resync(),
       onEvent: ({ type, data }) => {
+        if (type === 'cleanup') {
+          window.dispatchEvent(new CustomEvent('dsa-cleanup', { detail: data }));
+          return;
+        }
         if (type === 'hello') {
           const { activeScan } = data as {
             activeScan: { scanId: string; startedAt: string; events?: ScanEvent[] } | null;
