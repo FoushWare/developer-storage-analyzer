@@ -125,6 +125,10 @@ export function checkPathPolicy(
 export function createSafetyPolicy(opts: PolicyOptions): SafetyPolicy {
   return {
     recommend: recommendCandidates,
+    projectProtection(target, roots) {
+      const verdict = checkPathPolicy(target, opts, roots);
+      return verdict.ok ? null : verdict.reason;
+    },
     classify(raw: RawCandidate, ctx): SafetyDecision {
       const notes = [...(raw.safetyNotes ?? [])];
       let risk: RiskLevel = raw.proposedRisk;

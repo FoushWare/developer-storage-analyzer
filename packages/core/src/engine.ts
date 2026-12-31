@@ -477,6 +477,19 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
     }
   }
 
+  if (inventory?.checkouts?.length && opts.policy.projectProtection) {
+    const roots = new Set(inventory.checkouts.map((p) => p.root));
+    for (const c of candidates) {
+      if (!c.path || !c.eligible) continue;
+      const reason = opts.policy.projectProtection(c.path, roots);
+      if (reason) {
+        c.eligible = false;
+        c.risk = 'protected';
+        c.reason = reason;
+        c.cleanup.method = 'none';
+      }
+    }
+  }
   const verdicts = opts.policy.recommend?.(candidates);
   for (const c of candidates)
     c.recommendation = verdicts?.get(c.id) ?? {

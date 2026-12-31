@@ -78,15 +78,14 @@ export const api = {
     return s;
   },
   csrf: () => csrf,
-  checkout: (root: string, scanId: string, key?: string, confirm?: string) =>
+  inspectProject: (root: string, scanId: string) =>
     request<{
-      key?: string;
-      branches?: number;
-      stash?: boolean;
-      count?: number;
-      remote?: string | null;
-      moved: boolean;
-    }>('POST', '/api/checkout', { root, scanId, key, confirm }),
+      branches: number;
+      stash: boolean;
+      count: number;
+      backupVerified: false;
+      canMove: false;
+    }>('POST', '/api/projects/inspect', { root, scanId }),
   settings: () => request<Settings>('GET', '/api/settings'),
   saveSettings: (patch: SettingsPatch, opts: { confirmRoots?: boolean } = {}) =>
     request<Settings>('PUT', `/api/settings${opts.confirmRoots ? '?confirmRoots=1' : ''}`, patch),

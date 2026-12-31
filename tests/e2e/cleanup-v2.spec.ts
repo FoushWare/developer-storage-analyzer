@@ -45,12 +45,13 @@ for (const [lang, width] of [
         await dialog.getByRole('searchbox').fill('web-app');
         await dialog.getByRole('button', { name: 'Review project', exact: true }).first().click();
         await dialog
-          .getByRole('button', { name: /Remove local checkout/ })
+          .getByRole('button', { name: /Inspect local metadata/ })
           .first()
           .click();
         await expect(
           dialog.getByRole('button', { name: 'Move entire project to Trash' }),
-        ).toBeDisabled();
+        ).toHaveCount(0);
+        await expect(dialog.getByText(/Entries inspected/)).toBeVisible();
         await shot('project');
         await dialog.getByRole('searchbox').fill('');
         await dialog.getByLabel('Category', { exact: true }).selectOption('');

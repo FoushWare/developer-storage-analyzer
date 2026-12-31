@@ -209,7 +209,7 @@ export function CleanupExplorer({
         </div>
         {project && path && expanded.has('info:' + r.id) ? (
           <>
-            <CheckoutReview root={path} c={checkout} scan={scan} close={leave} />
+            <CheckoutReview root={path} c={checkout} scan={scan} />
             {generated.length > 0 && (
               <details>
                 <summary>{m('Clean generated files only', 'تنظيف الملفات المولدة فقط')}</summary>

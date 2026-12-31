@@ -62,6 +62,18 @@ describe('cleanup plans', () => {
     }).toThrow();
   });
 
+  it('refuses a generic target containing an inventory-only project', async () => {
+    const root = path.join(fx.projects, 'web-app', 'node_modules', 'nested');
+    scan.inventory = { checkouts: [{ root }] } as unknown as NonNullable<ScanResult['inventory']>;
+    const plan = await createPlan({
+      scan,
+      candidateIds: [id('web-app/node_modules')],
+      mode: 'trash',
+      policy: policyFor(fx),
+    });
+    expect(plan.actions).toHaveLength(0);
+    expect(plan.rejected).toHaveLength(1);
+  });
   it('rejects protected, unknown, duplicate and nested selections with reasons', async () => {
     const claude = id('Claude Code data');
     const plan = await createPlan({
@@ -129,6 +141,9 @@ describe('plan execution', () => {
     expect(await exists(path.join(fx.projects, 'web-app', 'src', 'main.ts'))).toBe(true);
     expect(report.caveats[0]).toMatch(/Trash/);
     expect(report.disk).not.toBeNull();
+    expect(report.disk!.measuredRecoveredBytes).toBe(
+      report.disk!.freeAfterBytes - report.disk!.freeBeforeBytes,
+    );
   });
 
   it('permanently deletes only with acknowledgement and leaves siblings intact', async () => {

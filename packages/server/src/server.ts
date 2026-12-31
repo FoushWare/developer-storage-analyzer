@@ -349,19 +349,12 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         const scan = await app.getLastScan();
         return scan ? send(res, 200, scan) : fail(res, 404, 'no-scan', 'No scan yet');
       }
-      case 'POST /api/checkout': {
+      case 'POST /api/projects/inspect': {
         const payload = parse(
-          z
-            .object({
-              root: z.string().min(1),
-              scanId: z.string(),
-              key: z.string().min(1).optional(),
-              confirm: z.string().optional(),
-            })
-            .strict(),
+          z.object({ root: z.string().min(1), scanId: z.string() }).strict(),
           await readJson(req),
         );
-        return send(res, 200, await app.checkout(session.csrf, payload));
+        return send(res, 200, await app.inspectProject(payload));
       }
       case 'POST /api/plans':
         return send(res, 201, await app.createPlan(parse(PlanRequest, await readJson(req))));

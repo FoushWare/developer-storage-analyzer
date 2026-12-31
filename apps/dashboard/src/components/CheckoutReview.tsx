@@ -10,33 +10,23 @@ export function CheckoutReview({
   root,
   scan,
   c,
-  close,
 }: {
   root: string;
   scan: ScanResult;
   c?: Checkout;
-  close: () => void;
 }) {
   const { dir } = useI18n(),
     dp = useDisplayPath(),
-    { rescan, session } = useStore();
+    { session } = useStore();
   const m = (a: string, b: string) => (dir === 'rtl' ? b : a);
-  const [result, set] = useState<Awaited<ReturnType<typeof api.checkout>>>();
+  const [result, set] = useState<Awaited<ReturnType<typeof api.inspectProject>>>();
   const [busy, wait] = useState(false),
-    [error, failed] = useState(false),
-    [text, type] = useState('');
-  const phrase = 'TRASH ' + root.split('/').pop();
-  async function run(key?: string) {
+    [error, failed] = useState(false);
+  async function run() {
     wait(true);
     failed(false);
     try {
-      const r = await api.checkout(root, scan.scanId, key, key ? text : undefined);
-      set(r);
-      type('');
-      if (r.moved) {
-        close();
-        await rescan('full');
-      }
+      set(await api.inspectProject(root, scan.scanId));
     } catch {
       set(undefined);
       failed(true);
@@ -63,8 +53,8 @@ export function CheckoutReview({
       </p>
       <p>
         {m(
-          'High risk · Trash keeps using space until emptied. Restore from Trash before emptying.',
-          'خطر مرتفع · تظل المساحة مستخدمة حتى إفراغ السلة. يمكنك الاستعادة قبل إفراغها.',
+          'Whole-project removal disabled. Local metadata cannot prove a complete backup.',
+          'نقل المشروع بالكامل معطّل لأن البيانات المحلية لا تثبت وجود نسخة احتياطية كاملة.',
         )}
       </p>
       <p>
@@ -75,18 +65,18 @@ export function CheckoutReview({
       </p>
       {c?.size != null && !session?.presentation && session?.cleanupSupported && (
         <button className="btn" disabled={busy} onClick={() => run()}>
-          {busy ? '…' : m('Remove local checkout · dry run', 'إزالة المشروع المحلي · محاكاة')}
+          {busy ? '…' : m('Inspect local metadata', 'فحص بيانات المشروع')}
         </button>
       )}
       {error && (
         <p role="alert">
           {m(
-            'Cannot verify or move this checkout. Rescan and check boundaries.',
-            'تعذر التحقق أو النقل. راجع حدود المشروع وأعد الفحص.',
+            'Cannot inspect this checkout. Rescan and check boundaries.',
+            'تعذر الفحص. راجع حدود المشروع وأعد الفحص.',
           )}
         </p>
       )}
-      {result?.key && (
+      {result && (
         <div className="space-y-2">
           <p>
             {c?.hasGit && (
@@ -97,29 +87,12 @@ export function CheckoutReview({
                   : m('Stash unknown', 'المخبأ غير مؤكد')}
               </span>
             )}
-            {result.count} · {result.remote ?? m('Remote unknown', 'المستودع البعيد غير معروف')}
+            {result.count} ·{' '}
+            {m(
+              'Entries inspected · synchronization unknown',
+              'عنصرًا تم فحصها · المزامنة غير مؤكدة',
+            )}
           </p>
-          <label className="block">
-            {m('Type to confirm', 'اكتب للتأكيد')} <bdi>{phrase}</bdi>
-            <input className="input" value={text} onChange={(e) => type(e.target.value)} />
-          </label>
-          <button
-            className="btn"
-            disabled={busy}
-            onClick={() => {
-              set(undefined);
-              type('');
-            }}
-          >
-            {m('Cancel', 'إلغاء')}
-          </button>
-          <button
-            className="btn btn-primary"
-            disabled={text !== phrase || busy}
-            onClick={() => run(result.key)}
-          >
-            {m('Move entire project to Trash', 'نقل المشروع بالكامل للسلة')}
-          </button>
         </div>
       )}
     </div>

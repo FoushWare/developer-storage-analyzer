@@ -4,6 +4,12 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
+- Explore storage across six categories and review candidates from the bottom bar even with an empty selection.
+- Show alternate homes, incomplete coverage, separate manual review sizes and measured recovery.
+- Find local project markers beyond configured artifact roots. Inspect metadata read-only. Whole-project removal is disabled because local evidence cannot verify a backup.
+
 ## [0.5.5] - 2026-12-30
 
 - Replace the guided sequence with independent Overview actions. Compare inventoried developer storage and eligible developer savings side by side.
