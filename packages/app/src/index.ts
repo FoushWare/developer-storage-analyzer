@@ -61,7 +61,14 @@ import {
   type PlatformAdapter,
   type ScannerRegistry,
 } from '@dsa/core';
-import { createSafetyPolicy, fingerprint, verifyAppRemoval, type PolicyOptions } from '@dsa/safety';
+import {
+  inspectCheckout,
+  verifyTarget,
+  createSafetyPolicy,
+  fingerprint,
+  verifyAppRemoval,
+  type PolicyOptions,
+} from '@dsa/safety';
 import {
   appIconPng,
   createDefaultRegistry,
@@ -691,6 +698,7 @@ export class App {
       launch?: { roots: string[]; media?: boolean; disk?: boolean };
     } = {},
   ): Promise<{ scanId: string; done: Promise<ScanResult> }> {
+    if (this.executing) throw new AppError('busy', 'Cleanup running', 409);
     if (this.active || this.starting)
       throw new AppError('scan-in-progress', 'A scan is already running', 409);
     this.starting = true;
@@ -941,6 +949,80 @@ export class App {
 
   // ------------------------------------------------------------ cleanup
 
+  private checkoutApproval?: {
+    session: string;
+    key: string;
+    digest: string;
+    expires: number;
+    root: string;
+    scanId: string;
+  };
+  async checkout(
+    session: string,
+    req: { root: string; scanId: string; key?: string; confirm?: string },
+  ) {
+    if (this.executing || this.active || this.starting)
+      throw new AppError('busy', 'Wait for scan or cleanup', 409);
+    this.executing = true;
+    try {
+      const scan = this.lastScan;
+      const c = scan?.inventory?.checkouts?.find((x) => x.root === req.root);
+      const old = this.checkoutApproval;
+      this.checkoutApproval = undefined;
+      if (
+        !scan ||
+        scan.scanId !== req.scanId ||
+        !c ||
+        scan.inventory?.checkouts?.some((x) => x.root !== c.root && isWithin(x.root, c.root))
+      )
+        throw new AppError('unsafe', 'Rescan or review nested projects', 409);
+      const s = await this.getSettings(),
+        policy = this.policyOptions(s, scan.roots);
+      const info = await inspectCheckout(c, policy, s.exclusions).catch(() => null);
+      if (!info) throw new AppError('unsafe', 'Cannot verify project safely', 409);
+      if (!req.key) {
+        const key = randomId('checkout');
+        this.checkoutApproval = {
+          session,
+          key,
+          digest: info.digest,
+          expires: Date.now() + 120000,
+          root: c.root,
+          scanId: req.scanId,
+        };
+        return {
+          key,
+          branches: info.branches,
+          stash: info.stash,
+          remote: info.remote,
+          count: info.count,
+          moved: false,
+        };
+      }
+      if (
+        !old ||
+        old.key !== req.key ||
+        old.session !== session ||
+        old.root !== c.root ||
+        old.scanId !== req.scanId ||
+        old.expires < Date.now() ||
+        old.digest !== info.digest ||
+        req.confirm !== 'TRASH ' + path.basename(c.root) ||
+        this.lastScan !== scan ||
+        !(await verifyTarget(c.root, info.identity, policy)).ok
+      )
+        throw new AppError('stale', 'Run preview again', 409);
+      const moved = await moveToTrash(c.root, this.platform.trashDir!, this.now());
+      if (!moved.ok) throw new AppError('failed', 'Could not move checkout to Trash', 409);
+      this.plans.clear();
+      this.lastScan = null;
+      await this.lastScanStore.delete();
+      return { moved: true };
+    } finally {
+      this.executing = false;
+    }
+  }
+
   async createPlan(req: PlanRequest): Promise<CleanupPlan> {
     const scan = await this.getLastScan();
     if (!scan || scan.scanId !== req.scanId)
@@ -979,6 +1061,7 @@ export class App {
       throw new AppError('scan-in-progress', 'Wait for the running scan to finish', 409);
     const scan = await this.getLastScan();
     const settings = await this.getSettings();
+    if (this.executing || scan !== this.lastScan) throw new AppError('busy', 'Review again', 409);
     this.executing = true;
     try {
       const report = await executePlan(plan, approval, {

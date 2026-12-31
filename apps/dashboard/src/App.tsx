@@ -257,6 +257,7 @@ export function App() {
   const [page, go] = usePage();
   const [targetRevision, retarget] = useState(0);
   const t = useT();
+  const { dir } = useI18n();
   const pageTitle = t(PAGES.find(([k]) => k === page)?.[1] ?? 'nav.overview');
   const [attempt, setAttempt] = useState(0);
   const retry = () => {
@@ -384,6 +385,16 @@ export function App() {
       </aside>
       <div className="content">
         <AppHeader page={page} />
+        {session.isolatedHome && (
+          <div
+            role="status"
+            className="bg-amber-100 px-3 py-1 text-center text-xs font-semibold text-amber-950"
+          >
+            {dir === 'rtl'
+              ? 'جلسة معزولة · النتائج تخص مجلدًا بديلًا ولا تمثل ملفات الجهاز'
+              : 'Isolated home · sample or alternate folder, not your actual home'}
+          </div>
+        )}
         <div className="content-scroll" ref={scroller}>
           <main id="main" tabIndex={-1} className="page outline-none">
             {session.supportLevel !== 'supported' && (

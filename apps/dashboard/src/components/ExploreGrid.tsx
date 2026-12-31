@@ -10,7 +10,7 @@ import {
 import { isCleanupOpportunity, outermostOnly } from '@dsa/contracts/selection';
 import { useI18n, type MessageKey } from '../i18n';
 import { bytes } from '../format';
-import { estimateText, storageGroup } from '../cleanupTree';
+import { manualScope, estimateText, storageGroup } from '../cleanupTree';
 import { openExplorer } from '../storageModel';
 import { Icon, type IconName } from './Icon';
 import { DeveloperOverview } from './DeveloperOverview';
@@ -31,6 +31,7 @@ export function ExploreGrid({
   const data = storageAccounting(scan);
   const opportunities = outermostOnly(scan.candidates.filter(isCleanupOpportunity));
   const developer = developerGroups(scan).items;
+  const scope = manualScope(scan);
   const cards: [StorageGroup, IconName, string, string][] = [
     ['developer', 'projects', 'Explore developer', 'استكشف التطوير'],
     ['media', 'media', 'Review media files', 'راجع الوسائط'],
@@ -80,6 +81,23 @@ export function ExploreGrid({
           );
         })}
       </div>
+      <button
+        className="card mt-3 flex w-full flex-wrap items-center justify-between gap-2 p-3 text-start text-sm"
+        onClick={() => window.dispatchEvent(new Event('dsa-review-projects'))}
+      >
+        <strong>
+          {ar
+            ? 'مراجعة يدوية · مساحة مستخدمة وقد تتداخل مع التوفير'
+            : 'Manual review · occupied space may overlap savings'}
+        </strong>
+        <span>
+          {ar ? 'مشاريع محلية' : 'Local projects'} · {bytes(scope.projects)}
+        </span>
+        <span>
+          {ar ? 'ملفات شخصية ووسائط' : 'Personal & media'} · {bytes(scope.personal)}
+        </span>
+        <span className="linklike">{ar ? 'مراجعة المشاريع' : 'Review projects'} →</span>
+      </button>
       {active && (
         <div className="mt-3">
           {active === 'developer' ? (

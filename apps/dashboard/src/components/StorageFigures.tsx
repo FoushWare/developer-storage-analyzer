@@ -6,7 +6,7 @@ import type { MessageKey } from '../i18n';
 import { useMemo } from 'react';
 import { useStore } from '../store';
 import { ago, bytes } from '../format';
-import { useT } from '../i18n';
+import { useI18n, useT } from '../i18n';
 import { Icon } from './Icon';
 
 import { measuredLabel } from './Recovery';
@@ -208,7 +208,13 @@ export function CleanupMetricsStrip({ scan, go }: { scan: ScanResult; go: (p: st
     () => cleanupMetrics(scan, recommended, selection, history),
     [scan, recommended, selection, history],
   );
+  const { dir } = useI18n();
   const rec = m.recovered;
+  const scoped = outermostOnly(scan.candidates.filter(isCleanupOpportunity));
+  const manual = scoped.filter((c) => c.eligible && !recommended.has(c.id));
+  const recTotal = reclaimableTotal(scoped.filter((c) => recommended.has(c.id)));
+  const manualTotal = reclaimableTotal(manual);
+
   const d = session?.presentation ? null : disk;
   const critical = d && d.totalBytes > 0 && d.usedBytes / d.totalBytes >= 0.9;
   const potential = reclaimableTotal(scan.candidates.filter(isCleanupOpportunity));
@@ -238,7 +244,10 @@ export function CleanupMetricsStrip({ scan, go }: { scan: ScanResult; go: (p: st
       value: amount(potential),
       hint: potential.unknown
         ? t('selection.unknown', { count: potential.unknown })
-        : t('kpi.savingsEstimate'),
+        : (dir === 'rtl' ? 'موصى به ' : 'Recommended ') +
+          amount(recTotal) +
+          (dir === 'rtl' ? ' · يدوي ' : ' · Manual ') +
+          amount(manualTotal),
       onClick: () => openExplorer(go, { scope: 'candidates', opportunities: true }),
     },
     {

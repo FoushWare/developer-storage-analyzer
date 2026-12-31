@@ -294,3 +294,33 @@ describe('storage accounting', () => {
     expect(a.notAnalysedTotal).toBe(1);
   });
 });
+
+it('reviews unconfigured local projects separately and rejects changed or replayed plans', async () => {
+  const root = path.join(fx.home, 'Studio/promo');
+  const scan = await (await app.startScan({ mode: 'full' })).done;
+  expect(scan.inventory?.checkouts?.find((x) => x.root === root)?.size).toBeGreaterThan(0);
+  const req = { root, scanId: scan.scanId };
+  const { key } = await app.checkout('local', req);
+  expect(key).toBeTruthy();
+  await write(path.join(root, 'unsaved.txt'), 'local');
+  const confirm = { ...req, key, confirm: 'TRASH promo' };
+  await expect(app.checkout('local', confirm)).rejects.toThrow();
+  await expect(app.checkout('local', confirm)).rejects.toThrow();
+  expect((await fs.lstat(root)).isDirectory()).toBe(true);
+  await expect(app.checkout('local', { ...req, root: fx.home })).rejects.toThrow();
+  const fresh = await app.checkout('local', req);
+  await expect(app.checkout('other', { ...confirm, key: fresh.key })).rejects.toThrow();
+});
+it('blocks linked Git worktrees and supports a verified fixture-only Trash move', async () => {
+  const root = path.join(fx.projects, 'web-app');
+  const scan = await (await app.startScan({ mode: 'full' })).done;
+  const req = { root, scanId: scan.scanId };
+  await fs.mkdir(path.join(root, '.git/worktrees'));
+  await expect(app.checkout('local', req)).rejects.toThrow();
+  await fs.rmdir(path.join(root, '.git/worktrees'));
+  const preview = await app.checkout('local', req);
+  expect(
+    (await app.checkout('local', { ...req, key: preview.key, confirm: 'TRASH web-app' })).moved,
+  ).toBe(true);
+  expect(await app.getLastScan()).toBeNull();
+});

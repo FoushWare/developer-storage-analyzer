@@ -265,3 +265,11 @@ Base 377af90 (#148, 0.5.5). Review only. No scanner, safety policy or release ch
 5. Local synthetic validation passed formatting, lint, type checking, 474 tests, production build, 16 package checks and 86 Playwright tests using installed Chrome, including multi-tab and accessibility. [Screenshots](images/overview-v2/) show English dark and Arabic light at desktop size plus Arabic mobile. Compared with the mockups, the app retains its toolbar, shows unmeasured space explicitly and uses stacked rows on narrow screens. No personal scan or real Finder cleanup tested.
 
 Next action is PR review and CI. No version bump or publication.
+
+### PR #149 correction · feature/overview-cleanup-v2
+
+- Confirmed the preview used an isolated home and app data with host disk capacity. CLI and dashboard now identify isolated homes. A separate read-only full scan confirmed the difference between scoped project traversal and broader inventory. No personal paths or reports included.
+- Inventory now retains checkout measurements from project markers. Review shows project and personal usage separately from the non-overlapping automatic and manual cleanup estimates. Added group selection limited to low-risk nonpersonal Trash candidates.
+- Dedicated checkout preview and session-bound, single-use typed confirmation. Metadata revalidation, conservative Git boundary checks, Trash only and rescan. Generic cleanup eligibility is unchanged. Working tree, ignored files and remote sync remain unverified. No live Git command or network probe.
+- Synthetic validation covered multi-GB overlap, incomplete measurements, stale and cross-session approvals, linked worktrees and fixture Trash. Local formatting, lint, types, 477 tests, production build and 16 package checks passed. Four focused browser scenarios passed after adding the mixed checkbox assertion. See [desktop and mobile captures](images/overview-v2/). CI on the PR is the final check for this revision.
+- Await review before any merge, version change or trusted release.

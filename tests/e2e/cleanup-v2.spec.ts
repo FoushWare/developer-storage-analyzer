@@ -3,6 +3,7 @@ import { startDashboard } from './launch-helper.ts';
 import { waitScanIdle } from './scan-helper.ts';
 for (const [lang, width] of [
   ['en', 1440],
+  ['en', 390],
   ['ar', 1440],
   ['ar', 390],
 ] as const) {
@@ -36,22 +37,59 @@ for (const [lang, width] of [
           });
       };
       await shot('overview');
+      if (lang === 'en' && width === 1440) {
+        await page.getByRole('button', { name: /Manual review · occupied/ }).click();
+        await expect(
+          dialog.getByRole('button', { name: 'Review project', exact: true }).first(),
+        ).toBeVisible();
+        await dialog.getByRole('searchbox').fill('web-app');
+        await dialog.getByRole('button', { name: 'Review project', exact: true }).first().click();
+        await dialog
+          .getByRole('button', { name: /Remove local checkout/ })
+          .first()
+          .click();
+        await expect(
+          dialog.getByRole('button', { name: 'Move entire project to Trash' }),
+        ).toBeDisabled();
+        await shot('project');
+        await dialog.getByRole('searchbox').fill('');
+        await dialog.getByLabel('Category', { exact: true }).selectOption('');
+        await dialog.locator('.ce-group').filter({ hasText: 'Local projects' }).click();
+        await page.keyboard.press('Escape');
+      }
       await open.click();
       const review = dialog.getByTestId('ce-review');
       await expect(review).toBeEnabled();
-      const packages = dialog.locator('.ce-group').first();
+      const packages = dialog
+        .locator('.ce-group')
+        .filter({ hasText: lang === 'ar' ? 'مديري الحزم' : 'Package manager' });
       await packages.click();
       await shot('review');
       expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
-      if (lang === 'ar') return;
+      if (lang === 'ar' || width === 390) return;
       await bar.getByRole('button', { name: 'Clear', exact: true }).click();
       await open.press('Enter');
       await expect(review).toBeDisabled();
       await expect(dialog.getByText(/Project dependencies \(/)).toBeVisible();
       await expect(dialog.getByText(/Media & personal files \(/)).toBeVisible();
-      const check = dialog.locator('input[type=checkbox]:enabled').first();
+      const bulk = dialog
+        .locator('section')
+        .filter({ has: page.locator('label').filter({ hasText: /Low [0-9]+\/([2-9]|\d{2,})/ }) })
+        .first();
+      const groupCheck = bulk.locator('label input').first();
+      await groupCheck.check();
+      await bulk.locator('.ce-group').click();
+      if (!(await bulk.locator('.ce-row input:checked').count()))
+        await bulk.locator('button.linklike[aria-expanded]').first().click();
+      await bulk.locator('.ce-row input:checked').first().uncheck();
+      await expect(groupCheck).toHaveJSProperty('indeterminate', true);
+      for (const nested of await bulk.locator('button.linklike[aria-expanded=true]').all())
+        await nested.click();
+      await bulk.locator('.ce-group').click();
+      await dialog.getByRole('button', { name: 'Clear', exact: true }).click();
+      const check = dialog.locator('.ce-row input[type=checkbox]:enabled').first();
       await check.check();
       await expect(review).toBeEnabled();
       await check.uncheck();

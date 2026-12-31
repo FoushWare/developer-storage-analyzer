@@ -1,5 +1,5 @@
 import { CleanupExplorer } from './CleanupExplorer';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { reclaimableTotal } from '@dsa/contracts/selection';
 import { useStore } from '../store';
 import { useDisplayPath } from '../privacy';
@@ -34,6 +34,16 @@ export function SelectionBar({ go }: { go: (page: string) => void }) {
     back(false);
     open(true);
   };
+  const [jump, requestProjects] = useState(0);
+  useEffect(() => {
+    function show() {
+      requestProjects((x) => x + 1);
+      open(true);
+      back(false);
+    }
+    window.addEventListener('dsa-review-projects', show);
+    return () => window.removeEventListener('dsa-review-projects', show);
+  }, []);
   const [listOpen, setListOpen] = useState(false);
   const t = useT();
   const dp = useDisplayPath();
@@ -132,6 +142,7 @@ export function SelectionBar({ go }: { go: (page: string) => void }) {
       </div>
 
       <CleanupExplorer
+        jump={jump}
         key={scan.scanId}
         scan={scan}
         open={explore}

@@ -1,3 +1,4 @@
+import { detectProject } from './projects.ts';
 import { PROJECT_HINTS } from '@dsa/contracts';
 import fs from 'node:fs/promises';
 import type { Dirent, Stats } from 'node:fs';
@@ -141,6 +142,7 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
   const cloudOnly = { files: 0, logicalBytes: 0 };
   const seenInodes = new Set<string>();
   const categories = new Map<StorageCategory, Acc>();
+  const checkouts: NonNullable<StorageInventory['checkouts']> = [];
   let folders: StorageInventory['directories'] = [];
   let files: StorageInventory['largestFiles'] = [];
   let fileFloor = 0;
@@ -366,6 +368,27 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
       here.incomplete ||= ch.incomplete;
       for (const [k, v] of ch.cats) here.cats.set(k, (here.cats.get(k) ?? 0) + v);
     }
+    // Reuse disjoint inventory counters even outside configured artifact scan roots.
+    if (
+      !/(^|[/\\])(node_modules|Library|vendor|Pods|venv|dist|build|target|\.[^/\\]+)([/\\]|$)/i.test(
+        dir,
+      ) &&
+      (names.has('.git') || detectProject(dir, names))
+    ) {
+      const st = await fs.lstat(dir).catch(() => null);
+      if (st?.isDirectory())
+        checkouts.push({
+          root: show(dir),
+          size: here.incomplete ? null : here.allocatedBytes,
+          git: here.cats.get('git') ?? 0,
+          dependencies: here.cats.get('dependencies') ?? 0,
+          build: here.cats.get('build-outputs') ?? 0,
+          modified: st.mtimeMs,
+          hasGit: names.has('.git'),
+          dev: st.dev,
+          ino: st.ino,
+        });
+    }
     // Retain project hints under the same global cap, even for small dependencies.
     if (
       here.allocatedBytes >= keepBytes ||
@@ -456,6 +479,7 @@ export async function buildInventory(opts: InventoryOptions): Promise<StorageInv
     categories: Object.fromEntries(
       [...categories].sort((a, b) => b[1].allocatedBytes - a[1].allocatedBytes),
     ),
+    checkouts: checkouts.sort((a, b) => a.root.localeCompare(b.root)),
     directories: folders,
     largestFiles: files,
     unscanned,

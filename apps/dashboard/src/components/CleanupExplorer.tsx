@@ -1,3 +1,4 @@
+import { CheckoutReview } from './CheckoutReview';
 import { developerCoverage } from '../developerModel';
 import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { type Candidate, type ScanResult, type BrowseResult, RISK_LEVELS } from '@dsa/contracts';
@@ -16,17 +17,20 @@ import { RiskBadge } from './ui';
 import { Icon } from './Icon';
 
 export function CleanupExplorer({
+  jump,
   scan,
   open,
   close,
   go,
 }: {
+  jump: number;
   scan: ScanResult;
   open: boolean;
   close: () => void;
   go: (p: string) => void;
 }) {
-  const { selection, excluded, toggle, selectNone, live, openReview, session } = useStore();
+  const { selection, setSelection, excluded, toggle, selectNone, live, openReview, session } =
+    useStore();
   const { t, dir } = useI18n(),
     dp = useDisplayPath();
   const ar = dir === 'rtl',
@@ -40,6 +44,16 @@ export function CleanupExplorer({
     [sort, order] = useState('size'),
     [tab, view] = useState(0);
   const [expanded, expand] = useState<Set<string>>(new Set());
+  useLayoutEffect(() => {
+    if (jump) {
+      category('projects');
+      view(0);
+      search('');
+      filter('');
+      expand((old) => new Set([...old, 'group:projects']));
+      scroll.current = 0;
+    }
+  }, [jump]);
   const [limit, more] = useState(80);
   const [detail, inspect] = useState<Candidate | null>(null);
   const [folders, load] = useState<Record<string, BrowseResult | null>>({});
@@ -113,6 +127,14 @@ export function CleanupExplorer({
       can = selectable(c),
       path = r.path;
     const folder = path && r.folder && !session?.presentation;
+    const checkout =
+      r.group === 'projects' && path && folder
+        ? scan.inventory?.checkouts?.find((x) => x.root === path)
+        : undefined;
+    const project = path && (checkout || scan.projects.some((x) => x.root === path));
+    const generated = project
+      ? rows.filter((x) => x.project === path && x.c && !x.c.personalData)
+      : [];
     const isOpen = expanded.has(r.id);
     const children = folders[r.id];
     const status = c
@@ -177,7 +199,7 @@ export function CleanupExplorer({
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs">
             <button className="linklike" onClick={() => (c ? inspect(c) : flip('info:' + r.id))}>
-              {m('Details', 'التفاصيل')}
+              {project ? m('Review project', 'مراجعة المشروع') : m('Details', 'التفاصيل')}
             </button>
             <button className="linklike" onClick={() => browse(r)}>
               {t('nav.explorer')}
@@ -185,10 +207,23 @@ export function CleanupExplorer({
             {path && <RevealButton compact path={path} name={name(r)} />}
           </div>
         </div>
-        {!c && expanded.has('info:' + r.id) && (
-          <p className="panel-quiet break-all p-3">
-            {dp(path)} · {status} · {r.size == null ? unknown : bytes(r.size)}
-          </p>
+        {project && path && expanded.has('info:' + r.id) ? (
+          <>
+            <CheckoutReview root={path} c={checkout} scan={scan} close={leave} />
+            {generated.length > 0 && (
+              <details>
+                <summary>{m('Clean generated files only', 'تنظيف الملفات المولدة فقط')}</summary>
+                {generated.map((x) => render(x, depth + 1))}
+              </details>
+            )}
+          </>
+        ) : (
+          !c &&
+          expanded.has('info:' + r.id) && (
+            <p className="panel-quiet break-all p-3">
+              {dp(path)} · {status} · {r.size == null ? unknown : bytes(r.size)}
+            </p>
+          )
         )}
         {folder && isOpen && (
           <div className="ps-2">
@@ -355,6 +390,16 @@ export function CleanupExplorer({
             const cs = list.flatMap((r) => (r.c && isCleanupOpportunity(r.c) ? [r.c] : []));
             const id = 'group:' + g;
             const active = expanded.has(id);
+            const bulk = list.filter(
+              (r) =>
+                r.c &&
+                selectable(r.c) &&
+                !r.c.personalData &&
+                r.c.risk === 'low' &&
+                r.c.cleanup.method === 'trash' &&
+                isCleanupOpportunity(r.c),
+            );
+            const checked = bulk.filter((r) => selection.has(r.id)).length;
             const projectMap = new Map<string, Row[]>();
             for (const r of list.slice(0, limit)) {
               const p = r.project ?? '';
@@ -363,18 +408,48 @@ export function CleanupExplorer({
             }
             return (
               <section key={g}>
-                <button className="ce-row ce-group" aria-expanded={active} onClick={() => flip(id)}>
-                  <span className="flex items-center gap-2">
-                    {active ? '▾' : '▸'} <Icon name="folder" size={17} />
-                    {groupName(g)} ({list.length})
-                  </span>
-                  <span>{cs.length ? estimate(cs) : '—'}</span>
-                  <small>
-                    {cs.length
-                      ? m('Potential', 'التوفير المحتمل')
-                      : m('Review only', 'للمراجعة فقط')}
-                  </small>
-                </button>
+                <div className="flex items-center gap-2">
+                  {bulk.length > 0 && (
+                    <label className="flex shrink-0 flex-col items-center text-xs">
+                      <input
+                        type="checkbox"
+                        aria-label={
+                          groupName(g) + ' · ' + m('Low risk Trash only', 'منخفض المخاطر للسلة فقط')
+                        }
+                        disabled={!!live || !session?.cleanupSupported}
+                        checked={checked === bulk.length}
+                        ref={(e) => {
+                          if (e) e.indeterminate = checked > 0 && checked < bulk.length;
+                        }}
+                        onChange={(e) => {
+                          const next = new Set(selection);
+                          for (const x of bulk) {
+                            if (e.target.checked) next.add(x.id);
+                            else next.delete(x.id);
+                          }
+                          setSelection(next);
+                        }}
+                      />
+                      {m('Low', 'منخفض')} {checked}/{bulk.length}
+                    </label>
+                  )}
+                  <button
+                    className="ce-row ce-group min-w-0"
+                    aria-expanded={active}
+                    onClick={() => flip(id)}
+                  >
+                    <span className="flex items-center gap-2">
+                      {active ? '▾' : '▸'} <Icon name="folder" size={17} />
+                      {groupName(g)} ({list.length})
+                    </span>
+                    <span>{cs.length ? estimate(cs) : '—'}</span>
+                    <small>
+                      {cs.length
+                        ? m('Potential', 'التوفير المحتمل')
+                        : m('Review only', 'للمراجعة فقط')}
+                    </small>
+                  </button>
+                </div>
                 {active && (
                   <>
                     {[...projectMap].map(([p, rs]) =>

@@ -114,7 +114,7 @@ const NEVER_DESCEND = new Set(['.git', '.hg', '.svn', 'node_modules', '.Trash', 
 export function detectProject(dir: string, names: ReadonlySet<string>): DetectedProject | null {
   const technologies = new Set<string>();
   for (const name of names) {
-    const marker = MARKERS[name];
+    const marker = Object.hasOwn(MARKERS, name) ? MARKERS[name] : undefined;
     if (marker) technologies.add(marker);
     else for (const [re, tech] of MARKER_PATTERNS) if (re.test(name)) technologies.add(tech);
   }

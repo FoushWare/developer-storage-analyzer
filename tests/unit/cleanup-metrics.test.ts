@@ -285,3 +285,20 @@ it('keeps inventory discoverable without inventing eligible targets', () => {
     ),
   ).toBe('100 + unknown');
 });
+
+import { manualScope } from '../../apps/dashboard/src/cleanupTree.ts';
+it('counts nested multi-GB projects and personal files only once and preserves unknowns', () => {
+  const s = scan([
+    cand('/demo/app/media.mov', 4e9, { personalData: true }),
+    cand('/demo/movie.mp4', 3e9, { personalData: true }),
+  ]);
+  s.inventory = {
+    checkouts: [
+      { root: '/demo/app', size: 24e9 },
+      { root: '/demo/app/sub', size: 8e9 },
+    ],
+  } as unknown as NonNullable<ScanResult['inventory']>;
+  expect(manualScope(s)).toEqual({ projects: 24e9, personal: 3e9 });
+  s.inventory.checkouts![0]!.size = null;
+  expect(manualScope(s).projects).toBeNull();
+});

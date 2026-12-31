@@ -5,9 +5,12 @@ import {
   type StorageGroup,
   type StorageCategory,
 } from '@dsa/contracts';
-import { reclaimableTotal } from '@dsa/contracts/selection';
+import { outermostOnly, reclaimableTotal } from '@dsa/contracts/selection';
 
 export const labels = {
+  projects: ['Local projects', 'المشاريع المحلية'],
+  git: ['Git repositories', 'مستودعات Git'],
+  ai: ['AI models', 'نماذج الذكاء الاصطناعي'],
   packages: ['Package manager caches', 'ذاكرة مديري الحزم'],
   deps: ['Project dependencies', 'اعتماديات المشاريع'],
   build: ['Build outputs', 'مخرجات البناء'],
@@ -35,6 +38,7 @@ export const selectable = (c?: Candidate) =>
   !!c && c.eligible && c.risk !== 'protected' && c.cleanup.method !== 'none';
 export function section(c: Candidate): Group {
   if (c.personalData || c.category === 'backups' || c.category === 'large-files') return 'media';
+  if (c.category === 'ai') return 'ai';
   if (c.category === 'docker') return 'docker';
   if (c.category === 'package-cache') return 'packages';
   if (c.artifactKind === 'dependencies' || c.category === 'node') return 'deps';
@@ -45,10 +49,13 @@ export function section(c: Candidate): Group {
   return 'tools';
 }
 export function inventoryGroup(k: StorageCategory): Group {
+  if (k === 'git') return 'git';
+  if (k === 'ai-models') return 'ai';
+  if (k === 'developer-projects') return 'projects';
   const g = CATEGORY_GROUP[k];
   if (g === 'personal') return 'media';
   if (g !== 'developer') return g;
-  return k === 'dependencies' || k === 'developer-projects' || k === 'git'
+  return k === 'dependencies'
     ? 'deps'
     : k === 'package-caches'
       ? 'packages'
@@ -94,7 +101,8 @@ export function treeRows(scan: ScanResult) {
       reason,
     });
   }
-  for (const p of scan.projects) add(p.root, null, 'deps', true);
+  for (const p of inv?.checkouts ?? []) add(p.root, p.size, 'projects', true);
+  for (const p of scan.projects) add(p.root, null, 'projects', true);
   if (inv) {
     for (const f of inv.largestFiles)
       add(f.path, f.allocatedBytes, inventoryGroup(f.category), false);
@@ -125,4 +133,32 @@ export function treeRows(scan: ScanResult) {
 export function estimateText(items: Candidate[], format: (n: number) => string, unknown: string) {
   const m = reclaimableTotal(items);
   return m.unknown ? (m.bytes ? format(m.bytes) + ' + ' : '') + unknown : format(m.bytes);
+}
+
+// Alternative review scopes, never additive with the generated-files estimate.
+export function manualScope(scan: ScanResult) {
+  const seen = new Set<string>();
+  const targets = (scan.inventory?.checkouts ?? []).map((p) => ({
+    id: p.root,
+    path: p.root,
+    size: p.size,
+    project: true,
+  }));
+  for (const c of scan.candidates)
+    if (selectable(c) && c.personalData && c.path)
+      targets.push({ id: c.id, path: c.path, size: c.sizes.allocatedBytes, project: false });
+  const distinct = outermostOnly(
+    targets.filter((x) => {
+      if (seen.has(x.path)) return false;
+      seen.add(x.path);
+      return true;
+    }),
+  );
+  const total = (project: boolean) => {
+    const list = distinct.filter((x) => x.project === project);
+    return !list.length || list.some((x) => x.size == null)
+      ? null
+      : list.reduce((sum, x) => sum + x.size!, 0);
+  };
+  return { projects: total(true), personal: total(false) };
 }
