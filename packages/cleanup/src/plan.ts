@@ -51,7 +51,9 @@ export function computePlanHash(plan: Omit<CleanupPlan, 'hash'> | CleanupPlan): 
 export async function createPlan(input: CreatePlanInput): Promise<CleanupPlan> {
   const now = input.now ?? new Date();
   const byId = new Map(input.scan.candidates.map((c) => [c.id, c]));
-  const projectRoots = new Set(input.scan.projects.map((p) => p.root));
+  const projectRoots = new Set(
+    [...input.scan.projects, ...(input.scan.inventory?.checkouts ?? [])].map((p) => p.root),
+  );
   const rejected: CleanupPlan['rejected'] = [];
   const actions: PlanAction[] = [];
   const seen = new Set<string>();

@@ -1,6 +1,8 @@
 // English (source language). Keys are grouped by screen. Plural forms use _one/_other.
 // Generated layout: keep one key per line, sorted as written.
 export const en = {
+  'v2.critical': 'Critical · disk almost full',
+  'v2.return': 'Return to review',
   'app.name': 'Developer Storage Analyzer',
   'app.localOnly': 'local only',
   'auth.notSignedIn': 'Not signed in.',

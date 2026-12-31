@@ -178,6 +178,8 @@ export interface SafetyDecision {
 }
 
 export interface SafetyPolicy {
+  /** Recheck paths after broader inventory discovery. */
+  projectProtection?(target: string, roots: ReadonlySet<string>): string | null;
   classify(
     raw: RawCandidate,
     ctx: { knownScanner: boolean; projectRoots: ReadonlySet<string> },

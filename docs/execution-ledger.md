@@ -253,3 +253,29 @@ The additional browser regression run passed 23 cases (actionable metrics, scann
 ### 0.5.5 · #147 / #148
 
 Maintainer approved publication after review. Coverage and shared selection refinements affect presentation only. The mobile fixture previously returned on a hash change before the cleanup view mounted. It now verifies the Arabic cleanup heading and restored selection. The bundled fixture journey passed three consecutive runs in Chrome without screenshot timing or longer timeouts. Release evidence belongs on #148 and #147.
+
+### Overview V2 · feature/overview-cleanup-v2 → master
+
+Base 377af90 (#148, 0.5.5). Review only. No scanner, safety policy or release changes.
+
+1. Audited inventory accounting, project scope and recommendation eligibility. Inventory records usage across scanned roots. Cleanup requires a verified target, and automatic selection has additional exclusions. Exact causes on an individual disk require that scan's report.
+2. Added four summary cards, proportional disk segments including unattributed usage, coverage and six expandable categories. Charts and detailed breakdowns remain below.
+3. Added global review with individual checkboxes, protected inventory, filterable groups, paged results and on-demand directory listings. Confirmation stays separate.
+4. Shared selection and per-scan dialog state survive Explorer round trips. A new scan invalidates cached listings. Search covers indexed rows only.
+5. Local synthetic validation passed formatting, lint, type checking, 474 tests, production build, 16 package checks and 86 Playwright tests using installed Chrome, including multi-tab and accessibility. [Screenshots](images/overview-v2/) show English dark and Arabic light at desktop size plus Arabic mobile. Compared with the mockups, the app retains its toolbar, shows unmeasured space explicitly and uses stacked rows on narrow screens. No personal scan or real Finder cleanup tested.
+
+Next action is PR review and CI. No version bump or publication.
+
+### PR #149 correction · feature/overview-cleanup-v2
+
+- Confirmed the preview used an isolated home and app data with host disk capacity. CLI and dashboard now identify isolated homes. A separate read-only full scan confirmed the difference between scoped project traversal and broader inventory. No personal paths or reports included.
+- Inventory now retains checkout measurements from project markers. Review shows project and personal usage separately from the non-overlapping automatic and manual cleanup estimates. Added group selection limited to low-risk nonpersonal Trash candidates.
+- Dedicated checkout preview and session-bound, single-use typed confirmation. Metadata revalidation, conservative Git boundary checks, Trash only and rescan. Generic cleanup eligibility is unchanged. Working tree, ignored files and remote sync remain unverified. No live Git command or network probe.
+- Synthetic validation covered multi-GB overlap, incomplete measurements, stale and cross-session approvals, linked worktrees and fixture Trash. Local formatting, lint, types, 477 tests, production build and 16 package checks passed. Four focused browser scenarios passed after adding the mixed checkbox assertion. See [desktop and mobile captures](images/overview-v2/). CI on the PR is the final check for this revision.
+- Await review before any merge, version change or trusted release.
+
+### 0.6.0 · PR #149 release safety revision
+
+The maintainer's [release checklist](https://github.com/FoushWare/developer-storage-analyzer/pull/149#issuecomment-8255027976) supersedes the checkout confirmation prototype above. No checkout move endpoint or approval remains. Local project inspection is metadata-only. It cannot verify backups, ignored content, remote synchronization or working tree cleanliness. Ordinary plans recheck inventory-only project boundaries and reject stale scans. Tests cover linked worktrees, private files, nested projects, measured disk changes, manual overlap and mixed selection.
+
+Current backlog evidence for #24, #25 and #27 is in [the browser scenarios](../../tests/e2e/cleanup-v2.spec.ts) and [captures](images/overview-v2/). See [inventory](../../tests/integration/deep-scan.test.ts), [approval and measurement](../../tests/integration/cleanup.test.ts) and [accounting](../../tests/unit/cleanup-metrics.test.ts) for #9, #14, #15 and #28. This does not complete #34 or #36, verify every platform, resolve the historic workflow issues #99 and #100, or close unrelated backlog entries. See [release notes](release/v0.6.0-notes.md) for platform limits.

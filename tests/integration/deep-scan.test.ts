@@ -294,3 +294,24 @@ describe('storage accounting', () => {
     expect(a.notAnalysedTotal).toBe(1);
   });
 });
+
+it('unconfigured projects, private files and local refs never authorize a checkout move', async () => {
+  const root = path.join(fx.home, 'Studio/promo');
+  await write(path.join(root, '.git/refs/heads/main'), 'local');
+  await write(path.join(root, '.git/refs/stash'), 'stash');
+  await write(path.join(root, '.env'), 'private');
+  const scan = await (await app.startScan({ mode: 'full' })).done;
+  expect(scan.inventory?.checkouts?.find((x) => x.root === root)?.size).toBeGreaterThan(0);
+  const req = { root, scanId: scan.scanId };
+  expect(await app.inspectProject(req)).toMatchObject({
+    canMove: false,
+    backupVerified: false,
+    stash: true,
+    branches: 1,
+  });
+  await expect(app.inspectProject({ ...req, scanId: 'expired' })).rejects.toThrow();
+  await expect(app.inspectProject({ ...req, root: fx.home })).rejects.toThrow();
+  await fs.mkdir(path.join(root, '.git/worktrees'));
+  await expect(app.inspectProject(req)).rejects.toThrow();
+  expect((await fs.lstat(path.join(root, '.env'))).isFile()).toBe(true);
+});

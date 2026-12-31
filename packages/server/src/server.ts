@@ -242,6 +242,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         platform: app.platform.platform,
         supportLevel: app.platform.supportLevel,
         cleanupSupported: app.platform.cleanupSupported,
+        isolatedHome: app.platform.isolatedHome,
         homeDir: app.platform.homeDir,
         trashSupported: Boolean(app.platform.trashDir),
         revealSupported: (await revealSupport(app.platform.platform, runner)).supported,
@@ -347,6 +348,13 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       case 'GET /api/scans/latest': {
         const scan = await app.getLastScan();
         return scan ? send(res, 200, scan) : fail(res, 404, 'no-scan', 'No scan yet');
+      }
+      case 'POST /api/projects/inspect': {
+        const payload = parse(
+          z.object({ root: z.string().min(1), scanId: z.string() }).strict(),
+          await readJson(req),
+        );
+        return send(res, 200, await app.inspectProject(payload));
       }
       case 'POST /api/plans':
         return send(res, 201, await app.createPlan(parse(PlanRequest, await readJson(req))));

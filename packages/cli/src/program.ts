@@ -100,6 +100,7 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
     }));
   const experimentalBanner = () => {
     const p = getApp().platform;
+    if (p.isolatedHome) err('Isolated home: results describe an alternate folder.');
     if (p.supportLevel === 'experimental')
       err(
         style.yellow(

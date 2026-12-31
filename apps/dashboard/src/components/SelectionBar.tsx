@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
-import { selectionEstimate } from '@dsa/contracts/selection';
+import { CleanupExplorer } from './CleanupExplorer';
+import { useEffect, useMemo, useState } from 'react';
+import { reclaimableTotal } from '@dsa/contracts/selection';
 import { useStore } from '../store';
 import { useDisplayPath } from '../privacy';
 import { bytes, CATEGORY_LABELS } from '../format';
@@ -16,18 +17,33 @@ import { Icon } from './Icon';
  * confirmation dialog). The selection itself lives in the store, so it is the same on
  * every page, through filters, sorting and details.
  */
-export function SelectionBar() {
+export function SelectionBar({ go }: { go: (page: string) => void }) {
   const {
     scan,
     selection,
     toggle,
     selectNone,
-    openReview,
+
     live,
     staleDropped,
     dismissStale,
-    session,
   } = useStore();
+  const [explore, open] = useState(false);
+  const [returning, back] = useState(false);
+  const openReview = () => {
+    back(false);
+    open(true);
+  };
+  const [jump, requestProjects] = useState(0);
+  useEffect(() => {
+    function show() {
+      requestProjects((x) => x + 1);
+      open(true);
+      back(false);
+    }
+    window.addEventListener('dsa-review-projects', show);
+    return () => window.removeEventListener('dsa-review-projects', show);
+  }, []);
   const [listOpen, setListOpen] = useState(false);
   const t = useT();
   const dp = useDisplayPath();
@@ -35,11 +51,10 @@ export function SelectionBar() {
     () => scan?.candidates.filter((c) => selection.has(c.id)) ?? [],
     [scan, selection],
   );
-  if (!scan || (selected.length === 0 && staleDropped === 0)) return null;
-  const est = selectionEstimate(selected);
+  if (!scan) return null;
+  const est = reclaimableTotal(selected);
   const cats = [...new Set(selected.map((c) => c.category))];
   const personal = selected.filter((c) => c.personalData).length;
-  const readOnly = session?.cleanupSupported === false;
 
   return (
     <>
@@ -60,6 +75,19 @@ export function SelectionBar() {
             </button>
           </p>
         )}
+        {selected.length === 0 && (
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <span>{t('metric.selectedNone')}</span>
+            <button
+              className="btn btn-primary"
+              data-testid="open-cleanup-explorer"
+              onClick={openReview}
+              disabled={!!live}
+            >
+              {returning ? t('v2.return') : t('bar.cleanup')} <Icon name="arrowRight" size={16} />
+            </button>
+          </div>
+        )}
         {selected.length > 0 && (
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-2">
             <span
@@ -71,7 +99,10 @@ export function SelectionBar() {
             </span>
             <div className="min-w-0">
               <div className="text-sm font-semibold" data-testid="bar-summary">
-                {t('bar.summary', { count: selected.length, size: bytes(est.bytes) })}
+                {t('bar.summary', {
+                  count: selected.length,
+                  size: est.unknown && !est.bytes ? t('common.unknown') : bytes(est.bytes),
+                })}
               </div>
               <div className="muted flex flex-wrap gap-1 text-xs">
                 {cats.slice(0, 4).map((c) => (
@@ -98,10 +129,11 @@ export function SelectionBar() {
               <button
                 className="btn btn-primary"
                 onClick={openReview}
-                disabled={Boolean(live) || readOnly}
+                data-testid="open-cleanup-explorer"
+                disabled={Boolean(live)}
                 title={live ? t('review.scanRunning') : undefined}
               >
-                {t('bar.cleanup')}
+                {returning ? t('v2.return') : t('bar.cleanup')}
                 <Icon name="arrowRight" size={14} className="rtl:-scale-x-100" />
               </button>
             </div>
@@ -109,6 +141,17 @@ export function SelectionBar() {
         )}
       </div>
 
+      <CleanupExplorer
+        jump={jump}
+        key={scan.scanId}
+        scan={scan}
+        open={explore}
+        close={() => open(false)}
+        go={(p) => {
+          back(true);
+          go(p);
+        }}
+      />
       <Modal
         open={listOpen}
         onClose={() => setListOpen(false)}
@@ -122,13 +165,13 @@ export function SelectionBar() {
             </button>
             <button
               className="btn btn-primary"
-              disabled={selected.length === 0 || Boolean(live) || readOnly}
+              disabled={selected.length === 0 || Boolean(live)}
               onClick={() => {
                 setListOpen(false);
                 openReview();
               }}
             >
-              {t('bar.cleanup')}
+              {returning ? t('v2.return') : t('bar.cleanup')}
             </button>
           </>
         }

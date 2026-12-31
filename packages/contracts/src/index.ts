@@ -284,7 +284,20 @@ export const StorageCategorySchema = z.enum(STORAGE_CATEGORIES);
  * inventory roots, measured from metadata only (lstat), each counted once.
  * Report-only: nothing here is selectable for cleanup.
  */
+export const Checkout = z.object({
+  root: z.string(),
+  size: z.number().nullable(),
+  git: z.number(),
+  dependencies: z.number(),
+  build: z.number(),
+  modified: z.number(),
+  hasGit: z.boolean(),
+  dev: z.number(),
+  ino: z.number(),
+});
+export type Checkout = z.infer<typeof Checkout>;
 export const StorageInventory = z.object({
+  checkouts: z.array(Checkout).optional(),
   /** Roots walked, in order, after removing roots nested in another root. */
   roots: z.array(
     z.object({

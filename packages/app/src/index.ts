@@ -61,7 +61,13 @@ import {
   type PlatformAdapter,
   type ScannerRegistry,
 } from '@dsa/core';
-import { createSafetyPolicy, fingerprint, verifyAppRemoval, type PolicyOptions } from '@dsa/safety';
+import {
+  inspectCheckout,
+  createSafetyPolicy,
+  fingerprint,
+  verifyAppRemoval,
+  type PolicyOptions,
+} from '@dsa/safety';
 import {
   appIconPng,
   createDefaultRegistry,
@@ -691,6 +697,7 @@ export class App {
       launch?: { roots: string[]; media?: boolean; disk?: boolean };
     } = {},
   ): Promise<{ scanId: string; done: Promise<ScanResult> }> {
+    if (this.executing) throw new AppError('busy', 'Cleanup running', 409);
     if (this.active || this.starting)
       throw new AppError('scan-in-progress', 'A scan is already running', 409);
     this.starting = true;
@@ -941,6 +948,32 @@ export class App {
 
   // ------------------------------------------------------------ cleanup
 
+  // Read-only, even for an apparently clean repository. Local evidence cannot
+  // establish a backup of every file. Never mint a cleanup approval here.
+  async inspectProject(req: { root: string; scanId: string }) {
+    const scan = this.lastScan;
+    const c = scan?.inventory?.checkouts?.find((x) => x.root === req.root);
+    if (
+      !scan ||
+      !c ||
+      scan.scanId !== req.scanId ||
+      this.active ||
+      this.starting ||
+      this.executing ||
+      scan.inventory?.checkouts?.some((x) => x.root !== c.root && isWithin(x.root, c.root))
+    )
+      throw new AppError('unsafe', 'Rescan or review nested projects', 409);
+    const settings = await this.getSettings();
+    const info = await inspectCheckout(
+      c,
+      this.policyOptions(settings, scan.roots),
+      settings.exclusions,
+    ).catch(() => null);
+    if (!info || scan !== this.lastScan)
+      throw new AppError('unsafe', 'Cannot verify project boundary', 409);
+    return { ...info, backupVerified: false, canMove: false };
+  }
+
   async createPlan(req: PlanRequest): Promise<CleanupPlan> {
     const scan = await this.getLastScan();
     if (!scan || scan.scanId !== req.scanId)
@@ -979,13 +1012,24 @@ export class App {
       throw new AppError('scan-in-progress', 'Wait for the running scan to finish', 409);
     const scan = await this.getLastScan();
     const settings = await this.getSettings();
+    if (
+      this.executing ||
+      this.active ||
+      this.starting ||
+      !scan ||
+      scan.scanId !== plan.scanId ||
+      scan !== this.lastScan
+    )
+      throw new AppError('busy', 'Review again', 409);
     this.executing = true;
     try {
       const report = await executePlan(plan, approval, {
         platform: this.platform,
         runner: this.runner,
         policy: this.policyOptions(settings, scan?.roots ?? []),
-        projectRoots: new Set(scan?.projects.map((p) => p.root) ?? []),
+        projectRoots: new Set(
+          [...scan.projects, ...(scan.inventory?.checkouts ?? [])].map((p) => p.root),
+        ),
         executedPlans: this.executedPlans,
         signal: opts.signal,
         now: this.now,

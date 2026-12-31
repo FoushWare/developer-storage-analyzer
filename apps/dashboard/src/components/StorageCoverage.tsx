@@ -95,6 +95,14 @@ export function StorageCoverage({ scan, go }: { scan: ScanResult; go: (p: string
               )}
             </span>
           </button>
+          {ratio !== null && (
+            <progress
+              aria-label={t('kpi.analyzed')}
+              className="h-2 w-32 max-w-full"
+              value={ratio}
+              max={1}
+            />
+          )}
           {partial && (
             <span
               className="chip text-xs"

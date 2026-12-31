@@ -1,4 +1,3 @@
-import { savingsSummary } from '@dsa/contracts/selection';
 import { Icon } from './Icon';
 import { storageAccounting } from '@dsa/contracts';
 import { useRef, useState, useEffect } from 'react';
@@ -6,13 +5,12 @@ import { api } from '../api';
 import { useStore } from '../store';
 import { useI18n } from '../i18n';
 import { bytes } from '../format';
-import { afterEmptying, openExplorer } from '../storageModel';
+import { afterEmptying } from '../storageModel';
 
 import { Modal } from './ui';
 
-export function TrashCard({ go }: { go: (page: string) => void }) {
-  const { session, recommended, disk, scan, report, updateDisk, live, rescan, history, settings } =
-    useStore();
+export function TrashCard() {
+  const { session, disk, scan, report, updateDisk, live, rescan, history, settings } = useStore();
   const { t, dir } = useI18n();
   const [revision, refresh] = useState(0);
   const [result, setResult] = useState<Awaited<ReturnType<typeof api.trashSnapshot>> | null>();
@@ -81,10 +79,6 @@ export function TrashCard({ go }: { go: (page: string) => void }) {
     };
   }, [watch]);
   const pending = !session?.presentation && trash?.status === 'measured' && (trash.size ?? 0) > 0;
-  const estimate = scan
-    ? savingsSummary(scan.candidates, (c) => recommended.has(c.id)).potential
-    : null;
-  const potential = estimate?.bytes ?? 0;
   useEffect(() => {
     if (!pending) {
       show(false);
@@ -118,13 +112,9 @@ export function TrashCard({ go }: { go: (page: string) => void }) {
     !session?.presentation &&
     coverage.discoveryRatio !== null &&
     coverage.coverage !== 'broad';
-  if (!pending && !stale && !potential && !estimate?.unknown && !incomplete && !error) return null;
+  if (!pending && !stale && !incomplete && !error) return null;
   return (
-    <section
-      className="card flex flex-wrap items-center gap-3 p-3 text-sm"
-      data-testid="trash-card"
-    >
-      <h2 className="font-semibold">{ar ? 'إجراءات مقترحة' : 'Smart actions'}</h2>
+    <section className="mt-2 flex flex-wrap items-center gap-3 text-sm" data-testid="trash-card">
       {incomplete && (
         <button className="btn btn-sm" onClick={() => rescan('disk')}>
           <Icon name="layers" size={16} />
@@ -142,26 +132,6 @@ export function TrashCard({ go }: { go: (page: string) => void }) {
         >
           <Icon name="trash" size={16} />
           {t('guide.review')} · {value(trash?.size)}
-        </button>
-      )}
-      {estimate && (potential > 0 || estimate.unknown > 0) && (
-        <button
-          className="btn btn-sm"
-          style={{ maxWidth: '100%', flexWrap: 'wrap', whiteSpace: 'normal', height: 'auto' }}
-          data-testid="kpi-reclaimable"
-          onClick={() => openExplorer(go, { scope: 'candidates', opportunities: true })}
-        >
-          <Icon name="sparkle" size={16} />
-          <span>
-            {ar ? 'كل الفئات' : 'All categories'} · {t('kpi.savings')}
-          </span>
-          <span className="t-figure !text-sm">
-            {' '}
-            {potential ? bytes(potential) : t('common.unknown')}
-          </span>
-          {estimate.unknown > 0 && potential > 0 && (
-            <small>+ {t('selection.unknown', { count: estimate.unknown })}</small>
-          )}
         </button>
       )}
       {delta != null && delta !== 0 && (

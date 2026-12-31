@@ -257,3 +257,48 @@ it('counts developer and other selections without modifying the shared selection
   expect(reclaimableTotal(selected).bytes).toBe(1000);
   expect(selection.size).toBe(4);
 });
+
+import { treeRows, selectable, estimateText } from '../../apps/dashboard/src/cleanupTree.ts';
+
+it('keeps inventory discoverable without inventing eligible targets', () => {
+  const s = scan([]);
+  s.inventory = {
+    categories: {
+      dependencies: { files: 3, allocatedBytes: 99 },
+      videos: { files: 1, allocatedBytes: 24 },
+    },
+    largestFiles: [],
+    directories: [],
+    unscanned: [{ path: '/demo/private', reason: 'permission-denied' }],
+  } as unknown as ScanResult['inventory'];
+  const rows = treeRows(s);
+  expect(rows.map((r) => r.group)).toEqual(['other', 'deps', 'media']);
+  expect(rows[0]?.size).toBeNull();
+  expect(rows.some((r) => selectable(r.c))).toBe(false);
+  expect(selectable(cand('/demo/config', 10, { risk: 'protected' }))).toBe(false);
+  expect(selectable(cand('/demo/file', 10, { eligible: false }))).toBe(false);
+  expect(
+    estimateText(
+      [cand('/demo/lib', 100), cand('/demo/lib/file', 30), cand('/demo/unknown', null)],
+      String,
+      'unknown',
+    ),
+  ).toBe('100 + unknown');
+});
+
+import { manualScope } from '../../apps/dashboard/src/cleanupTree.ts';
+it('counts nested multi-GB projects and personal files only once and preserves unknowns', () => {
+  const s = scan([
+    cand('/demo/app/media.mov', 4e9, { personalData: true }),
+    cand('/demo/movie.mp4', 3e9, { personalData: true }),
+  ]);
+  s.inventory = {
+    checkouts: [
+      { root: '/demo/app', size: 24e9 },
+      { root: '/demo/app/sub', size: 8e9 },
+    ],
+  } as unknown as NonNullable<ScanResult['inventory']>;
+  expect(manualScope(s)).toEqual({ projects: 24e9, personal: 3e9 });
+  s.inventory.checkouts![0]!.size = null;
+  expect(manualScope(s).projects).toBeNull();
+});
