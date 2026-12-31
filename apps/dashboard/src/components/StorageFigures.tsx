@@ -1,4 +1,5 @@
-import { outermostOnly } from '@dsa/contracts/selection';
+import { TrashCard } from './TrashCard';
+import { isCleanupOpportunity, reclaimableTotal, outermostOnly } from '@dsa/contracts/selection';
 import { cleanupMetrics, openExplorer } from '../storageModel';
 import { storageAccounting, type ScanResult, type StorageGroup } from '@dsa/contracts';
 import type { MessageKey } from '../i18n';
@@ -100,10 +101,7 @@ export function StorageFigures({ scan, go }: { scan: ScanResult; go: (p: string)
             data-mode="inventory"
           >
             {shown.map((g) => (
-              <span
-                key={g.id}
-                style={{ width: `${pct(g.w)}%`, minWidth: g.size > 0 ? 4 : 0, background: g.color }}
-              />
+              <span key={g.id} style={{ width: `${pct(g.w)}%`, background: g.color }} />
             ))}
             <span className="bar-unanalysed" style={{ width: `${pct(unresolved)}%` }} />
           </div>
@@ -139,14 +137,14 @@ export function StorageFigures({ scan, go }: { scan: ScanResult; go: (p: string)
             <span
               style={{
                 width: `${pct(devShown)}%`,
-                minWidth: dev > 0 ? 6 : 0,
+
                 background: 'var(--accent)',
               }}
             />
             <span
               style={{
                 width: `${pct(personalShown)}%`,
-                minWidth: personal > 0 ? 6 : 0,
+
                 background: 'var(--cat-personal)',
               }}
             />
@@ -162,6 +160,7 @@ export function StorageFigures({ scan, go }: { scan: ScanResult; go: (p: string)
           </ul>
         </>
       )}
+      <TrashCard />
       <StorageCoverage scan={scan} go={go} />
     </section>
   );
@@ -203,13 +202,19 @@ function Key({
  * Recovered (measured after the last real cleanup, in History) and the Trash.
  */
 export function CleanupMetricsStrip({ scan, go }: { scan: ScanResult; go: (p: string) => void }) {
-  const { recommended, selection, history } = useStore();
+  const { disk, session, recommended, selection, history } = useStore();
   const t = useT();
   const m = useMemo(
     () => cleanupMetrics(scan, recommended, selection, history),
     [scan, recommended, selection, history],
   );
   const rec = m.recovered;
+  const d = session?.presentation ? null : disk;
+  const critical = d && d.totalBytes > 0 && d.usedBytes / d.totalBytes >= 0.9;
+  const potential = reclaimableTotal(scan.candidates.filter(isCleanupOpportunity));
+  const selected = reclaimableTotal(scan.candidates.filter((c) => selection.has(c.id)));
+  const amount = (x: typeof potential) =>
+    x.unknown && !x.bytes ? t('common.unknown') : bytes(x.bytes);
   const items: Array<{
     id: string;
     icon: Parameters<typeof Icon>[0]['name'];
@@ -219,20 +224,31 @@ export function CleanupMetricsStrip({ scan, go }: { scan: ScanResult; go: (p: st
     onClick: () => void;
   }> = [
     {
-      id: 'recommended',
-      icon: 'shield',
-      label: t('metric.recommended'),
-      value: bytes(m.recommended.bytes),
-      hint: t('metric.recommendedHint', { count: m.recommended.count }),
-      onClick: () => openExplorer(go, { scope: 'candidates', recommendedOnly: true }),
+      id: 'available',
+      icon: 'disk',
+      label: t('overview.available'),
+      value: d ? bytes(d.freeBytes) : '—',
+      hint: critical ? t('v2.critical') : t('figures.volume'),
+      onClick: () => document.getElementById('figures-h')?.scrollIntoView(),
+    },
+    {
+      id: 'potential',
+      icon: 'sparkle',
+      label: t('kpi.savings'),
+      value: amount(potential),
+      hint: potential.unknown
+        ? t('selection.unknown', { count: potential.unknown })
+        : t('kpi.savingsEstimate'),
+      onClick: () => openExplorer(go, { scope: 'candidates', opportunities: true }),
     },
     {
       id: 'selected',
       icon: 'check',
       label: t('metric.selected'),
-      value: bytes(m.selected.bytes),
-      hint:
-        m.selected.count > 0
+      value: amount(selected),
+      hint: selected.unknown
+        ? t('selection.unknown', { count: selected.unknown })
+        : m.selected.count > 0
           ? t('metric.selectedHint', { count: m.selected.count })
           : t('metric.selectedNone'),
       onClick: () => go('cleanup'),
@@ -249,34 +265,40 @@ export function CleanupMetricsStrip({ scan, go }: { scan: ScanResult; go: (p: st
         : t('metric.recoveredNone'),
       onClick: () => go('history'),
     },
-    {
-      id: 'trash',
-      icon: 'trash',
-      label: t('capacity.atScan'),
-      value: m.trashBytes === null ? '—' : bytes(m.trashBytes),
-      hint: m.trashBytes === null ? t('scan.fig.trashUnknown') : t('scan.fig.trashHint'),
-      onClick: () => openExplorer(go, { scope: 'trash' }),
-    },
   ];
   return (
     <nav
       aria-label={t('metric.label')}
-      className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4"
+      className="grid grid-cols-2 gap-3 lg:grid-cols-4"
       data-testid="metric-links"
     >
       {items.map((i) => (
         <button
           key={i.id}
           type="button"
-          className="panel-quiet metric-link flex min-w-0 items-center gap-2.5 p-2.5 text-start"
+          className="card metric-link flex min-w-0 items-center gap-2.5 p-2.5 text-start"
           onClick={i.onClick}
-          data-testid={`metric-${i.id}`}
+          data-testid={i.id === 'potential' ? 'kpi-reclaimable' : `metric-${i.id}`}
         >
-          <Icon name={i.icon} size={16} className="muted shrink-0" />
+          <Icon name={i.icon} size={26} className="muted hidden shrink-0 sm:block" />
           <span className="min-w-0 flex-1">
-            <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+            <span className="block">
               <span className="muted text-xs font-medium">{i.label}</span>
-              <span className="tabular text-sm font-semibold">{i.value}</span>
+              <span
+                className="t-figure block text-xl font-bold"
+                style={{
+                  color:
+                    i.id === 'available' && critical
+                      ? 'var(--critical-ink)'
+                      : i.id === 'potential'
+                        ? 'var(--accent-ink)'
+                        : i.id === 'recovered'
+                          ? 'var(--good-ink)'
+                          : undefined,
+                }}
+              >
+                {i.value}
+              </span>
             </span>
             <span className="subtle line-clamp-2 block text-xs" title={i.hint}>
               {i.hint}

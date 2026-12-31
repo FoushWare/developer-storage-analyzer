@@ -1,5 +1,5 @@
-import { DeveloperOverview } from '../components/DeveloperOverview';
-import { TrashCard } from '../components/TrashCard';
+import { ExploreGrid } from '../components/ExploreGrid';
+
 import { ProjectSavings } from '../components/ProjectSavings';
 import { outermostOnly, savingsSummary } from '@dsa/contracts/selection';
 import { CATEGORY_GROUP, storageAccounting } from '@dsa/contracts';
@@ -121,10 +121,30 @@ export function Overview({ go }: { go: (page: string) => void }) {
         inert={Boolean(live)}
         aria-busy={Boolean(live)}
       >
-        <StorageFigures scan={scan} go={go} />
-        <TrashCard go={go} />
-        <DeveloperOverview scan={scan} go={go} inspect={setDetail} />
         <CleanupMetricsStrip scan={scan} go={go} />
+        <StorageFigures scan={scan} go={go} />
+
+        <ExploreGrid scan={scan} go={go} inspect={setDetail} />
+
+        <div className="flex flex-wrap gap-4 text-sm">
+          <button
+            data-testid="metric-recommended"
+            className="linklike"
+            onClick={() => openExplorer(go, { scope: 'candidates', recommendedOnly: true })}
+          >
+            {t('metric.recommended')} · {bytes(recEst.bytes)}
+          </button>
+          <button
+            data-testid="metric-trash"
+            className="linklike"
+            onClick={() => openExplorer(go, { scope: 'trash' })}
+          >
+            {t('capacity.atScan')} ·{' '}
+            {storageAccounting(scan).trashBytes == null
+              ? '—'
+              : bytes(storageAccounting(scan).trashBytes!)}
+          </button>
+        </div>
         <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
           <Section
             title={t('map.where')}

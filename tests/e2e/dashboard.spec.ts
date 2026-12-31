@@ -247,6 +247,7 @@ test('media & personal files are opt-in, separate, never preselected and Trash-o
   const bar = page.getByRole('region', { name: 'Cleanup selection' });
   await expect(bar).toContainText('1 personal file (Trash only)');
   await bar.getByRole('button', { name: 'Review and clean up…' }).click();
+  await page.getByTestId('ce-review').click();
   // Found by test id: its title changes to name the method chosen.
   const review = page.getByTestId('cleanup-review');
   await expect(review).toHaveAccessibleName(/Review cleanup/);
@@ -360,7 +361,8 @@ test('media page: kinds, filters, preview, duplicates and selection that persist
   ).toBeChecked();
   await shot(page, 'media');
   await bar.getByRole('button', { name: 'Clear' }).click();
-  await expect(bar).toHaveCount(0);
+  await expect(bar.getByTestId('bar-summary')).toHaveCount(0);
+  await expect(bar.getByTestId('open-cleanup-explorer')).toBeEnabled();
   expect(await exists(png)).toBe(true);
   await page.getByRole('combobox', { name: /^Selection/ }).selectOption('any');
   await page.getByRole('button', { name: /Grid/ }).click();

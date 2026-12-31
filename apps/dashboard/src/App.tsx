@@ -255,6 +255,7 @@ export function App() {
   };
   const scroller = useRef<HTMLDivElement>(null);
   const [page, go] = usePage();
+  const [targetRevision, retarget] = useState(0);
   const t = useT();
   const pageTitle = t(PAGES.find(([k]) => k === page)?.[1] ?? 'nav.overview');
   const [attempt, setAttempt] = useState(0);
@@ -413,7 +414,7 @@ export function App() {
                 {page === 'overview' && <Overview go={go} />}
                 {page === 'scan' && <Scan go={go} />}
                 {page === 'cleanup' && <Cleanup go={go} />}
-                {page === 'explorer' && <LAZY.explorer go={go} />}
+                {page === 'explorer' && <LAZY.explorer key={targetRevision} go={go} />}
                 {page === 'projects' && <LAZY.projects go={go} />}
                 {page === 'media' && <LAZY.media go={go} />}
                 {page === 'applications' && <LAZY.applications />}
@@ -424,7 +425,14 @@ export function App() {
             </PageBoundary>
           </main>
         </div>
-        {page !== 'cleanup' && <SelectionBar />}
+        {page !== 'cleanup' && (
+          <SelectionBar
+            go={(p) => {
+              if (p === page) retarget((n) => n + 1);
+              else go(p);
+            }}
+          />
+        )}
       </div>
       <CleanupReview />
     </div>

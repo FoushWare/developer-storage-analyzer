@@ -3,6 +3,8 @@ import type { Messages } from './core.ts';
 // Arabic (right-to-left). Plural forms follow Intl.PluralRules for 'ar':
 // _zero, _one, _two, _few, _many, _other. Every English key must exist here (tested).
 export const ar = {
+  'v2.critical': 'تحذير · القرص شبه ممتلئ',
+  'v2.return': 'العودة للمراجعة',
   'app.name': 'محلّل مساحة التخزين للمطوّرين',
   'app.localOnly': 'محلي فقط',
   'auth.notSignedIn': 'لم يتم تسجيل الدخول.',

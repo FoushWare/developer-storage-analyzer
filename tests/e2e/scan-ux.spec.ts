@@ -55,7 +55,7 @@ test('the automatic scan is a full storage scan and media is part of the Overvie
   await expect(page.getByTestId('inventory-map')).toBeVisible();
   // Above the fold on a typical desktop window: storage, independent actions and developer panels.
   await page.setViewportSize({ width: 1440, height: 900 });
-  for (const id of ['storage-figures', 'dev-usage', 'dev-savings', 'trash-card']) {
+  for (const id of ['storage-figures', 'explore-developer', 'explore-media', 'metric-links']) {
     const box = (await page.getByTestId(id).boundingBox())!;
     expect(box.y, id).toBeLessThan(900);
   }

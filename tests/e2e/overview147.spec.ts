@@ -21,11 +21,12 @@ test('overview groups in both directions', async ({ browser }) => {
       await expect(page.getByTestId('storage-figures')).toBeVisible();
       const usage = page.getByTestId('dev-usage'),
         savings = page.getByTestId('dev-savings');
+      await page.getByTestId('explore-developer').click();
       await expect(savings).toBeVisible();
       const l = (await usage.boundingBox())!,
         r = (await savings.boundingBox())!;
       if (width === 1440) {
-        expect(l.y).toBeLessThan(650);
+        expect((await page.getByTestId('explore-grid').boundingBox())!.y).toBeLessThan(650);
         expect(r.y).toBe(l.y);
         expect(r.x).toBeGreaterThan(l.x);
       } else expect(r.y).toBeGreaterThan(l.y);
@@ -60,6 +61,7 @@ test('overview groups in both directions', async ({ browser }) => {
           page.getByRole('heading', { level: 1, name: 'التنظيف', exact: true }),
         ).toBeVisible();
         await page.goto('/#/overview');
+        await page.getByTestId('explore-developer').click();
         await savings.locator('summary').first().click();
         await expect(item).toBeChecked();
       }
@@ -98,6 +100,7 @@ test('overview groups in both directions', async ({ browser }) => {
           });
         });
         await page.reload();
+        await page.getByTestId('explore-developer').click();
         // Select both fixture items through the actual UI, never executing a plan.
         await savings.locator('summary').first().click();
         await savings.getByRole('checkbox').first().check();
@@ -108,6 +111,7 @@ test('overview groups in both directions', async ({ browser }) => {
         await otherCategory.getByTestId('savings-category-toggle').click();
         await otherCategory.getByRole('checkbox', { name: /Other scope fixture/ }).check();
         await page.goto('/#/overview');
+        await page.getByTestId('explore-developer').click();
         await expect(savings.getByTestId('dev-selection-count')).toContainText(
           'Developer opportunities selected: 1 · Other items selected: 1',
         );
@@ -121,10 +125,12 @@ test('overview groups in both directions', async ({ browser }) => {
         empty = true;
         targeted = true;
         await page.reload();
+        await page.getByTestId('explore-developer').click();
         await expect(savings.getByTestId('dev-empty')).toContainText('in scanned locations');
         await expect(savings.getByTestId('dev-coverage')).toContainText('Targeted scan only');
         targeted = false;
         await page.reload();
+        await page.getByTestId('explore-developer').click();
         await expect(savings.getByTestId('dev-empty')).toContainText('No eligible developer items');
         await expect(page.getByTestId('trash-card')).toHaveCount(0);
       }
